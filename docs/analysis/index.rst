@@ -38,7 +38,9 @@ Coordinates and defaults
 ------------------------
 
 The analysis coordinate :math:`z=0` is the mirror; positive z points towards the
-antenna. Positions below are **central near faces**, not disk centres.
+antenna. Positions below are nominal **near-face reference positions**, not
+disk centres. The 3D analysis adds the measured surface departures to these
+reference planes.
 
 .. list-table:: Corrected nominal geometry
    :header-rows: 1
@@ -78,3 +80,10 @@ The notebooks reproduce all plots and save PNG/PDF files to the ignored
 ``plots/1d/`` and ``plots/3d/full_tilt/`` trees. Titles, axes, legends, colorbars
 and annotation templates are editable in their plot cells. The notebooks are
 committed with the rendered figures; the exports and large data are not.
+
+
+The :notebook:`sbp_3d_analysis.ipynb` also shows raw dB traces, the prescribed
+incident-beam profile, profile-quality selection, complex-plane fits, fitted
+backgrounds, field spectra on the sloped paths, and spatial residual maps.
+Each plot cell embeds its PNG in the saved notebook and exports PNG/PDF files;
+viewing these rendered outputs requires no running kernel.

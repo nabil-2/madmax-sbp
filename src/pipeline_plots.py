@@ -20,11 +20,11 @@ from .fit_1D import (ModelConfig as _FitPlotConfig, evaluate_model as _fitplot_e
 
 from . import sbp_analysis
 from .data_paths import DATA_DIR, OUTPUTS_DIR, REFERENCE_DATA_DIR, analysis_output_path
-from .plot_text import render_text
+from .plot_text import render_text, display_figure, THREAD_COLORS
 from .analysis_band import require_analysis_band
 
 
-_THREAD_COLORS = {0: "#3b6fb6", 1: "#db7b32", 2: "#2a9d8f", 3: "#9c4f96"}
+_THREAD_COLORS = dict(enumerate(THREAD_COLORS))
 
 
 @dataclass
@@ -358,6 +358,42 @@ def plot_raw_traces(
     return figure
 
 
+def plot_raw_magnitude(
+    data, frequency_GHz=20.825, *,
+    title="Raw reflection magnitude · {frequency_GHz:.3f} GHz",
+    panel_title_template="Subthread {thread_index}",
+    x_label="Bead position along thread [mm]",
+    y_label=r"$20\log_{10}|\Gamma|$ [dB]",
+):
+    """All raw samples, centred coordinates and a shared dB range, as in the report."""
+    k = data.frequency_index(frequency_GHz)
+    figure, axes = plt.subplots(2, 2, figsize=(9, 6.2), layout="constrained",
+                               sharex=True, sharey=True)
+    lower, upper, extent = np.inf, -np.inf, 0.0
+    for axis, thread in zip(axes.flat, _thread_indices(data)):
+        color = _THREAD_COLORS[thread]
+        line = data.lines[thread]
+        position = (line.position_m-(line.position_m.min()+line.position_m.max())/2)*1000
+        magnitude = 20*np.log10(abs(line.traces[:, k]))
+        if not np.all(np.isfinite(magnitude)):
+            raise ValueError("Raw reflection magnitudes must be positive and finite.")
+        order = np.argsort(position)
+        axis.plot(position[order], magnitude[order], "-o", lw=1.25, ms=3, color=color)
+        lower, upper = min(lower, magnitude.min()), max(upper, magnitude.max())
+        extent = max(extent, np.max(abs(position)))
+        axis.set(title=_thread_title(data, thread, panel_title_template),
+                 xlabel=render_text(x_label), ylabel=render_text(y_label))
+        axis.tick_params(axis="y", labelleft=True)
+        axis.ticklabel_format(axis="y", style="plain", useOffset=False)
+        axis.grid(alpha=0.18)
+    margin = max(0.25, (upper-lower)*0.05)
+    limit = max(10, np.ceil(extent/10)*10)
+    for axis in axes.flat:
+        axis.set(ylim=(np.floor(lower-margin), np.ceil(upper+margin)), xlim=(-limit, limit))
+    figure.suptitle(render_text(title, frequency_GHz=data.frequencies_Hz[k]/1e9), fontsize=15)
+    return figure
+
+
 def plot_reference_subtraction(
         data, frequency_GHz=20.825, *,
         title="Off-beam reference subtraction · {frequency_GHz:.4f} GHz",
@@ -533,13 +569,12 @@ def configure_style():
 
 def present(figure, stem, output_dir=None):
     """Display one figure once; optionally export PNG/PDF under the run's outputs."""
-    from IPython.display import display
     if output_dir is not None:
         destination = Path(output_dir)
         destination.mkdir(parents=True, exist_ok=True)
         for extension in ("png", "pdf"):
             figure.savefig(destination / f"{stem}.{extension}", bbox_inches="tight")
-    display(figure)
+    display_figure(figure)
     plt.close(figure)
 
 
@@ -868,7 +903,7 @@ def interactive_explorer(
 _FIT_GEOMETRY_COLORS = {
     "fixed": "#3b6fb6", "gaps": "#2a9d8f", "positions": "#d99222", "both": "#9c4f96",
 }
-_FIT_THREAD_COLORS = {0: "#3b6fb6", 1: "#db7b32", 2: "#2a9d8f", 3: "#9c4f96"}
+_FIT_THREAD_COLORS = _THREAD_COLORS
 _FIT_GEOMETRY_LABELS = {
     "fixed": "Fixed geometry", "gaps": "Fit gaps", "positions": "Fit plane positions",
     "both": "Fit gaps + planes",
