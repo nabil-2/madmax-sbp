@@ -4,8 +4,9 @@
 
 [Documentation: verification, data taking and analysis](https://nabil-2.github.io/madmax-sbp/)
 describes the code and mathematical steps. Sphinx sources live in `docs/` and
-GitHub Actions publishes them to GitHub Pages. BoostFractor and the bead-response
-calculation are treated as black boxes; the bead-response page cites Egge et al.
+GitHub Actions publishes them to GitHub Pages. The 1D/3D booster models and the
+bead-response calculation are treated as black boxes; the bead-response page
+cites Egge et al.
 
 The first workflow, **SBP verification**, checks how well a few lines from a full
 bead-pull grid reproduce its transverse field and coherent transverse integrals.
@@ -205,6 +206,25 @@ reanalysis is claimed by this quick check.
 
 ## 1D measurement analysis
 
+The [1D documentation](https://nabil-2.github.io/madmax-sbp/analysis/one_dimensional.html)
+explains the SBP trace-to-integral preparation and geometry extension. It treats
+the calculations already present in the old `5_` notebook as the **existing 1D
+analysis pipeline**: a black box for amplitude fitting, field integration and
+boost calculation. Disk-gap fitting already exists there. The backend now uses
+the notebook's functions and original MADBead routines directly, including
+frequency-outlier rejection and Monte Carlo propagation. Our raw-to-transverse-
+integral logic is retained, along with the shared geometry extensions.
+
+Install the Julia dependencies once before enabling recomputation:
+
+```bash
+julia --project=julia/analysis_1d -e 'using Pkg; Pkg.instantiate()'
+```
+
+Julia must be on `PATH`, or selected through `MADMAX_SBP_JULIA`. The cluster's
+`/software/julia/default/bin/julia` is detected automatically. No separate
+MADBead checkout is needed; the required original routines are in `src/madbead/`.
+
 Open [sbp_1d_analysis.ipynb](sbp_1d_analysis.ipynb). It retains the plots and their
 order from `pipeline_overview.ipynb`: setup, raw complex traces, reference
 subtraction, centre finding, radial fields and maps, transverse integration,
@@ -250,7 +270,9 @@ are committed with their rendered figures included; no external plotting script
 is required.
 
 - `src/sbp_analysis.py`: raw line data to radial fields and transverse integrals.
-- `src/fit_1D.py`: finite-bead longitudinal model and four geometry fits.
+- `src/fit_1D.py`: numeric adapter for the existing Julia 1D analysis pipeline.
+- `src/run_1d.jl`: shared geometry amendments and the existing analysis calls.
+- `src/existing_1d_functions.jl`, `src/madbead/`: notebook/MADBead routines.
 - `src/pipeline_plots.py`: the original measurement and 1D figures.
 - `src/full_bead_comparison.py`, `src/full_bead_model.py`: read the saved full-pull
   results and reproduce their model/normalization for comparison.
@@ -258,7 +280,10 @@ is required.
 The four cases keep geometry fixed, adjust disk gaps, adjust thread z, or adjust
 both. This longitudinal model has no disk-tilt degrees of freedom; disk and
 thread tilts belong to the 3D workflow. The corrected nominal mirror gap is
-**7.803 mm**. No uncertainty estimate is claimed by this original 1D fitter.
+**7.803 mm**. The existing pipeline propagates its input uncertainties through
+100 Monte Carlo draws by default, with an assumed 5% ET error. The shared
+geometry fit does not supply an additional covariance estimate. The old
+too-few-z fallback and reduced-grid configuration ranking are omitted.
 
 The default notebook reads local copies of these original inputs/results:
 
@@ -275,14 +300,21 @@ data/full_bead_pull/result_bf_21_0.jld2
 
 These files are deliberately excluded from Git. They have been copied into the
 local checkout; another checkout needs its own measurement files to rerun the
-notebook. The saved figures remain viewable without them. The final optional
-cell recomputes the fields and all four fits using **20–22 GHz only**. The
-initial saved 1D results match the original notebook's full-sweep fit; selecting
-20–22 GHz for those figures does not change its fitted geometry.
+notebook. The saved figures remain viewable without them. Both measurement
+pipelines discard raw frequencies outside **20–22 GHz before preprocessing**.
+This includes baseline estimation, centre finding, phase unwrapping and fitting;
+the 3D beam CSV is also restricted before interpolation.
 
-Quick migration check: the numerical modules are copied unchanged; plotting uses SciPy
-trapezoidal integration for compatibility with older notebook kernels; the new import reproduced saved fitted fields at 20.7, 20.825 and
-21 GHz to numerical precision. The notebook was executed with the copied data.
+The 1D notebook contains the new results from all four geometry cases, using
+raw 20–22 GHz data and 100 Monte Carlo draws per retained frequency. The existing
+1D analysis pipeline runs after our transverse reconstruction and shared geometry
+fit. The optional recompute cell remains disabled so that reopening the notebook
+does not launch another fit. The updated loader rejects results from the earlier
+backend. The 3D analysis and its saved figures were not rerun.
+
+The measurement rerun was performed on a compute node, with four geometry cases
+in parallel and eight Julia threads per case. Its local run manifest is
+`data/outputs/run_20261025_141003/fit_1D_refit_manifest.json`.
 
 
 ## 3D analysis with disk and thread tilts
@@ -294,7 +326,7 @@ residuals, and the full-pull comparison. The figures use the original corrected
 full-tilt report plotting code, including separate disk projection and adjustment
 figures. Notebook outputs are included; large measurements and banks are not.
 
-The likelihood uses corrected **complex S22 samples directly**, at their actual
+The likelihood uses measured **complex S22 samples directly**, at their actual
 recorded x/y and fitted z. It fits three disk shifts, two slopes per disk and two
 endpoint heights per straight thread: **17 shared geometry parameters**. Per
 frequency it solves analytically for a common complex response coefficient and
@@ -302,7 +334,7 @@ per-thread complex affine backgrounds. Boost follows from the model's receive
 coupling multiplied by the magnitude of that coefficient. It is not fitted as
 an independent spectral curve.
 
-- `src/analysis_3d_inputs.py`: raw run → corrected S22, profile diagnostics,
+- `src/analysis_3d_inputs.py`: raw run → unchanged measured S22, profile diagnostics,
   selected-frequency mask; beam CSV → six-profile input parameters.
 - `src/receive_field.py`, `src/tilted_disks.py`: modal propagation and tilted
   scattering interfaces, using the original BoostFractor matrix-bank format.
@@ -319,22 +351,31 @@ The independent beam scan contains six Gaussian **magnitude** profiles at scan
 z = 50–100 mm. Their coordinate origin is not registered to the spider mirror.
 The model combines them at the outer reference face, assumes flat phase and
 normalizes their whole-plane power to 1 W. Preliminary Gaussian fits to spider
-chords select the 33 geometry-fit bins; they do not supply a rotated field to
+chords select the quality frequencies; they do not supply a rotated field to
 the 3D model. The radial reconstruction in the 1D notebook is a separate path.
 
 Local data in `data/3d/` comprise `measurement_inputs.npz`, `beam_prior.npz`,
 `disk_tilts_threads.npz`, `conditional_bands.npz`, `field_maps.npz` and `bank/`.
-Their original relative paths and SHA-256 hashes are recorded in
+Their source history and current SHA-256 hashes are recorded in
 [config/analysis_3d_provenance.json](config/analysis_3d_provenance.json).
 [config/full_tilt_geometry.json](config/full_tilt_geometry.json) keeps the fitted
 17-vector, units, corrected nominal positions and measured relative slopes.
 The notebook has optional cells to prepare inputs, run a new single-start fit,
 and export results. These switches default to off; loading a notebook does not
-start an optimization. The original saved result used multiple starts.
+start an optimization. No additive endpoint-template correction is applied.
+Old corrected inputs are rejected by the measurement loader.
 
-The 120-mode local bank contains the 33 geometry-fit frequencies. A bank with
-all 401 bins is needed to recompute a 20–22 GHz dense curve; the included local
-saved spectrum already covers that band. To build a bank with Julia 1.10+:
+The local spectra, backgrounds, conditional bands and field maps use a fresh
+fit of all 17 geometry parameters to measured S22, without additive template
+correction. The 35-bin raw-data quality mask determines geometry; all 401 bins
+are evaluated for the dense spectrum. The fit remains conditional on the fixed
+incident-beam and material assumptions. Runtime, convergence and validation
+records are saved locally under `outputs/3d_rerun/`.
+
+The 120-mode local fitting bank contains all 35 quality-selected frequencies.
+`data/3d/bank_full401/` contains all 401 bins for the dense spectrum. The banks
+reuse verified propagation operators at the same model revision, transverse
+basis and grid; the geometry-dependent interfaces and fields are solved afresh. To build a bank with Julia 1.10+:
 
 ```bash
 julia --project=julia -e 'using Pkg; Pkg.add(PackageSpec(url="https://github.com/nabil-2/BoostFractor.jl", rev="acf4f491fe633ab05c3b8abbafe6d6288e42aba0"))'
@@ -348,12 +389,14 @@ under `data/3d/`; edit its frequency list for a dense export. Python optimizatio
 uses the resulting small modal matrices on CPU. The builder preserves the
 original matrix calculation; it was not rerun during this migration.
 
-Quick numerical check: at all 33 geometry-fit frequencies, this port reproduces
+Historical migration check, before removing the template correction: at all
+33 geometry-fit frequencies, this port reproduced
 the original full-tilt boost, common scale, predicted complex S22, directional
 fields and pointwise heights. Relative L2 differences were below **2×10⁻¹⁴**.
-Raw preprocessing also reproduced every saved input array, including the 33-bin
-mask; the six-profile beam parameters were bit-identical. Both analysis notebooks
-were executed with copied original measurements/results.
+The former preprocessing reproduced every saved input array, including the
+33-bin mask; the six-profile beam parameters were bit-identical. Those checks
+describe the imported historical results. The current 3D notebook uses measured
+S22 and regenerated local outputs.
 This migration does not establish a better physical fit: fitted bounds remain
 active, weak-thread residuals remain large, and the shaded bootstrap interval
 keeps geometry, beam and calibration fixed.

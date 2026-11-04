@@ -1,53 +1,78 @@
 Full bead-pull comparison
 =========================
 
-Code: :codefile:`src/full_bead_comparison.py`, :codefile:`src/full_bead_model.py`.
-The 1D/3D notebooks display this comparison alongside their own results.
+The figures below are existing notebook exports, copied unchanged. Saved
+absolute normalizations differ; they have not been rescaled to agree.
+Click any plot to view it at full resolution.
 
-1. Read saved results, without rerunning the reference fit
-----------------------------------------------------------
+Full bead pull vs 1D
+--------------------
 
-``result_bf_21_0.jld2`` contains a 20.5–21.5 GHz sweep with 1,001 bins,
-28 longitudinal transverse-integral samples, fitted parameters and 100 saved
-Monte Carlo fit draws per frequency. The reader extracts numeric values and
-saved uncertainties, then caches them by the source-file hash. It does not
-analyze a raw full-grid reflection scan here.
+The spider result uses the existing 1D analysis pipeline after restricting the
+raw scan to 20–22 GHz. The full bead-pull curves retain their saved values and
+do not enter the spider reconstruction or fit.
 
-2. Match frequencies and coordinates
-------------------------------------
+.. Exported by sbp_1d_analysis.ipynb from
+   plots/1d/full_bead_comparison/both/24_field_comparison_resonance.png
 
-Only acquired frequencies matching within 1 Hz are compared; no frequency
-interpolation is used. The displayed spider grid has 201 common bins. Each
-setup uses its own mirror origin:
+.. figure:: /_static/figures/full_reference/1d_field_absolute.png
+   :alt: Full and spider 1D transverse field integrals at 20.820 GHz in their saved absolute units.
+   :width: 100%
+   :target: ../_static/figures/full_reference/1d_field_absolute.png
 
-.. math::
+   **Electric field at 20.820 GHz.** Top: measured transverse field integrals
+   and finite-bead model fits. Bottom: model field integrals without the bead.
+   Both panels retain saved absolute values. The spider fit adjusts disk gaps
+   and thread z positions.
 
-   z_{\mathrm{full,out}}=z_{m,\mathrm{fit}}(f)-z_{\mathrm{saved}}.
+.. Exported by sbp_1d_analysis.ipynb from
+   plots/1d/full_bead_comparison/both/22_boost_comparison.png
 
-This aligns mirror coordinates, not geometries or sampled z positions.
+.. figure:: /_static/figures/full_reference/1d_boost_both.png
+   :alt: Full bead-pull boost and the spider 1D fit with both disk gaps and thread z positions adjusted, from 20 to 22 GHz.
+   :width: 100%
+   :target: ../_static/figures/full_reference/1d_boost_both.png
 
-3. Compare fields, boost and residuals
---------------------------------------
+   **Boost factor.** Full bead pull against the spider 1D fit with both disk
+   gaps and thread z positions adjusted. Shading shows the saved full-scan
+   one-standard-deviation uncertainty and the spider Monte Carlo uncertainty
+   from the existing 1D analysis pipeline (100 draws).
+   The axes span 20–22 GHz, with the full reference covering 20.5–21.5 GHz.
 
-The full-reference boost and its uncertainty are read **as saved**. Reference
-field curves are evaluated at the saved mean parameters, including each disk's
-own thickness, permittivity and loss. They are not Monte Carlo mean fields.
-For exact reproduction, the archive evaluator retains its original lossy-layer
-conjugation convention; it is distinct from the new 1D evaluator.
+Full bead pull vs 3D
+--------------------
 
-Absolute panels retain each result's normalization. Shape panels divide each
-boost curve by its own maximum, and each field-frequency column by its own
-maximum where indicated. Magnitude residuals use
+The spider curves use measured S22 without the former additive template
+correction. All 17 geometry parameters have been reoptimized against measured
+S22; the spectra, field amplitudes and conditional bands use that fresh fit.
 
-.. math::
+.. Exported by sbp_3d_analysis.ipynb from
+   plots/3d/full_tilt/full_bead_comparison/fields_full_reference_20p825.png
 
-   r(f)=\frac{\|m(z,f)-|E_T(z,f)|\|_2}{\||E_T(z,f)|\|_2}
+.. figure:: /_static/figures/full_reference/3d_field.png
+   :alt: Two-panel comparison at 20.825 GHz: finite-bead transverse integrals and measurement-derived estimates above, and full-reference and spider 3D fields without the bead below, including T0–T3.
+   :width: 100%
+   :target: ../_static/figures/full_reference/3d_field.png
 
-on each measurement's own sampled z. Spider 3D field-integral points are model
-integrals over valid horizontal midpoint sections, not new measurements along z.
+   **Electric field at 20.825 GHz.** Top: saved full-scan measured integrals,
+   its finite-bead model, the 3D finite-bead curve, and the same radial
+   reconstruction of the spider lines used in the 1D comparison. These points
+   are diagnostics, not inputs to the 3D fit, and are placed at fitted thread
+   midpoints. Bottom:
+   model field integrals without the bead, including T0–T3. The 3D curves use
+   horizontal sections over the 150 mm-radius aperture. Gaps exclude sections
+   crossing tilted disks; the upper curve additionally requires bead clearance.
+   The full reference uses its saved 1D parameters. No geometry or scale is refitted.
 
-The normalization audit finds a factor approximately **20.16129** between the
-saved reference boost and the spider formula with the archive's saved Monte
-Carlo overlap convention. Its physical power/coupling metadata are incomplete;
-no inferred correction is applied. Consequently, absolute agreement of the
-two boost curves is not an independently calibrated validation.
+.. Exported by sbp_3d_analysis.ipynb from
+   plots/3d/full_tilt/full_bead_comparison/boost_full_reference.png
+
+.. figure:: /_static/figures/full_reference/3d_boost.png
+   :alt: Full bead-pull boost and full-tilt spider 3D boost, with uncertainty bands, on axes from 20 to 22 GHz.
+   :width: 100%
+   :target: ../_static/figures/full_reference/3d_boost.png
+
+   **Boost factor.** Full bead pull against the full-tilt spider 3D fit.
+   Shading shows the saved full-scan one-standard-deviation uncertainty and
+   the conditional spider 16–84% band. The full reference covers
+   20.5–21.5 GHz; the axes span 20–22 GHz.

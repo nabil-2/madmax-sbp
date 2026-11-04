@@ -3,6 +3,12 @@ Analysis
 
 The two fits use different observables. Neither fits a freely chosen boost
 spectrum: :math:`\beta^2` is calculated from the fitted field/model response.
+For 1D, the existing 1D analysis pipeline is treated as a black box covering
+longitudinal fitting, field integration and boost calculation; the 1D page
+documents the SBP input preparation and geometry extension. Its backend uses
+the original notebook/MADBead routines with the necessary SBP adapters.
+The 3D booster model and the bead response are also
+treated as black boxes.
 
 .. list-table:: Choose a pipeline
    :header-rows: 1
@@ -12,8 +18,8 @@ spectrum: :math:`\beta^2` is calculated from the fitted field/model response.
      - 1D
      - Full-tilt 3D
    * - Measurement entering the fit
-     - Magnitudes of reconstructed transverse integrals :math:`|E_T(z,f)|`
-     - Corrected complex S22 at the actual chord points
+     - Magnitudes of reconstructed transverse integrals :math:`|E_T(z,\nu)|`
+     - Measured complex :math:`\Gamma` at the actual chord points
    * - Transverse assumption
      - Radial continuation of each measured diameter
      - Scalar diffraction model with an independent measured input beam
@@ -26,8 +32,6 @@ spectrum: :math:`\beta^2` is calculated from the fitted field/model response.
 
    one_dimensional
    three_dimensional
-   model_interface
-   bead_response
    full_reference
 
 Coordinates and defaults
@@ -57,15 +61,18 @@ antenna. Positions below are **central near faces**, not disk centres.
 
 The scan logs supply measured **x/y**; their original z column is not a registered
 booster coordinate. The supplied geometry determines nominal analysis z.
-The saved 1D fits use the original 12–22 GHz fit band; displayed plots and optional
-new 1D fits select 20–22 GHz. The 3D preparation and fit use only 20–22 GHz.
+Both pipelines discard raw frequencies outside 20–22 GHz before preprocessing.
+The saved 1D results and rendered figures use the existing 1D analysis pipeline,
+with the frequency cut applied before transverse reconstruction, and 100 Monte
+Carlo draws. The 3D results are unchanged by this 1D rerun. Out-of-band saved
+inputs are rejected by both updated pipelines.
 
 Units and plot exports
 ----------------------
 
 Local scalar fields are in V/m; :math:`E_T=\int E\,dA` is in V m.
 The reference incident-power convention is 1 W. A finite-bead field proxy is
-distinct from the field without the bead; see :doc:`bead_response`.
+distinct from the field without the bead.
 
 The notebooks reproduce all plots and save PNG/PDF files to the ignored
 ``plots/1d/`` and ``plots/3d/full_tilt/`` trees. Titles, axes, legends, colorbars

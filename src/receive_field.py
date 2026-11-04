@@ -10,6 +10,7 @@ import tomllib
 import numpy as np
 from scipy.interpolate import make_interp_spline
 from .bead_response import bead_factors
+from .analysis_band import require_analysis_band
 
 C = 299792458.0
 Z0 = 376.730313668
@@ -36,6 +37,7 @@ class ReceiveModel:
         self.meta, self.arr = read_bank(bank_path, verify)
         a = self.arr
         self.f = a["frequencies_hz"]
+        require_analysis_band(self.f, "3D propagation bank")
         self.ds = a["distances_m"]
         self.n = len(a["kt_per_m"])
         self.gram = a["gram"]
@@ -67,6 +69,8 @@ class ReceiveModel:
         )
         self.de, self.dc = bead_factors(self.f)
         self.beam = None if beam_path is None else np.load(beam_path)
+        if self.beam is not None:
+            require_analysis_band(self.beam["frequencies_hz"], "3D incident-beam input")
         self.last = None
         self._illumination_cache = None
 
@@ -184,15 +188,18 @@ class ReceiveModel:
         )
         return matrices, eps, gaps
 
-    def finite_bead_field(self, waves):
+    def finite_bead_field(self, waves, frequency_index=None):
         # Convert BF exp(-ikd) phasor into the existing validated outgoing-h1
         # Mie convention before combining directional fields.
         em = waves[..., 0].conj()
         ep = waves[..., 1].conj()
-        shape = (len(self.f),) + (1,) * (ep.ndim - 1)
+        de, dc = self.de, self.dc
+        if frequency_index is not None:
+            de = de[frequency_index : frequency_index + 1]
+            dc = dc[frequency_index : frequency_index + 1]
+        shape = (len(de),) + (1,) * (ep.ndim - 1)
         squared = (
-            self.de.reshape(shape) * (ep * ep + em * em)
-            + 2 * self.dc.reshape(shape) * ep * em
+            de.reshape(shape) * (ep * ep + em * em) + 2 * dc.reshape(shape) * ep * em
         )
         total = ep + em
         root = np.sqrt(squared)
