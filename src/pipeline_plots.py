@@ -336,6 +336,149 @@ def plot_measurement_map(
     return figure
 
 
+def plot_measurement_spectra(
+        data, *, title="Raw measurement spectra · {s_parameter}",
+        panel_title_template="{thread_name} · {z_mm:.3f} mm from mirror",
+        x_label="Frequency [GHz]", y_label="{s_parameter} magnitude [dB]",
+        colorbar_label="Distance from calibrated start [cm]", cmap="viridis",
+        magnitude_bin_dB=0.1, oversample=20):
+    """Map of magnitude versus frequency, coloured by the bead distance that produced it.
+
+    Each spectrum is linearly interpolated in frequency (``oversample`` points per acquired
+    bin) so steep resonances form continuous traces; every cell shows the mean distance of the
+    samples falling in it, and empty cells stay blank.
+    """
+    indices = _thread_indices(data)
+    profiles = [_deduplicated_line(data.lines[index]) for index in indices]
+    maps = [20 * np.log10(np.maximum(abs(trace), 1e-12)) for _, trace in profiles]
+    lower, upper = min(np.min(values) for values in maps), max(np.max(values) for values in maps)
+    magnitude_edges = np.arange(np.floor(lower), np.ceil(upper) + magnitude_bin_dB, magnitude_bin_dB)
+    frequency = data.frequencies_Hz / 1e9
+    half_step = np.diff(frequency) / 2
+    frequency_edges = np.r_[frequency[0] - half_step[0], frequency[:-1] + half_step, frequency[-1] + half_step[-1]]
+    fine = np.linspace(frequency[0], frequency[-1], (frequency.size - 1) * oversample + 1)
+    norm = plt.Normalize(0, 100 * max(position.max() for position, _ in profiles))
+    figure, axes = _grid(len(indices))
+    for ax, index, (position, _), values in zip(axes, indices, profiles, maps):
+        fine_values = np.array([np.interp(fine, frequency, spectrum) for spectrum in values])
+        fine_distance = np.broadcast_to(100 * position[:, None], fine_values.shape)
+        fine_frequency = np.broadcast_to(fine, fine_values.shape)
+        sample = (fine_frequency.ravel(), fine_values.ravel())
+        total, _, _ = np.histogram2d(*sample, bins=(frequency_edges, magnitude_edges), weights=fine_distance.ravel())
+        count, _, _ = np.histogram2d(*sample, bins=(frequency_edges, magnitude_edges))
+        with np.errstate(invalid="ignore", divide="ignore"):
+            mean_distance = np.ma.masked_invalid(total / count)
+        image = ax.pcolormesh(frequency_edges, magnitude_edges, mean_distance.T, shading="flat",
+                              cmap=cmap, norm=norm, rasterized=True)
+        ax.set(title=_thread_title(data, index, panel_title_template), xlabel=x_label,
+               ylabel=render_text(y_label, s_parameter=data.s_parameter))
+    figure.colorbar(image, ax=list(axes[:len(indices)]), label=render_text(colorbar_label, s_parameter=data.s_parameter))
+    figure.suptitle(render_text(title, s_parameter=data.s_parameter))
+    for axis in axes[:len(indices)]:
+        _limit_frequency_axis(axis, data)
+    return figure
+
+
+def _midpoint_trace(data, index):
+    """Acquired trace at the deduplicated sample nearest the line midpoint, with its position."""
+    line = data.lines[index]
+    position, traces = _deduplicated_line(line)
+    sample = int(np.argmin(abs(position - line.length_m / 2)))
+    return position[sample], traces[sample]
+
+
+def plot_midpoint_spectra(
+        data, *, title="Raw {s_parameter} at the line midpoints",
+        panel_title_template="T{thread_index} · {position_cm:.1f} cm · z = {z_mm:.3f} mm",
+        x_label="Frequency [GHz]", y_label="{s_parameter} magnitude [dB]"):
+    """Magnitude versus frequency at the acquired sample nearest each line's midpoint, one panel per thread."""
+    indices = _thread_indices(data)
+    frequency = data.frequencies_Hz / 1e9
+    figure, axes = _grid(len(indices))
+    for ax, index in zip(axes, indices):
+        position, trace = _midpoint_trace(data, index)
+        ax.plot(frequency, 20 * np.log10(np.maximum(abs(trace), 1e-12)), color=_THREAD_COLORS[index])
+        ax.set(title=_thread_title(data, index, panel_title_template, position_cm=100 * position),
+               xlabel=x_label, ylabel=render_text(y_label, s_parameter=data.s_parameter))
+        ax.margins(x=0)
+    for ax in axes[:len(indices)]:
+        ax.sharey(axes[0])
+        _limit_frequency_axis(ax, data)
+    figure.suptitle(render_text(title, s_parameter=data.s_parameter))
+    return figure
+
+
+def _smith_grid(ax, values=(0.2, 0.5, 1.0, 2.0, 5.0)):
+    """Draw normalized constant-resistance circles and constant-reactance arcs in the unit circle."""
+    from matplotlib.patches import Circle
+
+    style = dict(fill=False, color="0.75", lw=0.6, zorder=0)
+    boundary = Circle((0, 0), 1, fill=False, color="0.35", lw=1.0, zorder=1)
+    ax.add_patch(boundary)
+    ax.plot([-1, 1], [0, 0], color="0.75", lw=0.6, zorder=0)
+    for value in values:
+        ax.add_patch(Circle((value / (1 + value), 0), 1 / (1 + value), **style))
+        for sign in (1, -1):
+            arc = Circle((1, sign / value), 1 / value, **style)
+            ax.add_patch(arc)
+            arc.set_clip_path(boundary)
+        ax.annotate(f"{value:g}", (( value - 1) / (value + 1), 0), xytext=(2, 2), textcoords="offset points",
+                    fontsize=7, color="0.45")
+    ax.set(xlim=(-1.05, 1.05), ylim=(-1.05, 1.05), aspect="equal")
+    ax.grid(False)
+    ax.set_xticks([]), ax.set_yticks([])
+    for spine in ax.spines.values():
+        spine.set_visible(False)
+
+
+def plot_midpoint_smith(
+        data, frequency_GHz=None, *, title="Raw {s_parameter} at the line midpoints · Smith chart",
+        panel_title_template="T{thread_index} · {position_cm:.1f} cm · z = {z_mm:.3f} mm",
+        point_label_template="{frequency_GHz:.3f} GHz\n|Γ| = {magnitude:.3f}, ∠Γ = {phase_deg:.1f}°",
+        colorbar_label="Frequency [GHz]", cmap="plasma"):
+    """Complex midpoint reflection on a Smith chart, one panel per thread.
+
+    With ``frequency_GHz`` only the nearest acquired bin is shown as a single point (the
+    templates then receive that actual frequency); otherwise the full trace is coloured by frequency.
+    """
+    from matplotlib.collections import LineCollection
+
+    indices = _thread_indices(data)
+    frequency = data.frequencies_Hz / 1e9
+    single = frequency_GHz is not None
+    if single:
+        k = data.frequency_index(frequency_GHz)
+        selected_GHz = frequency[k]
+    else:
+        low, high = data.frequency_range_GHz or (frequency.min(), frequency.max())
+        keep = (frequency >= low) & (frequency <= high)
+        norm = plt.Normalize(frequency[keep].min(), frequency[keep].max())
+        selected_GHz = None
+    figure, axes = _grid(len(indices), row_height=5.6)
+    for ax, index in zip(axes, indices):
+        position, trace = _midpoint_trace(data, index)
+        _smith_grid(ax)
+        if single:
+            value = trace[k]
+            ax.plot(value.real, value.imag, "o", ms=7, color=_THREAD_COLORS[index], zorder=3)
+            ax.annotate(render_text(point_label_template, frequency_GHz=selected_GHz, magnitude=abs(value),
+                                    phase_deg=np.degrees(np.angle(value))),
+                        (value.real, value.imag), xytext=(8, 8), textcoords="offset points", fontsize=9,
+                        bbox=dict(boxstyle="round,pad=0.25", fc="white", ec="0.8", alpha=0.9), zorder=4)
+        else:
+            points = np.column_stack((trace.real, trace.imag))[keep]
+            segments = np.stack((points[:-1], points[1:]), axis=1)
+            collection = LineCollection(segments, cmap=cmap, norm=norm, lw=1.2, zorder=2)
+            collection.set_array((frequency[keep][:-1] + frequency[keep][1:]) / 2)
+            ax.add_collection(collection)
+        ax.set_title(_thread_title(data, index, panel_title_template, position_cm=100 * position,
+                                   frequency_GHz=selected_GHz))
+    if not single:
+        figure.colorbar(collection, ax=list(axes[:len(indices)]), label=render_text(colorbar_label))
+    figure.suptitle(render_text(title, s_parameter=data.s_parameter, frequency_GHz=selected_GHz))
+    return figure
+
+
 def plot_raw_traces(
         data, frequency_GHz=20.825, *,
         title="Raw traces · {frequency_GHz:.4f} GHz · shaded off-beam references",

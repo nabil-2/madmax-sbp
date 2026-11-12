@@ -295,6 +295,7 @@ data/outputs/run_20261025_141003/
     geometry_correction.json
     history/nominal_gap_8p803mm/   # comparison with previous nominal geometry
 data/reference_data/beam_measurements/beam_fit_S31.csv
+data/reference_data/beam_measurements/measurement_2026_08_11_13_00.hdf5
 data/full_bead_pull/result_bf_21_0.jld2
 ```
 
@@ -303,7 +304,17 @@ local checkout; another checkout needs its own measurement files to rerun the
 notebook. The saved figures remain viewable without them. Both measurement
 pipelines discard raw frequencies outside **20–22 GHz before preprocessing**.
 This includes baseline estimation, centre finding, phase unwrapping and fitting;
-the 3D beam CSV is also restricted before interpolation.
+the 3D incident beam is fitted directly to raw S31 samples in this band at scan
+z = 100 mm, before frequency interpolation. The beam-fit CSV is used only by
+the separate 1D reference plots.
+
+The raw incident-beam map and its separate horizontal/vertical Gaussian-fit
+comparisons read the S31 HDF5 scan on its acquired grid. They use the nearest
+recorded frequency and show percentage residuals, 100 × (data − fit) / fit,
+using Gaussian fits performed in the analysis on that raw plane. Horizontal and
+vertical cuts have matching colours on the measured map and their separate
+comparison figures. Neither the incident-field model nor these 3D diagnostics
+reads the old fitted-profile CSV.
 
 The 1D notebook contains the new results from all four geometry cases, using
 raw 20–22 GHz data and 100 Monte Carlo draws per retained frequency. The existing
@@ -339,7 +350,7 @@ coupling multiplied by the magnitude of that coefficient. It is not fitted as
 an independent spectral curve.
 
 - `src/analysis_3d_inputs.py`: raw run → unchanged measured S22, profile diagnostics,
-  selected-frequency mask; beam CSV → six-profile input parameters.
+  selected-frequency mask; raw S31 scan → single-plane Gaussian incident beam.
 - `src/receive_field.py`, `src/tilted_disks.py`: modal propagation and tilted
   scattering interfaces, using the original BoostFractor matrix-bank format.
 - `src/disk_surfaces.py`, `src/surface_moments.py`: measured face geometry,
@@ -354,14 +365,21 @@ an independent spectral curve.
 - `src/analysis_3d_diagnostics.py`: input, field, background and residual diagnostics.
 - `src/build_bank.jl`: CPU/CUDA propagation-bank construction.
 
-The independent beam scan contains six Gaussian **magnitude** profiles at scan
-z = 50–100 mm. Their coordinate origin is not registered to the spider mirror.
-The model centres each fitted Gaussian on the common disk axis (x = y = 0),
-retains its measured amplitude and width, combines the profiles at the outer
-reference face, assumes flat phase and normalizes their whole-plane power to
-1 W. Beam alignment stays fixed during the geometry fit. Preliminary Gaussian
-fits to spider chords select the quality frequencies; they do not supply a rotated field to
-the 3D model. The radial reconstruction in the 1D notebook is a separate path.
+The incident beam is fitted directly to the raw S31 scan in the **z = 100 mm**
+plane, independently at every acquired 20–22 GHz frequency (10 MHz spacing).
+The circular Gaussian fit has four parameters: peak magnitude, 1/e amplitude
+radius and transverse centre. These parameters are linearly interpolated in
+frequency to the model bins; **no averaging over z** is performed. The model
+centres this one fitted Gaussian on the disk axis, assumes flat phase and
+normalizes its whole-plane incident power to 1 W. The scan origin is not
+registered to the mirror; no axial transport from the scan is inferred.
+Beam width and alignment stay fixed during the geometry fit. The notebook
+prepares the beam from the raw scan before showing the input plots, and its
+optional reprocessing step uses the same procedure. Legacy beam caches made
+from the fitted-profile CSV are rejected and must be regenerated.
+Preliminary Gaussian fits to spider chords select quality frequencies; they do
+not supply a rotated field to the 3D model. The radial reconstruction in the
+1D notebook is a separate path.
 
 The six measured disk-face maps are versioned in `config/disk_surfaces/`.
 Booster disks D1–D3 use measured disks 2, 3, 1, in the shared x/y frame.
@@ -372,14 +390,17 @@ phases, continuous bead-clearance constraints, field masks and geometry plots
 all use those measured faces. `config/disk_surfaces/manifest.json` records
 the source, coordinate convention and hashes of the unchanged measurements.
 
-Local data in `data/3d/` comprise `measurement_inputs.npz`, `beam_prior.npz`,
+The stored geometry, boost curves and field maps currently precede the switch
+to the single-plane beam; updating them requires rerunning the geometry fit
+and exports. Local data in `data/3d/` comprise `measurement_inputs.npz`, `beam_prior.npz`,
 `disk_tilts_threads.npz`, `conditional_bands.npz`, `field_maps.npz` and `bank/`.
 Their source history and current SHA-256 hashes are recorded in
 [config/analysis_3d_provenance.json](config/analysis_3d_provenance.json).
 [config/full_tilt_geometry.json](config/full_tilt_geometry.json) keeps the fitted
 17-vector, units, corrected nominal positions and measured relative slopes.
-The notebook has optional cells to prepare inputs, run a new single-start fit,
-and export results. These switches default to off; loading a notebook does not
+The notebook prepares the incident beam from the raw scan in its beam section.
+It has optional cells to reprocess the bead measurements, run a new single-start
+fit, and export results. Those switches default to off; loading a notebook does not
 start an optimization. No additive endpoint-template correction is applied.
 Old corrected inputs are rejected by the measurement loader.
 

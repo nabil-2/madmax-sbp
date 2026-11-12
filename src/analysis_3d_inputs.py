@@ -12,7 +12,8 @@ import pandas as pd
 from scipy.optimize import least_squares
 from scipy.special import iv
 from numpy.polynomial.legendre import leggauss
-from .analysis_band import frequency_mask, load_raw_traces, require_analysis_band
+from .analysis_band import load_raw_traces, require_analysis_band
+from .measured_beam import BEAM_SCAN_Z_M, BEAM_SOURCE, fit_beam_scan
 
 EPS0 = 8.8541878128e-12
 TRANSIENT_IDS = [73, 74, 192, 193, 194, 195]
@@ -211,37 +212,48 @@ def load_measurement(path):
         return dict(archive)
 
 
-def prepare_beam(csv_file, output_file, frequencies_hz):
-    """Interpolate the six measured Gaussian magnitude profiles, without phase.
+def prepare_beam(scan_file, output_file, frequencies_hz, scan_z_m=BEAM_SCAN_Z_M):
+    """Fit raw S31 magnitudes in the z=100 mm plane, then interpolate in frequency.
 
-    Samples outside 20–22 GHz are discarded before interpolation.
-    CSV columns: frequency_Hz, scan_z_m, amplitude, field_1/e_radius_m, x0_m, y0_m.
-    Scan z has no registered mapping to the spider mirror. The receive model
-    centres each fitted profile on the disk axis, combines them at its outer
-    reference face and normalizes their whole-plane power to 1 W. Stored fit
-    parameters retain the measured centres. No free-space transport from the
-    scan z is inferred.
+    Only acquired 20–22 GHz samples at this single z enter the fits. Keep the
+    measured centres in the output; the receive model recentres this one
+    Gaussian on the disk axis and normalizes its whole-plane power to 1 W.
+    No fitted-profile CSV or multi-plane average is used.
     """
-    table = np.loadtxt(csv_file, delimiter=",", comments="#")
-    table = table[frequency_mask(table[:, 0])]
-    f = np.asarray(frequencies_hz)
+    f = np.asarray(frequencies_hz, dtype=float)
     require_analysis_band(f, "3D incident-beam frequencies")
-    z = np.unique(table[:, 1])
-    for zz in z:
-        rows = table[table[:, 1] == zz]
-        if f.min() < rows[:, 0].min() or f.max() > rows[:, 0].max():
-            raise ValueError("Requested frequencies exceed measured beam range")
-    p = np.asarray(
-        [
-            [
-                [np.interp(ff, b[:, 0], b[:, j]) for j in range(2, 6)]
-                for zz in z
-                for b in [table[table[:, 1] == zz]]
-            ]
-            for ff in f
-        ]
-    )
+    if np.any(np.diff(f) <= 0):
+        raise ValueError("Incident-beam frequencies must be strictly increasing.")
+    if not np.isclose(scan_z_m, BEAM_SCAN_Z_M, rtol=0, atol=1e-9):
+        raise ValueError("The 3D incident beam uses only the z=100 mm scan plane.")
+    measured = fit_beam_scan(scan_file, scan_z_m)
+    acquired = measured["frequency_hz"]
+    if f.min() < acquired[0] or f.max() > acquired[-1]:
+        raise ValueError("Requested frequencies exceed the acquired in-band beam range.")
+    parameters = measured["fit_parameters"]
+    interpolated = np.column_stack([np.interp(f, acquired, p) for p in parameters.T])
     output_file = Path(output_file)
     output_file.parent.mkdir(parents=True, exist_ok=True)
-    np.savez(output_file, frequencies_hz=f, scan_z_m=z, slice_parameters=p)
+    np.savez(output_file, frequencies_hz=f, scan_z_m=measured["scan_z_m"],
+             gaussian_parameters=interpolated, beam_source=BEAM_SOURCE,
+             measurement_file=str(Path(scan_file)),
+             measured_frequencies_hz=acquired, measured_fit_parameters=parameters)
     return output_file
+
+
+def load_beam(path):
+    """Require the single-plane raw-scan product; reject legacy CSV beam caches."""
+    with np.load(path, allow_pickle=False) as archive:
+        if ("beam_source" not in archive or archive["beam_source"].item() != BEAM_SOURCE
+                or "gaussian_parameters" not in archive):
+            raise ValueError("Regenerate the incident beam from the raw S31 scan with prepare_beam; "
+                             "legacy fitted-profile and multi-plane caches are not supported.")
+        beam = dict(archive)
+    require_analysis_band(beam["frequencies_hz"], "3D incident-beam input")
+    parameters = beam["gaussian_parameters"]
+    if (parameters.shape != (len(beam["frequencies_hz"]), 4)
+            or not np.all(np.isfinite(parameters))
+            or np.any(parameters[:, :2] <= 0)
+            or not np.isclose(beam["scan_z_m"].item(), BEAM_SCAN_Z_M, rtol=0, atol=1e-9)):
+        raise ValueError("Expected one finite Gaussian per frequency from the z=100 mm raw scan.")
+    return beam

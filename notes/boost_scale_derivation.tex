@@ -1,0 +1,108 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=18mm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{
+  pdftitle={From the fitted reflection scale to the power boost},
+  pdfsubject={MADMAX SBP: derivation and interpretation of the complex response scale}
+}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\setlength{\abovedisplayskip}{6pt}
+\setlength{\belowdisplayskip}{6pt}
+\setlength{\abovedisplayshortskip}{3pt}
+\setlength{\belowdisplayshortskip}{5pt}
+\pagestyle{empty}
+
+\begin{document}
+\begin{center}
+  {\Large\bfseries From the fitted reflection scale to the power boost}\\[4pt]
+  {\small MADMAX SBP --- 3D analysis}
+\end{center}
+\vspace{-5pt}
+
+\textbf{The relation
+\(\beta_{\mathrm{scaled}}^2=|c_\nu|\,\beta_{\mathrm{geometry}}^2\)
+follows exactly from a common complex rescaling of the model field.}
+The algebra establishes the scaling law; the physical assumption is that
+this rescaling adequately describes the discrepancy between model and measurement.
+
+At a fixed frequency and geometry, multiply both directional fields by the
+same complex number \(a_\nu\), constant throughout the conversion volume:
+\[
+ F_{\pm,\mathrm{scaled}}(\mathbf r)
+   =a_\nu F_{\pm,\mathrm{geometry}}(\mathbf r).
+\]
+Keep the input-power reference and bead properties fixed. This describes a
+correction to the field per unit excitation, rather than an increase in source power.
+
+The bead-response formula, with the conjugations used in our analysis, is
+\[
+ Q=\delta_e\bigl[(F_-^*)^2+(F_+^*)^2\bigr]
+       +2\delta_c F_-^*F_+^*,
+ \qquad \Delta\Gamma=(\kappa_b Q)^*.
+\]
+Here \(F_-\) and \(F_+\) are the inward and outward fields,
+\(\delta_e,\delta_c\) are the fixed bead factors, and \(\kappa_b\) is the
+fixed response prefactor. Every term in \(Q\) contains two fields, so
+\[
+ Q_{\mathrm{scaled}}=(a_\nu^*)^2Q_{\mathrm{geometry}},
+ \qquad
+ \Delta\Gamma_{\mathrm{scaled}}
+   =\bigl[\kappa_b(a_\nu^*)^2Q_{\mathrm{geometry}}\bigr]^*
+   =a_\nu^2\Delta\Gamma_{\mathrm{geometry}}.
+\]
+The fitted multiplier in
+\(\Delta\Gamma_{\mathrm{scaled}}=c_\nu\Delta\Gamma_{\mathrm{geometry}}\)
+therefore corresponds to
+\[
+ \boxed{c_\nu=a_\nu^2},\qquad |a_\nu|^2=|c_\nu|.
+\]
+
+Reciprocity gives the received axion power as the squared magnitude of a
+\textbf{linear field integral}. Writing the axion source current as
+\(\mathbf J_a\) and the receive field as \(\mathbf E_R\),
+\[
+ P_{\mathrm{sig}}=\frac{1}{16P_{\mathrm{in}}}
+    \left|\int_V\mathbf E_R\cdot\mathbf J_a\,\mathrm dV\right|^2,
+ \qquad \beta^2=\frac{P_{\mathrm{sig}}}{P_0}.
+\]
+Here \(P_0\) is the fixed ideal-mirror reference power.
+Since \(a_\nu\) is constant over the volume, it comes outside the integral:
+\[
+ \begin{aligned}
+ \beta_{\mathrm{scaled}}^2
+ &=\frac{1}{16P_{\mathrm{in}}P_0}
+   \left|a_\nu\int_V\mathbf E_{\mathrm{geometry}}
+                    \cdot\mathbf J_a\,\mathrm dV\right|^2\\
+ &=|a_\nu|^2\beta_{\mathrm{geometry}}^2
+  =\boxed{|c_\nu|\,\beta_{\mathrm{geometry}}^2}.
+ \end{aligned}
+\]
+The phase of \(c_\nu\) changes the overall field phase but drops out of the
+power boost. The two choices of the complex square root give the same power.
+
+\textbf{What still needs validation is the field approximation}
+\(\mathbf E_{\mathrm{true}}(\mathbf r)
+\approx a_\nu\mathbf E_{\mathrm{geometry}}(\mathbf r)\)
+throughout the conversion volume. Agreement with the scaled bead response
+along the measured threads does not establish that approximation everywhere.
+Spatial or relative-phase errors can change the coherent integral even when
+one common scale fits the sampled response well.
+
+Using the simulation for the field's spatial structure and measurements for
+its overall scale is therefore a legitimate reconstruction approach, with
+this assumption stated explicitly. Correct incident-beam assumptions alone
+do not guarantee a perfect simulated internal field, so removing \(c_\nu\)
+is not automatically an improvement.
+
+\vspace{2pt}
+{\footnotesize
+Reference: J.~Egge et al., \emph{JCAP} 04 (2024) 005,
+\href{https://arxiv.org/pdf/2311.13359}{arXiv:2311.13359},
+Eqs.~(1.1), (1.2), (2.1) and (5.6).}
+\end{document}

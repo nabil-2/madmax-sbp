@@ -11,6 +11,7 @@ import numpy as np
 from scipy.interpolate import make_interp_spline
 from .bead_response import bead_factors
 from .analysis_band import require_analysis_band
+from .analysis_3d_inputs import load_beam
 
 C = 299792458.0
 Z0 = 376.730313668
@@ -68,9 +69,7 @@ class ReceiveModel:
             self.ds, np.moveaxis(a["air_P"], -1, 0), k=self.interpolation_degree, axis=0
         )
         self.de, self.dc = bead_factors(self.f)
-        self.beam = None if beam_path is None else np.load(beam_path)
-        if self.beam is not None:
-            require_analysis_band(self.beam["frequencies_hz"], "3D incident-beam input")
+        self.beam = None if beam_path is None else load_beam(beam_path)
         self.last = None
         self._illumination_cache = None
 
@@ -92,11 +91,10 @@ class ReceiveModel:
         source="omc",
         center_shift_m=(0.0, 0.0),
     ):
-        """Sample the six-profile mixture, centred on the disk axis by default.
+        """Sample the Gaussian fitted to the raw z=100 mm beam plane.
 
-        Set each fitted Gaussian centre to (0, 0), preserving its amplitude
-        and width. A centre scale of one restores the measured offsets for
-        explicit sensitivity studies. Normalize over the whole plane.
+        Set its fitted centre to (0, 0), preserving its width. A centre scale of
+        one restores the measured offsets for explicit sensitivity studies. Normalize over the whole plane.
 
         Curvature is phase coefficient at 20.825 GHz in BF exp(-ikd) convention;
         it scales with f. It is a sensitivity/nuisance parameter, not measured phase.
@@ -110,37 +108,22 @@ class ReceiveModel:
         bx = np.zeros(len(self.f))
         by = np.zeros(len(self.f))
         if source == "omc":
-            original = self.beam["slice_parameters"]
-            # Parameters: amplitude, local 1/e radius, x0, y0.
             indices = np.searchsorted(self.beam["frequencies_hz"], self.f)
-            np.testing.assert_allclose(
-                self.beam["frequencies_hz"][indices], self.f, rtol=0, atol=1
+            if (np.any(indices >= len(self.beam["frequencies_hz"]))
+                    or not np.allclose(self.beam["frequencies_hz"][indices], self.f, rtol=0, atol=1)):
+                raise ValueError("The prepared incident beam must cover every model frequency.")
+            p = self.beam["gaussian_parameters"][indices].copy()
+            p[:, 1] *= width_scale
+            p[:, 2:] *= center_scale
+            p[:, 2:] += np.asarray(center_shift_m)[None, :]
+            _, width, bx, by = p.T
+            if np.any(width <= 0):
+                raise ValueError("The incident Gaussian radius must be positive.")
+            # A cancels in whole-plane power normalization; no aperture renormalization.
+            field = np.sqrt(2 * self.area / (np.pi * width[:, None]**2)) * np.exp(
+                -((x[None, :]-bx[:, None])**2 + (y[None, :]-by[:, None])**2)
+                / width[:, None]**2
             )
-            p = original[indices].copy()
-            p[:, :, 1] *= width_scale
-            p[:, :, 2:] *= center_scale
-            p[:, :, 2:] += np.asarray(center_shift_m)[None, None, :]
-            bx = p[:, :, 2].mean(1)
-            by = p[:, :, 3].mean(1)
-            norm2 = np.zeros(len(self.f))
-            for i in range(p.shape[1]):
-                ai, wi, xi, yi = p[:, i].T
-                field += ai[:, None] * np.exp(
-                    -((x[None, :] - xi[:, None]) ** 2 + (y[None, :] - yi[:, None]) ** 2)
-                    / wi[:, None] ** 2
-                )
-                for j in range(p.shape[1]):
-                    aj, wj, xj, yj = p[:, j].T
-                    norm2 += (
-                        ai
-                        * aj
-                        * np.pi
-                        * wi**2
-                        * wj**2
-                        / (wi**2 + wj**2)
-                        * np.exp(-((xi - xj) ** 2 + (yi - yj) ** 2) / (wi**2 + wj**2))
-                    )
-            field *= np.sqrt(self.area / norm2)[:, None]
         elif source == "gaussian":
             w = 0.08 * width_scale
             field[:] = np.sqrt(2 * self.area / (np.pi * w * w)) * np.exp(

@@ -8,6 +8,9 @@ from .analysis_3d_plots import entry, at_frequency, kappa, COLOR, THREAD_COLORS
 from .plot_text import render_text
 
 
+BEAM_CUT_COLORS = {"horizontal": "#0072B2", "vertical": "#D55E00"}
+
+
 def _indices(result, thread):
     indices = np.flatnonzero(result["thread_index"] == thread)
     return indices[np.argsort(result["signed_line_m"][indices])]
@@ -49,7 +52,7 @@ def incident_beam_figures(
     figure.colorbar(image, cax=colorbar_axis, label=render_text(colorbar_label))
     profile = entry(
         figure, "incident_beam_profile", "Prescribed incident beam",
-        "Actual six-profile beam mixture at the model's outer reference face, normalized to 1 W over the whole plane. Phase is assumed flat; the original scan z origin is not registered to the mirror. The circle marks the 150 mm aperture, not an input-power renormalization.",
+        "Gaussian fitted directly to the raw S31 measurement at scan z=100 mm, centred on the disk axis at the model's outer reference face, normalized to 1 W over the whole plane. Phase is assumed flat; the original scan z origin is not registered to the mirror. The circle marks the 150 mm aperture, not an input-power renormalization.",
     )
     figure, axis = plt.subplots(figsize=(6.5, 4.2), layout="constrained")
     axis.plot(x - x[i], field[:, j], label=render_text(x_cut_label))
@@ -62,6 +65,163 @@ def incident_beam_figures(
         "Horizontal and vertical cuts through the grid maximum of the same prescribed input beam, in absolute V/m units.",
     )
     return [profile, cuts]
+
+
+def incident_beam_width_figure(
+    beam,
+    frequency_GHz=20.825,
+    *,
+    title="Gaussian radius fitted to raw S31 · scan z = {z_mm:.0f} mm",
+    x_label="Frequency [GHz]",
+    y_label="1/e field-amplitude radius [mm]",
+    measured_label="Fits at acquired frequencies",
+    model_label="Interpolated model input",
+):
+    """Show only the single-plane fits that supply the incident field."""
+    context = dict(z_mm=float(beam["scan_z_m"]) * 1e3)
+    figure, axis = plt.subplots(figsize=(7, 4.2), layout="constrained")
+    axis.plot(beam["frequencies_hz"] / 1e9, beam["gaussian_parameters"][:, 1] * 1e3,
+              color=BEAM_CUT_COLORS["horizontal"], label=render_text(model_label))
+    axis.plot(beam["measured_frequencies_hz"] / 1e9, beam["measured_fit_parameters"][:, 1] * 1e3,
+              ".", color="#222222", ms=3, label=render_text(measured_label))
+    axis.axvline(frequency_GHz, color="0.4", ls=":", lw=1)
+    axis.set(xlabel=render_text(x_label), ylabel=render_text(y_label),
+             title=render_text(title, **context), xlim=(20, 22))
+    axis.legend()
+    return entry(figure, "incident_beam_widths", "Single-plane incident-beam radius",
+                 "Round Gaussian fits to raw S31 magnitudes at z=100 mm, using only 20–22 GHz. "
+                 "Parameters are interpolated in frequency to the model bins; no z averaging or saved beam-fit CSV is used.")
+
+
+def measured_beam_figure(
+    beam,
+    *,
+    title="Measured $|S_{31}|$ beam · scan z = {z_mm:.0f} mm · {frequency_GHz:.3f} GHz",
+    x_label="x [mm]",
+    y_label="y [mm]",
+    colorbar_label="$|S_{31}|$",
+    centre_label="Fitted centre ({x0_mm:.1f}, {y0_mm:.1f}) mm",
+    axis_label="Scan origin",
+    horizontal_cut_label="Horizontal cut (y = {cut_position_mm:.0f} mm)",
+    vertical_cut_label="Vertical cut (x = {cut_position_mm:.0f} mm)",
+):
+    """Raw S31 magnitude on its acquired grid, without spatial interpolation."""
+    x, y = np.asarray(beam["x_m"]), np.asarray(beam["y_m"])
+    field = abs(beam["measured_S31"])
+    _, width, x0, y0 = beam["fit_parameters"]
+    context = dict(frequency_GHz=beam["frequency_hz"] / 1e9,
+                   z_mm=beam["scan_z_m"] * 1e3, z_m=beam["scan_z_m"],
+                   x0_mm=x0 * 1e3, y0_mm=y0 * 1e3, width_mm=width * 1e3)
+    figure, axis = plt.subplots(figsize=(5.8, 5.2), layout="constrained")
+    image = axis.pcolormesh(x * 1e3, y * 1e3, field.T, shading="auto", cmap="viridis", rasterized=True)
+    horizontal_position = y[np.argmin(abs(y-y0))] * 1e3
+    vertical_position = x[np.argmin(abs(x-x0))] * 1e3
+    axis.axhline(horizontal_position, color=BEAM_CUT_COLORS["horizontal"], lw=1.3, ls="--",
+                 label=render_text(horizontal_cut_label, cut_position_mm=horizontal_position))
+    axis.axvline(vertical_position, color=BEAM_CUT_COLORS["vertical"], lw=1.3, ls="--",
+                 label=render_text(vertical_cut_label, cut_position_mm=vertical_position))
+    axis.plot(0, 0, "x", color="#222222", ms=8, mew=1.5, label=render_text(axis_label, **context))
+    axis.plot(x0 * 1e3, y0 * 1e3, "+", color="#CC0077", ms=11, mew=2, label=render_text(centre_label, **context))
+    axis.set(xlabel=render_text(x_label), ylabel=render_text(y_label), aspect="equal",
+             title=render_text(title, **context))
+    axis.legend(loc="lower left", fontsize=8)
+    colorbar_axis = axis.inset_axes([1.04, 0, 0.05, 1])
+    figure.colorbar(image, cax=colorbar_axis, label=render_text(colorbar_label))
+    return [entry(
+        figure, f"measured_beam_z{beam['scan_z_m'] * 1e3:.0f}mm", "Raw beam before recentring",
+        "Raw measured S31 magnitude on the acquired x/y grid at the nearest recorded frequency. "
+        "No spatial or frequency interpolation, recentring or amplitude normalization is applied to the data. "
+        "The plus marks the centre fitted directly to this raw plane; dashed lines mark the acquired rows used for the horizontal and vertical comparisons. "
+        "The prescribed model input recentres this plane's fitted Gaussian and normalizes its whole-plane power to 1 W.",
+    )]
+
+
+def measured_beam_data_figure(beam):
+    """The same raw magnitude map, filling the figure without annotations."""
+    x, y = np.asarray(beam["x_m"]), np.asarray(beam["y_m"])
+    figure = plt.figure(figsize=(5, 5))
+    axis = figure.add_axes([0, 0, 1, 1])
+    axis.pcolormesh(x * 1e3, y * 1e3, abs(beam["measured_S31"]).T,
+                    shading="auto", cmap="viridis", rasterized=True)
+    axis.set_aspect("equal")
+    axis.set_axis_off()
+    return entry(
+        figure, f"measured_beam_data_only_z{beam['scan_z_m'] * 1e3:.0f}mm",
+        "Measured beam, data only",
+        "The same raw S31 magnitude and colour scale as the annotated beam map, "
+        "without axes, overlays, title, legend or colour bar.",
+    )
+
+
+def measured_beam_cut_figure(
+    beam,
+    direction,
+    *,
+    title="{direction} beam cut · scan z = {z_mm:.0f} mm · {frequency_GHz:.3f} GHz\n{fixed_axis} = {cut_position_mm:.1f} mm",
+    x_label="{coordinate} [mm]",
+    y_label="$|S_{31}|$",
+    residual_y_label=r"$\frac{\mathrm{data}-\mathrm{fit}}{\mathrm{fit}}$ [%]",
+    measured_label="Measured",
+    fitted_label="Gaussian fit",
+):
+    """One acquired row through the nearest fitted axis, with a residual panel.
+
+    Use the 2D fit to this same acquired frequency and z plane. The residual is measured
+    magnitude minus that fit, divided by the fit and expressed as a percentage.
+    Neither curve is refitted.
+    """
+    if direction not in ("horizontal", "vertical"):
+        raise ValueError("Choose horizontal or vertical for a measured-beam cut.")
+    horizontal = direction == "horizontal"
+    color = BEAM_CUT_COLORS[direction]
+    amplitude, width, x0, y0 = beam["fit_parameters"]
+    x, y = beam["x_m"], beam["y_m"]
+    measured = abs(beam["measured_S31"])
+    fitted = beam["fitted_magnitude"]
+    if horizontal:
+        index = int(np.argmin(abs(y-y0)))
+        position, observed, prediction = x, measured[:, index], fitted[:, index]
+        fixed, centre, other_centre = y[index], x0, y0
+    else:
+        index = int(np.argmin(abs(x-x0)))
+        position, observed, prediction = y, measured[index, :], fitted[index, :]
+        fixed, centre, other_centre = x[index], y0, x0
+    dense = np.linspace(position.min(), position.max(), 501)
+    curve = amplitude * np.exp(-((dense-centre)**2 + (fixed-other_centre)**2) / width**2)
+    context = dict(direction=direction.capitalize(), coordinate="x" if horizontal else "y",
+                   fixed_axis="y" if horizontal else "x", cut_position_mm=fixed * 1e3,
+                   frequency_GHz=beam["frequency_hz"] / 1e9, z_mm=beam["scan_z_m"] * 1e3)
+    figure, (axis, residual) = plt.subplots(
+        2, 1, figsize=(6.5, 5.3), sharex=True,
+        gridspec_kw={"height_ratios": [3, 1]}, layout="constrained",
+    )
+    axis.plot(position * 1e3, observed, "o", color="#222222", ms=3.8,
+              label=render_text(measured_label))
+    axis.plot(dense * 1e3, curve, color=color, lw=1.8,
+              label=render_text(fitted_label))
+    axis.set(ylabel=render_text(y_label), ylim=(0, None), title=render_text(title, **context))
+    axis.legend()
+    residual.axhline(0, color="#666666", lw=.8)
+    percent_residual = 100 * np.divide(
+        observed-prediction, prediction,
+        out=np.full_like(observed, np.nan, dtype=float), where=prediction > 0,
+    )
+    residual.plot(position * 1e3, percent_residual, "o-", color=color, ms=3, lw=1)
+    residual.set(xlabel=render_text(x_label, **context), ylabel=render_text(residual_y_label))
+    for panel in (axis, residual):
+        panel.grid(alpha=.15)
+    result = entry(
+        figure, f"measured_beam_{direction}_z{beam['scan_z_m'] * 1e3:.0f}mm",
+        f"{direction.capitalize()} measured-beam comparison",
+        f"Raw magnitude samples on the acquired {context['fixed_axis']} = {fixed * 1e3:.1f} mm row, nearest the fitted beam axis. "
+        "The smooth curve is the Gaussian fitted directly to this raw plane, evaluated along the same row. "
+        "The lower panel shows 100 times (measured magnitude minus fitted magnitude) divided by the fitted magnitude at each acquired point. "
+        "Colours match the corresponding dashed map line. No refit or amplitude normalization is applied to the upper-panel data.",
+    )
+    result.update(cut_direction=direction, cut_position_m=float(fixed),
+                  frequency_hz=beam["frequency_hz"], residual_convention="percent_of_fit",
+                  cut_color=color)
+    return result
 
 
 def profile_quality_figure(

@@ -20,80 +20,104 @@ i on thread j. Retain frequencies in
 
    \mathcal F=\{\nu:20\leq\nu/\mathrm{GHz}\leq22\}.
 
-2. Fix the endpoint background and select geometry-fit frequencies
-------------------------------------------------------------------
+2. Subtract the measurement baseline
+-------------------------------------
 
-For each thread, sort the retained valid samples by their measured position.
-Let :math:`\mathcal R_j` contain exactly the first five and last five samples.
-These ten off-beam measurements alone determine the complex background:
+For each thread j and frequency :math:`\nu`, collect the measured complex
+reflection samples into :math:`\Gamma_{j\nu}` and sort them by bead position.
+Let :math:`\mathcal R_j` contain the first five and last five samples. Fit
+a complex affine baseline using only these ten off-beam measurements:
 
 .. math::
 
-   X_j=[\mathbf 1,\mathbf u_j],\qquad
    u_{ji}=s_{ji}/(0.1\,\mathrm m),\qquad
-   b_{j\nu}=(X_j[\mathcal R_j])^+\Gamma_{j\nu}[\mathcal R_j].
+   X_j=[\mathbf 1,\mathbf u_j],\qquad
+   b_{j\nu}=\begin{pmatrix}b_{0,j\nu}\\b_{1,j\nu}\end{pmatrix}
+      =(X_j[\mathcal R_j])^+\Gamma_{j\nu}[\mathcal R_j].
 
-The signed coordinate :math:`s` is measured from the recorded scan midpoint.
-The two complex coefficients are an offset and a slope. Interpolate the fitted
-straight line to every measured point, and subtract it:
+Here :math:`s_{ji}` is the bead position relative to the recorded scan
+midpoint, :math:`\mathbf u_j` collects the scaled positions, and + denotes
+the pseudoinverse. The two complex coefficients are an offset and a slope.
+Evaluate the fitted line at every measured point and subtract it:
 
 .. math::
 
    \Gamma_{\mathrm{bg},j\nu}=X_jb_{j\nu},\qquad
    \Delta\Gamma_{j\nu}=\Gamma_{j\nu}-\Gamma_{\mathrm{bg},j\nu}.
 
-Hold this background fixed for every subsequent profile and geometry fit.
-No illuminated measurement, predicted field or model residual enters its
-estimation. Retain the measured residual noise at the reference points.
+Keep this baseline fixed during the geometry fit. Its estimate uses only the
+endpoint measurements; subtraction retains their residual measurement noise.
 
-Frequency selection retains the original, separate Gaussian diagnostic on the
-raw reflection:
+3. Select geometry-fit frequencies
+-----------------------------------
+
+For frequency selection, use the raw reflection :math:`\Gamma`, rather than
+the baseline-subtracted :math:`\Delta\Gamma`. Fit each thread profile with
+the complex Gaussian diagnostic
 
 .. math::
 
    \Gamma(u,\nu)\approx q_0+q_1u+
        A\exp\{[-2/w^2+i\eta](u-u_c)^2\}.
 
-For each trial centre :math:`u_c`, width :math:`w` and curvature :math:`\eta`,
-solve the complex diagnostic coefficients :math:`q_0,q_1,A` by least squares.
-These nuisance terms are used only to score profile quality; they are **not**
-the physical background, are never subtracted from the geometry-fit data and
-do not replace the endpoint-only background above.
-Bounds remain :math:`u_c\in[-1.1,1.1]`, :math:`w\in[0.2,2.2]`,
-:math:`\eta\in[-8,8]`. Accept a converged profile fit if no parameter is within
-:math:`10^{-3}` of its bounds and the residual RMS divided by :math:`|A|`
-is below 0.20.
+For each trial centre :math:`u_c`, width :math:`w` and phase curvature
+:math:`\eta`, solve the complex offset :math:`q_0`, slope :math:`q_1` and
+Gaussian amplitude :math:`A` by least squares. These diagnostic coefficients
+are used only to select frequencies; the baseline from Section 2 remains
+the one used in the physical geometry fit.
 
-The geometry-fit frequencies remain those accepted on all three interior
-threads **T1–T3**. T0 quality does not select frequencies, but measurements
-from **all four threads** enter the geometry fit at every selected frequency.
-The original 35-bin frequency selection is retained. It is calculated
-independently of the fixed endpoint background used in the physical fit.
+Use bounds :math:`u_c\in[-1.1,1.1]`, :math:`w\in[0.2,2.2]`,
+:math:`\eta\in[-8,8]`. Accept a converged profile fit if no parameter is
+within :math:`10^{-3}` of its bounds and the residual RMS divided by
+:math:`|A|` is below 0.20.
 
-3. Supply the independent incident beam
+Let :math:`\mathcal F_{\mathrm{fit}}` contain the frequencies accepted on
+all three interior threads **T1–T3**. T0 quality does not select frequencies,
+but measurements from **all four threads** enter the geometry fit at every
+selected frequency. The original 35-bin frequency selection is retained.
+
+4. Supply the independent incident beam
 ---------------------------------------
 
-Interpolate the six independent transmission-beam (:math:`S_{31}`) Gaussian
-magnitude profiles within :math:`\mathcal F`. Centre each fitted Gaussian on
-the common disk axis, :math:`x=y=0`, retaining its measured amplitude and
-width. Combine these centred profiles at the outer reference face. At each
-:math:`\nu`:
+Fit the independent transmission-beam measurement in the single scan plane
+:math:`z_{\mathrm{scan}}=100\,\mathrm{mm}`. At each acquired frequency in
+:math:`\mathcal F`, minimize the squared magnitude residuals of a round
+Gaussian over the measured transverse grid:
 
 .. math::
 
-   g(\mathbf r)=\sum_{\ell=1}^{6}A_\ell
-       e^{-|\mathbf r|^2/w_\ell^2},\qquad
-   N=\sqrt{\int_{\mathbb R^2}|g(\mathbf r)|^2\,\mathrm d^2\mathbf r}.
+   |S_{31}|(x,y;\nu,100\,\mathrm{mm})\approx A(\nu)
+       \exp\!\left[-\frac{[x-x_0(\nu)]^2+[y-y_0(\nu)]^2}{w(\nu)^2}\right].
 
-Set :math:`E_{\mathrm{in}}=\sqrt{2Z_0P_{\mathrm{in}}}\,g/N`, with
-:math:`P_{\mathrm{in}}=1\,\mathrm W` over the whole transverse plane.
+Here :math:`A` is the peak magnitude, :math:`w` the :math:`1/e`
+field-amplitude radius and :math:`(x_0,y_0)` the fitted centre. Interpolate
+these fitted parameters linearly from the acquired 10 MHz frequency grid
+to the analysis frequencies. No other scan planes enter the incident beam.
+
+The scan origin is not registered to the booster. Recentre this Gaussian on
+the common disk axis, :math:`(x_0,y_0)\to(0,0)`, and prescribe it at the
+outer reference face without axial transport:
+
+.. math::
+
+   g(x,y;\nu)=A(\nu)\exp\!\left[-\frac{x^2+y^2}{w(\nu)^2}\right],\qquad
+   N^2=\iint_{\mathbb R^2}g^2\,\mathrm dx\,\mathrm dy
+      =\frac{\pi A^2 w^2}{2}.
+
+Normalize the whole-plane incident power to :math:`P_{\mathrm{in}}=1\,\mathrm W`:
+
+.. math::
+
+   E_{\mathrm{in}}(x,y;\nu)=\sqrt{2Z_0P_{\mathrm{in}}}\,\frac{g(x,y;\nu)}{N}
+      =\sqrt{\frac{4Z_0P_{\mathrm{in}}}{\pi w(\nu)^2}}\,
+        \exp\!\left[-\frac{x^2+y^2}{w(\nu)^2}\right].
+
 Here :math:`Z_0=\sqrt{\mu_0/\epsilon_0}\simeq376.7303\,\Omega` is the
-vacuum wave impedance.
-Assume flat phase at the outer reference face and hold the beam parameters
-fixed during the geometry fit. This prescribes a centred beam; its alignment
-is not fitted to the bead measurements.
+vacuum wave impedance. The fitted amplitude cancels in this normalization;
+the 150 mm disk aperture does not renormalize the power. Assume flat phase
+and hold the beam width and alignment fixed during the geometry fit.
 
-4. Include measured disk shapes and parameterize the geometry
+5. Include measured disk shapes and parameterize the geometry
 -------------------------------------------------------------
 
 Use transverse coordinates :math:`x,y` and axial coordinate :math:`z`, with
@@ -144,7 +168,7 @@ Recorded x/y stay fixed. A/B are the retained scan endpoints, not mechanical
 supports; paths are straight, without sag. There are **17** shared parameters:
 three disk shifts, six disk slopes and eight endpoint shifts.
 
-5. Predict the bead response at every measured point
+6. Predict the bead response at every measured point
 ----------------------------------------------------
 
 The bead-response formula is Eq. (5.6) of
@@ -184,8 +208,8 @@ gives the simulated bead-induced reflection:
 Here :math:`\omega=2\pi\nu` and :math:`P_{\mathrm{in}}=1\,\mathrm W`.
 The conjugations convert between the field, Mie and recorded-S22 phasor
 conventions; :math:`\epsilon_0` is explicit because this :math:`\alpha_0`
-has units of volume. Step 6 fits the common complex scale and adds the affine
-backgrounds to compare with measured S22.
+has units of volume. Section 7 fits the common complex scale and adds the
+fixed baseline from Section 2 to compare with measured S22.
 
 Apply the same disk-radius signal aperture to **all four threads**, including
 T0: the simulated bead-induced response is zero for
@@ -200,90 +224,52 @@ circular aperture for T0–T3.
 The electric field is defined at every point in air. The finite-bead response
 additionally requires enough clearance for the entire bead to remain in air;
 this restriction does not apply to the electric field without the bead.
+Evaluating the bead-response formula outside this clearance domain gives only
+a formal continuation, not a realizable bead response.
 
-6. Fit the geometry, backgrounds and common complex scale
----------------------------------------------------------
+7. Fit the geometry and common complex scale
+---------------------------------------------
 
-At a fixed trial geometry and frequency :math:`\nu`, collect each thread's
-:math:`n_j` measured values and simulated bead responses from Step 5 into
-vectors :math:`\Gamma_{j\nu},t_{j\nu}\in\mathbb C^{n_j}`. The same scalar
-positions :math:`u_{ji}` as in Step 2 form the vector :math:`\mathbf u_j`
-and the :math:`n_j\times2` background matrix
+At a fixed trial geometry and frequency :math:`\nu`, use the already
+baseline-subtracted measurements :math:`\Delta\Gamma_{j\nu}` from Section 2
+and simulated bead responses :math:`t_{j\nu}` from Section 6. Both are
+complex vectors with one entry per measured point on thread j. All sums over
+j include **T0–T3**.
 
-.. math::
-
-   X_j=[\mathbf1,\mathbf u_j]
-      =\begin{pmatrix}
-         1 & u_{j1}\\
-         \vdots & \vdots\\
-         1 & u_{jn_j}
-       \end{pmatrix},\qquad
-   b_{j\nu}=\begin{pmatrix}b_{0,j\nu}\\b_{1,j\nu}\end{pmatrix}.
-
-Thus :math:`X_jb_{j\nu}` is a constant plus a linear trend along the thread.
-Fit this background using only the first and last five valid points on each
-thread, as in Step 2, and hold it fixed. Fit one common complex scale
-:math:`c_\nu` by minimizing
+Fit one common complex scale :math:`c_\nu` by minimizing
 
 .. math::
 
-   S_\nu(c_\nu)
-      =\sum_j\|\Gamma_{j\nu}-c_\nu t_{j\nu}-X_jb_{j\nu}\|^2.
+   S_\nu(c_\nu)=\sum_j\|\Delta\Gamma_{j\nu}-c_\nu t_{j\nu}\|^2.
 
-All sums over j include **T0–T3**. Let :math:`E_j\in\mathbb R^{10\times n_j}`
-select the first five and last five valid samples. Linear least squares on
-these ten off-beam measurements gives
+At the least-squares minimum, the residual is orthogonal to the simulated
+response. This gives the normal equation and its analytical solution:
 
 .. math::
 
-   b_{j\nu}=(E_jX_j)^+E_j\Gamma_{j\nu},\qquad
-   P_j=I-X_j(E_jX_j)^+E_j,
+   \sum_j t_{j\nu}^{\dagger}
+      (\Delta\Gamma_{j\nu}-c_\nu t_{j\nu})=0,\qquad
+   c_\nu=\frac{\sum_j t_{j\nu}^{\dagger}\Delta\Gamma_{j\nu}}
+                  {\sum_j\|t_{j\nu}\|^2}.
 
-where + denotes the pseudoinverse and :math:`I` the :math:`n_j\times n_j`
-identity matrix. The operator :math:`P_j` subtracts the affine background
-estimated exclusively from the endpoints. It does not fit the background to
-the illuminated samples or to the model residual. For these scans, the
-reference points lie outside the disk signal aperture, so
-:math:`E_jt_{j\nu}=0` and :math:`P_jt_{j\nu}=t_{j\nu}`. This leaves the
-reduced objective
+Here :math:`\dagger` denotes the conjugate transpose. The fitted bead response
+and corresponding total reflection are
 
 .. math::
 
-   S_\nu(c_\nu)=\sum_j\|P_j\Gamma_{j\nu}-c_\nu P_jt_{j\nu}\|^2.
+   \widehat{\Delta\Gamma}_{j\nu}=c_\nu t_{j\nu},\qquad
+   \widehat\Gamma_{j\nu}=\Gamma_{\mathrm{bg},j\nu}+c_\nu t_{j\nu}.
 
-Minimizing with respect to the complex scale gives the normal equation and
-its solution:
-
-.. math::
-
-   \sum_j(P_jt_{j\nu})^\dagger
-      (P_j\Gamma_{j\nu}-c_\nu P_jt_{j\nu})=0,
+For every trial geometry, update :math:`t_{j\nu}` and calculate :math:`c_\nu`
+with the analytical solution. Choose the geometry by minimizing the
+normalized residual averaged over the frequencies selected in Section 3:
 
 .. math::
 
-   c_\nu=\frac{\sum_j(P_jt_{j\nu})^\dagger(P_j\Gamma_{j\nu})}
-                  {\sum_j\|P_jt_{j\nu}\|^2}.
-
-Here :math:`\dagger` denotes the conjugate transpose. Combining this scale
-with the fixed endpoint background gives the fitted response and the
-baseline-subtracted signal:
-
-.. math::
-
-   \widehat\Gamma_{j\nu}=c_\nu t_{j\nu}+X_jb_{j\nu},\qquad
-   \Delta\Gamma_{j\nu}=\Gamma_{j\nu}-X_jb_{j\nu},\qquad
-   \widehat{\Delta\Gamma}_{j\nu}=c_\nu t_{j\nu}.
-
-For every trial geometry, recalculate the scale with this analytical solution
-while keeping the endpoint backgrounds fixed. Choose the geometry by
-minimizing the normalized residual averaged over the selected frequencies:
-
-.. math::
-
-   r_{\nu}^2=\frac{\sum_j\|c_{\nu}P_jt_{j\nu}-P_j\Gamma_{j\nu}\|^2}
-                    {\sum_j\|P_j\Gamma_{j\nu}\|^2},\qquad
+   r_\nu^2=\frac{\sum_j\|c_\nu t_{j\nu}-\Delta\Gamma_{j\nu}\|^2}
+                  {\sum_j\|\Delta\Gamma_{j\nu}\|^2},\qquad
    \mathcal L=\frac1{|\mathcal F_{\mathrm{fit}}|}
-                     \sum_{\nu\in\mathcal F_{\mathrm{fit}}}r_{\nu}^2.
+                     \sum_{\nu\in\mathcal F_{\mathrm{fit}}}r_\nu^2.
 
 Frequencies have equal normalized weight; samples within a frequency have
 equal absolute weight. Individual-thread residuals use the same :math:`c_\nu`.
@@ -301,7 +287,7 @@ constraints to the chord clipped to radius :math:`R+r_b`, where
 :math:`r_b=1.465\,\mathrm{mm}` the bead radius. The finite rim is conservatively
 extended for this check.
 
-7. Calculate boost and diagnostic fields
+8. Calculate boost and diagnostic fields
 ----------------------------------------
 
 The 3D booster model computes the receive-coupled geometry response
@@ -316,7 +302,7 @@ template is quadratic in field, its fitted amplitude factor is
 
 The corresponding finite-bead field proxy is :math:`\sqrt{|c_{\nu}Q|}`.
 
-8. Form conditional uncertainty bands
+9. Form conditional uncertainty bands
 -------------------------------------
 
 Hold geometry, measured surface shapes, beam, materials and calibration fixed.
