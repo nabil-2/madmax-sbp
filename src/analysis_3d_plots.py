@@ -10,7 +10,7 @@ from matplotlib.patches import Circle, Polygon, Patch
 from matplotlib.lines import Line2D
 from matplotlib.ticker import MaxNLocator
 from .receive_field import NOM_DISKS_MM
-from .analysis_3d import NOM_Z_MM, APERTURE_TREATMENT
+from .analysis_3d import NOM_Z_MM, APERTURE_TREATMENT, LEGACY_APERTURE_TREATMENT
 from .analysis_3d_inputs import BACKGROUND_METHOD
 from .disk_surfaces import DiskSurfaces
 from .plot_text import render_text, display_figure, save_figure, THREAD_COLORS
@@ -42,11 +42,11 @@ def load(path):
         )
     if "template_S22" in result and (
         str(result.get("background_method", "")) != BACKGROUND_METHOD
-        or str(result.get("aperture_treatment", "")) != APERTURE_TREATMENT
+        or str(result.get("aperture_treatment", "")) not in (APERTURE_TREATMENT, LEGACY_APERTURE_TREATMENT)
     ):
-        raise ValueError("Regenerate the 3D result with fixed first/last-five backgrounds and the common disk aperture.")
-    if "unperturbed_magnitude_V_per_m" in result and str(result.get("aperture_treatment", "")) != APERTURE_TREATMENT:
-        raise ValueError("Regenerate the field maps: all four threads must use the common disk aperture.")
+        raise ValueError("Regenerate the 3D result with fixed first/last-five backgrounds and a recognized field-readout convention.")
+    if "unperturbed_magnitude_V_per_m" in result and str(result.get("aperture_treatment", "")) not in (APERTURE_TREATMENT, LEGACY_APERTURE_TREATMENT):
+        raise ValueError("Regenerate the field maps with a recognized field-readout convention.")
     return result
 
 
@@ -350,6 +350,8 @@ def geometry_figures(
     search_range_label="Search range",
     slope_x_label="dz/dx",
     slope_y_label="dz/dy",
+    show_threads=True,
+    incident_beam=None,
 ):
     endpoint = np.asarray(record["thread_endpoint_z_mm"])
     xy = np.asarray(record["thread_endpoint_xy_m"]) * 1000
@@ -746,7 +748,31 @@ def geometry_figures(
         ax.plot_surface(xx, yy, near, color=COLOR, alpha=0.22, linewidth=0, shade=False)
         ax.plot(xx[-1], yy[-1], near[-1], color=COLOR, lw=0.8)
         ax.plot(xx[-1], yy[-1], far[-1], color=COLOR, lw=0.6, alpha=0.65)
-    for t in range(4):
+    beam_reference_z_mm = float(view_faces[-1] + 1)
+    if incident_beam is not None:
+        bx, by = incident_beam["x_m"] * 1000, incident_beam["y_m"] * 1000
+        magnitude = abs(incident_beam["field_V_per_m"])
+        # Display the input plane within the setup view, without aperture
+        # truncation or renormalization of the prescribed whole-plane field.
+        ix, iy = np.flatnonzero(abs(bx) <= 190), np.flatnonzero(abs(by) <= 190)
+        dx, dy = bx[1] - bx[0], by[1] - by[0]
+        xe = np.r_[bx[ix] - dx / 2, bx[ix[-1]] + dx / 2]
+        ye = np.r_[by[iy] - dy / 2, by[iy[-1]] + dy / 2]
+        beam_x, beam_y = np.meshgrid(xe, ye, indexing="ij")
+        norm = plt.Normalize(0, magnitude.max())
+        cmap = plt.get_cmap("viridis")
+        ax.plot_surface(
+            beam_x, beam_y, np.full_like(beam_x, beam_reference_z_mm),
+            facecolors=cmap(norm(magnitude[np.ix_(ix, iy)])),
+            rstride=1, cstride=1, shade=False, linewidth=0, antialiased=False,
+            rasterized=True,
+        )
+        # Keep the outer disk rim readable through this virtual field slice.
+        for rim in ax.lines[-2:]:
+            rim.set_zorder(10)
+        fig.colorbar(plt.cm.ScalarMappable(norm=norm, cmap=cmap), ax=ax,
+                     shrink=0.55, pad=0.04, label="$|E_{in}|$ [V/m]")
+    for t in (range(4) if show_threads else ()):
         ax.plot(
             xy[t, :, 0],
             xy[t, :, 1],
@@ -772,19 +798,20 @@ def geometry_figures(
     ax.view_init(elev=0, azim=-67, roll=0, vertical_axis="y")
     ax.yaxis.set_ticks_position("lower")
     ax.yaxis.set_label_position("lower")
-    handles, labels = ax.get_legend_handles_labels()
-    fig.legend(
-        handles,
-        labels,
-        ncol=4,
-        fontsize=8,
-        loc="upper center",
-        bbox_to_anchor=(0.5, 0.94),
-        frameon=False,
-    )
+    if show_threads:
+        handles, labels = ax.get_legend_handles_labels()
+        fig.legend(
+            handles,
+            labels,
+            ncol=4,
+            fontsize=8,
+            loc="upper center",
+            bbox_to_anchor=(0.5, 0.94),
+            frameon=False,
+        )
     third = entry(
         fig,
-        "geometry_3d",
+        "geometry_3d" + ("_incident_beam" if incident_beam is not None else ""),
         f"Oblique view of the {view_geometry} disk surfaces and paths",
         "This perspective view keeps y upright, z running left to right and x receding into the scene. Axial distances are strongly exaggerated relative to transverse distances so disk slopes and thread heights can be seen. "
         f"Translucent surfaces show measured near faces plus {view_geometry} rigid tilts; paired rim curves show the measured far faces. The grey plane is the mirror. "
@@ -795,6 +822,37 @@ def geometry_figures(
         if split_geometry
         else [first, second, third]
     )
+
+
+
+def incident_beam_geometry_figure(
+    record, beam, *, view_geometry="nominal",
+    title="Nominal disks and incident beam · {frequency_GHz:.3f} GHz",
+):
+    """Copy the setup perspective, replacing the paths with the prescribed input.
+
+    The input lives on the horizontal virtual outer face z_D3,near + 1 mm,
+    rather than following the measured curved/tilted disk surface.
+    """
+    figures = geometry_figures(
+        record, view_geometry=view_geometry, show_threads=False, incident_beam=beam,
+        view_title=render_text(title, frequency_GHz=float(beam["frequency_hz"][0]) / 1e9),
+    )
+    for item in figures[:-1]:
+        plt.close(item["figure"])
+    result = figures[-1]
+    faces = record.get("nominal_disk_nearface_z_mm", NOMINAL_DISKS) if view_geometry == "nominal" else record["disk_nearface_z_mm"]
+    reference_z_mm = float(np.asarray(faces)[-1] + 1)
+    result.update(
+        title=f"{view_geometry.capitalize()} disk geometry with incident beam",
+        incident_reference_z_mm=reference_z_mm,
+        caption="The same mirror, measured disk surfaces and perspective as the setup view, with threads omitted. "
+                f"Colours show the prescribed incident-field magnitude at the horizontal outer reference plane z={reference_z_mm:.3f} mm from the mirror, "
+                "centred on the disk axis. The beam enters toward decreasing z. "
+                "Its Gaussian is fitted to the raw z=100 mm scan plane and normalized to 1 W over the whole transverse plane; "
+                "only the displayed transverse window is cropped. The input plane does not follow the disk curvature or rigid tilt.",
+    )
+    return result
 
 
 def delta_gamma_maps(maps):
@@ -947,7 +1005,7 @@ def field_map_figures(
                 f"Predicted reflection-change magnitude · {f:.3f} GHz",
                 "Colours show the dimensionless magnitude of the predicted bead-induced complex reflection change. "
                 "The finite-bead directional-wave response and common complex response scale are the same as in the 3D fit at this geometry; fixed endpoint-derived backgrounds are excluded. "
-                "All four horizontal thread-midpoint sections share one colour scale, path overlays and disk-radius circles. The formula is displayed throughout the air aperture; within one bead radius of a disk it is a formal continuation rather than a realizable bead-response prediction. Physical bead-clearance constraints in the fit are unchanged.",
+                "All four horizontal thread-midpoint sections share one colour scale, path overlays and disk-radius circles. The formula is displayed throughout the sampled air region; within one bead radius of a disk it is a formal continuation rather than a realizable bead-response prediction. Physical bead-clearance constraints in the fit are unchanged.",
             )
             figure.update(
                 source_array=("delta_gamma_magnitude" if "delta_gamma_magnitude" in maps else "field_proxy_V_per_m"),
@@ -965,7 +1023,7 @@ def field_map_figures(
                 + SCOPE_DESCRIPTION
                 + " "
                 "The black/white dotted overlay marks one projected x/y path; a sloped thread generally leaves this plane. "
-                "Fields are displayed throughout the air inside the circular aperture. Finite-bead clearance does not restrict the unperturbed electric field. "
+                "Fields are displayed on their saved air support. New full-grid results include the diffracted field beyond the disk edge; historical exports retain their original circular support. Finite-bead clearance does not restrict the unperturbed electric field. "
                 "Dashed circles mark the 150 mm disk radius. All four threads and displayed frequencies share one colour scale."
             )
             figure = entry(
@@ -1009,34 +1067,22 @@ def reference_figure(
     y_label="Boost factor $\\beta^2$",
     full_curve_label="Full bead pull",
     spider_curve_label="Spider bead pull",
+    show_full=True,
+    scaled=True,
 ):
     fig, ax = plt.subplots(figsize=(6.5, 4.0), layout="constrained")
     f = a["frequency_hz"] / 1e9
     fr = reference["frequency_hz"] / 1e9
-    yr, er = reference["beta2_saved"], reference["beta2_saved_error"]
-    ax.fill_between(
-        fr, np.maximum(0, yr - er), yr + er, color="#42484D", alpha=0.16, lw=0
-    )
-    ax.fill_between(
-        f,
-        bands["quantiles"][:, 1],
-        bands["quantiles"][:, 3],
-        color=COLOR,
-        alpha=0.24,
-        lw=0,
-    )
-    ax.plot(fr, yr, color="#42484D", ls="--", lw=1.6, label=full_curve_label)
-    ax.plot(f, a["beta2_conditional"], color=COLOR, lw=1.8, label=spider_curve_label)
+    yr = reference["beta2_saved"]
+    spider = a["beta2_conditional"] if scaled else a["beta2_received_geometry_only"]
+    if show_full:
+        ax.plot(fr, yr, color="#42484D", ls="--", lw=1.6, label=full_curve_label)
+    ax.plot(f, spider, color=COLOR, lw=1.8, label=spider_curve_label)
     ax.set(
         xlim=(20, 22),
         ylim=(
             0,
-            1.08
-            * max(
-                np.max(yr + er),
-                np.max(bands["quantiles"][:, 3]),
-                np.max(a["beta2_conditional"]),
-            ),
+            1.08 * (max(np.max(yr), np.max(spider)) if show_full else np.max(spider)),
         ),
         xlabel=x_label,
         ylabel=y_label,
@@ -1046,11 +1092,24 @@ def reference_figure(
     ax.grid(alpha=0.15)
     return entry(
         fig,
-        "boost_full_reference",
-        "Full bead pull and spider boost",
+        (
+            "boost_full_reference"
+            if show_full
+            else ("boost_spider_only" if scaled else "boost_spider_unscaled")
+        ),
+        "Full bead pull and spider boost" if show_full else "Spider boost",
         notice
-        + " The grey band is the saved full-scan ±1σ spread; the coloured band is the conditional spider 16–84% residual-resampling spread. "
-        "Shared axes cover 20–22 GHz; the full reference has native support only from 20.5 to 21.5 GHz. No rescaling, extrapolation or fitted frequency alignment is applied.",
+        + " Curves are shown without uncertainty bands. "
+        + (
+            "Shared axes cover 20–22 GHz; the full reference has native support only from 20.5 to 21.5 GHz. No rescaling, extrapolation or fitted frequency alignment is applied."
+            if show_full
+            else "Only the saved spider curve is displayed."
+        )
+        + (
+            ""
+            if scaled
+            else " The geometry-only receive boost is shown without the fitted |c| multiplier."
+        ),
     )
 
 

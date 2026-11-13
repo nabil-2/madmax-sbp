@@ -292,7 +292,10 @@ def raw_fit_figure(
     model_label="Fitted model",
     background_label="Endpoint background",
     reference_label="Background reference",
+    show_background=True,
+    subtract_background=False,
 ):
+    """Plot reflection, optionally subtracting the saved background from both series."""
     k = at_frequency(result, frequency_GHz)
     figure, axes = plt.subplots(
         4, 2, figsize=(11, 10), sharex=True, layout="constrained"
@@ -300,11 +303,15 @@ def raw_fit_figure(
     for thread in range(4):
         ids = _indices(result, thread)
         x = result["signed_line_m"][ids] * 1000
+        background = result["fitted_background"][k, ids]
+        offset = background if subtract_background else 0
+        measured = result["observed_S22"][k, ids] - offset
+        prediction = result["predicted_S22"][k, ids] - offset
         for column, component in enumerate((np.real, np.imag)):
             axis = axes[thread, column]
             axis.plot(
                 x,
-                component(result["observed_S22"][k, ids]),
+                component(measured),
                 ".",
                 color="#333333",
                 ms=3,
@@ -312,23 +319,24 @@ def raw_fit_figure(
             )
             axis.plot(
                 x,
-                component(result["predicted_S22"][k, ids]),
+                component(prediction),
                 color=COLOR,
                 label=render_text(model_label),
             )
-            axis.plot(
-                x,
-                component(result["fitted_background"][k, ids]),
-                "--",
-                color="#77838b",
-                label=render_text(background_label),
-            )
-            reference = result["background_reference_mask"][ids]
-            axis.scatter(
-                x[reference], component(result["observed_S22"][k, ids][reference]),
-                s=25, marker="s", facecolors="none", edgecolors="#228877",
-                label=render_text(reference_label), zorder=4,
-            )
+            if show_background:
+                axis.plot(
+                    x,
+                    component(background - offset),
+                    "--",
+                    color="#77838b",
+                    label=render_text(background_label),
+                )
+                reference = result["background_reference_mask"][ids]
+                axis.scatter(
+                    x[reference], component(measured[reference]),
+                    s=25, marker="s", facecolors="none", edgecolors="#228877",
+                    label=render_text(reference_label), zorder=4,
+                )
             axis.set(
                 ylabel=render_text(real_y_label if column == 0 else imaginary_y_label),
                 title=render_text(thread_label_template, thread_index=thread),
@@ -339,9 +347,13 @@ def raw_fit_figure(
     figure.suptitle(render_text(title, frequency_GHz=result["frequency_hz"][k] / 1e9))
     return entry(
         figure,
-        "raw_reflection_fit",
-        "Reflection before background subtraction",
-        "Measured complex reflection, the complete saved prediction and the fixed affine background from exactly five valid points at each end. Open squares mark those ten reference samples. Illuminated samples and the model never enter the background estimate.",
+        "raw_reflection_fit" if show_background else "raw_reflection_fit_model_only",
+        "Background-subtracted reflection" if subtract_background else "Reflection before background subtraction",
+        ("Measured and predicted complex reflection after subtracting the same saved endpoint background from both. The background and model are not refitted; the measured-minus-model residual is unchanged."
+         if subtract_background else
+         "Measured complex reflection, the complete saved prediction and the fixed affine background from exactly five valid points at each end. Open squares mark those ten reference samples. Illuminated samples and the model never enter the background estimate."
+         if show_background else
+         "The same measured complex reflection and complete saved prediction as the background diagnostic, with only the measured points and fitted model shown. No background subtraction or additional fit is performed; endpoint samples remain ordinary measured points."),
     )
 
 

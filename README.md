@@ -351,11 +351,11 @@ an independent spectral curve.
 
 - `src/analysis_3d_inputs.py`: raw run → unchanged measured S22, profile diagnostics,
   selected-frequency mask; raw S31 scan → single-plane Gaussian incident beam.
-- `src/receive_field.py`, `src/tilted_disks.py`: modal propagation and tilted
-  scattering interfaces, using the original BoostFractor matrix-bank format.
-- `src/disk_surfaces.py`, `src/surface_moments.py`: measured face geometry,
-  continuous curved-face clearance bounds and reusable spatial phase integrals.
-- `src/exterior_field.py`: variable-height angular-spectrum continuation for T0, sampled within the common disk aperture.
+- `src/receive_field.py`, `src/tilted_disks.py`: native BoostFractor scalar
+  phase-screen propagation, B† mode projection and transfer-matrix assembly.
+- `src/disk_surfaces.py`: measured face geometry and continuous curved-face
+  clearance bounds.
+- `src/exterior_field.py`: variable-height full-grid fields for all four bead paths, sampled before destination mode projection.
 - `src/bead_response.py`: the original finite-sphere Mie response.
 - `src/analysis_3d.py`: physical scan chords, fit constraints, variable projection,
   SLSQP fitting and saved result arrays.
@@ -385,14 +385,14 @@ The six measured disk-face maps are versioned in `config/disk_surfaces/`.
 Booster disks D1–D3 use measured disks 2, 3, 1, in the shared x/y frame.
 The mirror-facing A map contributes axial departure −A and the antenna-facing
 B map contributes +B. Their measured shapes and local thickness variations
-are fixed while the common rigid shifts and slopes are fitted. The interface
-phases, continuous bead-clearance constraints, field masks and geometry plots
+are fixed while the common rigid shifts and slopes are fitted. The native region-thickness
+phase screens, continuous bead-clearance constraints, field masks and geometry plots
 all use those measured faces. `config/disk_surfaces/manifest.json` records
 the source, coordinate convention and hashes of the unchanged measurements.
 
-The stored geometry, boost curves and field maps currently precede the switch
-to the single-plane beam; updating them requires rerunning the geometry fit
-and exports. Local data in `data/3d/` comprise `measurement_inputs.npz`, `beam_prior.npz`,
+The stored geometry, boost curves and field maps currently precede both the
+single-plane beam, native-Julia phase-screen model and full-grid bead-response changes. Updating them
+requires rerunning the geometry fit and exports; that reanalysis has not been run. Local data in `data/3d/` comprise `measurement_inputs.npz`, `beam_prior.npz`,
 `disk_tilts_threads.npz`, `conditional_bands.npz`, `field_maps.npz` and `bank/`.
 Their source history and current SHA-256 hashes are recorded in
 [config/analysis_3d_provenance.json](config/analysis_3d_provenance.json).
@@ -404,12 +404,18 @@ fit, and export results. Those switches default to off; loading a notebook does 
 start an optimization. No additive endpoint-template correction is applied.
 Old corrected inputs are rejected by the measurement loader.
 
-All four threads use the same 150 mm-radius signal aperture. Outside it, the
-predicted bead-induced reflection is zero. All retained measured points still
-enter the fit, with a fixed background obtained only from five valid points at each end.
-The horizontal field and predicted-reflection maps use the same circular mask
-for T0–T3. This cutoff is a modelling assumption, not evidence of zero exterior
-physical field.
+All four threads use the native propagated FFT-grid fields at every measured
+x/y and fitted z, including beyond the 150 mm disk radius. Interior fields
+are sampled before destination mode projection, so diffracted tails are
+retained. The finite bead response is calculated from those local fields
+throughout the scan; no radial zero-response rule is imposed. Finite disk
+apertures still enter source and stack propagation. Field maps exclude actual
+material and apply physical bead clearance separately. Transverse integrals
+still use radius 150 mm as their integration domain.
+
+Saved results and plots retain their previous aperture-limited values until
+the next geometry fit and exports. Historical products remain viewable, but
+are not used as newly calculated full-grid results.
 
 The local spectra, backgrounds, conditional bands and field maps use a fresh
 fit of all 17 geometry parameters to measured S22, without additive template
@@ -421,7 +427,16 @@ records are saved locally under `outputs/3d_rerun/`.
 The 120-mode local fitting bank contains all 35 quality-selected frequencies.
 `data/3d/bank_full401/` contains all 401 bins for the dense spectrum. The banks
 reuse verified propagation operators at the same model revision, transverse
-basis and grid; the geometry-dependent interfaces and fields are solved afresh. To build a bank with Julia 1.10+:
+basis and grid. The current forward solver follows Julia’s native relative
+region-thickness screens: it propagates the full grid field, applies its endpoint
+phase, and then projects with B†. It uses the same transfer blocks G diag(P, P⁻¹)
+and uniform axion sources. The previous projected interface-scattering solver
+and dual-basis/Taylor surface cache have been removed. The flat propagation
+bank alone cannot reproduce a nonzero endpoint screen without an additional
+intermediate projection, so those screened operators are evaluated directly.
+Small synthetic cases are compared against the unmodified pinned Julia API in
+`tests/reference/native_boostfractor.jl` and `tests/test_native_mode_matching.py`.
+No full measurement refit is needed to run these regression checks. To build a bank with Julia 1.10+:
 
 ```bash
 julia --project=julia -e 'using Pkg; Pkg.add(PackageSpec(url="https://github.com/nabil-2/BoostFractor.jl", rev="acf4f491fe633ab05c3b8abbafe6d6288e42aba0"))'

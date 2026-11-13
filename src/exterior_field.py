@@ -1,4 +1,4 @@
-"""Exterior receive fields at a different z for every retained T0 sample.
+"""Full-grid receive fields at each retained bead position and its fitted z.
 
 The reference is the horizontal virtual outer face used by TiltedReceiveModel.
 Outgoing fields propagate forward; the full prescribed incident beam is
@@ -44,26 +44,10 @@ class BilinearChord:
         )
 
 
-class ExteriorLineEvaluator:
-    """Reusable variable-height T0 evaluator.
+class ChebyshevLineEvaluator:
+    """Shared interpolation of complex grid fields sampled along one xy path."""
 
-    evaluator = ExteriorLineEvaluator(model, line_xy, node_count=17)
-    waves = evaluator.waves(solution, distances_m)  # (f,point,2), V/m
-
-    distances_m is z_bead - (central D3 near-face z + 1 mm). It has one
-    element per retained line point. Direction order is inward, outward, as
-    required by model.finite_bead_field. Thread-only parameter changes reuse
-    prepared node fields when the same solution object is passed.
-    """
-
-    def __init__(
-        self,
-        model,
-        xy,
-        node_count=17,
-        distance_bounds_m=(0.0005, 0.015),
-        cache_propagators=True,
-    ):
+    def __init__(self, model, xy, node_count, distance_bounds_m):
         self.model = model
         self.sample = BilinearChord(model.x, model.y, xy)
         self.node_count = int(node_count)
@@ -78,21 +62,7 @@ class ExteriorLineEvaluator:
         ) / 2 * np.cos(np.pi * j / (self.node_count - 1))
         self.barycentric = (-1.0) ** j
         self.barycentric[[0, -1]] *= 0.5
-        q = (
-            (2 * np.pi * model.f[:, None, None] / C) ** 2
-            - model.arr["kx_fft_per_m"][None, :, None] ** 2
-            - model.arr["ky_fft_per_m"][None, None, :] ** 2
-        )
-        self.propagating = q >= 0
-        self.kz = np.sqrt(q.astype(complex)).conj()
-        self.outgoing_propagators = None
-        if cache_propagators:
-            self.outgoing_propagators = np.exp(
-                -1j * self.nodes_m[:, None, None, None] * self.kz[None]
-            )
-        self.incoming_values = None
-        self.outgoing_values = None
-        self._incoming_field = None
+        self.incoming_values = self.outgoing_values = None
         self._prepared_solution = None
 
     def interpolation_weights(self, distances_m, derivative=False):
@@ -104,7 +74,7 @@ class ExteriorLineEvaluator:
             d > self.maximum_distance_m + tol
         ):
             raise ValueError(
-                "Exterior distance is outside the validated interpolation interval"
+                "Axial distance is outside the validated interpolation interval"
             )
         d = np.clip(d, self.minimum_distance_m, self.maximum_distance_m)
         delta = d[None, :] - self.nodes_m[:, None]
@@ -128,6 +98,54 @@ class ExteriorLineEvaluator:
             )
             slope[k, p] = -slope[others, p].sum()
         return slope
+
+    def waves(self, solution, distances_m, *, derivative=False, scaled=True):
+        """Return directional fields, or their derivatives with respect to z."""
+        self.prepare(solution)
+        weights = self.interpolation_weights(distances_m, derivative=derivative)
+        incoming = np.einsum("np,nfp->fp", weights, self.incoming_values, optimize=True)
+        outgoing = np.einsum("np,nfp->fp", weights, self.outgoing_values, optimize=True)
+        waves = np.stack([incoming, outgoing], axis=-1)
+        return waves * self.model.scale if scaled else waves
+
+
+class ExteriorLineEvaluator(ChebyshevLineEvaluator):
+    """Reusable variable-height T0 evaluator.
+
+    evaluator = ExteriorLineEvaluator(model, line_xy, node_count=17)
+    waves = evaluator.waves(solution, distances_m)  # (f,point,2), V/m
+
+    distances_m is z_bead - (central D3 near-face z + 1 mm). It has one
+    element per retained line point. Direction order is inward, outward, as
+    required by model.finite_bead_field. Thread-only parameter changes reuse
+    prepared node fields when the same solution object is passed.
+    """
+
+    def __init__(
+        self,
+        model,
+        xy,
+        node_count=17,
+        distance_bounds_m=(0.0005, 0.015),
+        cache_propagators=True,
+    ):
+        super().__init__(model, xy, node_count, distance_bounds_m)
+        q = (
+            (2 * np.pi * model.f[:, None, None] / C) ** 2
+            - model.arr["kx_fft_per_m"][None, :, None] ** 2
+            - model.arr["ky_fft_per_m"][None, None, :] ** 2
+        )
+        self.propagating = q >= 0
+        self.kz = np.sqrt(q.astype(complex)).conj()
+        self.outgoing_propagators = None
+        if cache_propagators:
+            self.outgoing_propagators = np.exp(
+                -1j * self.nodes_m[:, None, None, None] * self.kz[None]
+            )
+        self.incoming_values = None
+        self.outgoing_values = None
+        self._incoming_field = None
+        self._prepared_solution = None
 
     def _outgoing_factor(self, node):
         if self.outgoing_propagators is not None:
@@ -160,23 +178,14 @@ class ExteriorLineEvaluator:
             front = input_field.reshape(shape, order="F")
             self.incoming_values = self._node_values(front, outward=False)
             self._incoming_field = input_field
-        outward_coefficients = np.linalg.solve(
-            solution["P"][:, 7], solution["reflected"]
-        )
+        # Native trace region 7 is already at the horizontal input plane;
+        # its relative surface phase is included in the stack propagation.
+        outward_coefficients = solution["reflected"]
         outgoing_front = np.einsum(
             "pm,fm->fp", m.B, outward_coefficients, optimize=True
         ).reshape(shape, order="F")
         self.outgoing_values = self._node_values(outgoing_front, outward=True)
         self._prepared_solution = solution
-
-    def waves(self, solution, distances_m, *, derivative=False, scaled=True):
-        """Return directional fields, or their derivatives with respect to z."""
-        self.prepare(solution)
-        weights = self.interpolation_weights(distances_m, derivative=derivative)
-        incoming = np.einsum("np,nfp->fp", weights, self.incoming_values, optimize=True)
-        outgoing = np.einsum("np,nfp->fp", weights, self.outgoing_values, optimize=True)
-        waves = np.stack([incoming, outgoing], axis=-1)
-        return waves * self.model.scale if scaled else waves
 
     def direct_waves(self, solution, distances_m, *, scaled=True):
         """Slow independent-height FFT reference for final numerical checks."""
@@ -185,9 +194,7 @@ class ExteriorLineEvaluator:
         m = self.model
         shape = (len(m.f), len(m.x), len(m.y))
         input_front = solution["input_field"].reshape(shape, order="F")
-        outgoing_coefficients = np.linalg.solve(
-            solution["P"][:, 7], solution["reflected"]
-        )
+        outgoing_coefficients = solution["reflected"]
         output_front = np.einsum(
             "pm,fm->fp", m.B, outgoing_coefficients, optimize=True
         ).reshape(shape, order="F")
@@ -200,3 +207,71 @@ class ExteriorLineEvaluator:
             output[:, p, 0] = self.sample(inward)[:, p]
             output[:, p, 1] = self.sample(outward)[:, p]
         return output * m.scale if scaled else output
+
+
+class GapLineEvaluator(ChebyshevLineEvaluator):
+    """Full-grid native partial-gap fields at every bead, without a radial cutoff."""
+
+    def __init__(self, model, xy, region, node_count=33):
+        if region not in (1, 3, 5):
+            raise ValueError("A bead-pull gap region must be 1, 3 or 5")
+        super().__init__(model, xy, node_count, (model.ds[0], model.ds[-1]))
+        self.region = region
+
+    def prepare(self, solution):
+        if solution is self._prepared_solution:
+            return
+        r = self.region
+        incoming = solution["trace"][:, r, 0]
+        outgoing = np.linalg.solve(solution["P"][:, r], solution["trace"][:, r, 1])
+        heights = solution["boundary_heights_m"]
+        self.incoming_values = np.asarray(
+            [
+                self.sample(field)
+                for field in self.model.iter_air_fields(
+                    incoming, self.nodes_m, heights[r]
+                )
+            ]
+        )
+        self.outgoing_values = np.asarray(
+            [
+                self.sample(field)
+                for field in self.model.iter_air_fields(
+                    outgoing, self.nodes_m, -heights[r - 1]
+                )
+            ]
+        )
+        self._prepared_solution = solution
+
+    def waves(self, solution, from_upper_m, from_lower_m, *, scaled=True):
+        self.prepare(solution)
+        incoming = np.einsum(
+            "np,nfp->fp",
+            self.interpolation_weights(from_upper_m),
+            self.incoming_values,
+            optimize=True,
+        )
+        outgoing = np.einsum(
+            "np,nfp->fp",
+            self.interpolation_weights(from_lower_m),
+            self.outgoing_values,
+            optimize=True,
+        )
+        waves = np.stack((incoming, outgoing), axis=-1)
+        return waves * self.model.scale if scaled else waves
+
+    def direct_waves(self, solution, from_upper_m, from_lower_m, *, scaled=True):
+        """Independent-height native grid propagation for interpolation checks."""
+        self.interpolation_weights(from_upper_m)
+        self.interpolation_weights(from_lower_m)
+        r = self.region
+        incoming = solution["trace"][:, r, 0]
+        outgoing = np.linalg.solve(solution["P"][:, r], solution["trace"][:, r, 1])
+        heights = solution["boundary_heights_m"]
+        output = np.empty((len(self.model.f), len(self.sample.xy), 2), complex)
+        for point, (dr, dl) in enumerate(zip(from_upper_m, from_lower_m)):
+            fin = next(self.model.iter_air_fields(incoming, [dr], heights[r]))
+            fout = next(self.model.iter_air_fields(outgoing, [dl], -heights[r - 1]))
+            output[:, point, 0] = self.sample(fin)[:, point]
+            output[:, point, 1] = self.sample(fout)[:, point]
+        return output * self.model.scale if scaled else output

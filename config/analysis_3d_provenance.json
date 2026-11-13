@@ -147,7 +147,7 @@
   "background_method": "fixed_first_last_five",
   "aperture_treatment": "all_threads_disk_aperture",
   "uncertainty": "1000 residual block bootstrap draws; endpoint-only background re-estimated per draw; geometry and illumination fixed.",
-  "native_library_equivalence": "Not established for the custom tilted/curved-interface forward solver.",
+  "native_library_equivalence": "Saved measurement results still use the previous custom interface solver. Current code follows native Julia mode matching, validated separately on the synthetic reference fixture.",
   "frequency_selection": {
     "unchanged": true,
     "count": 35,
@@ -210,5 +210,66 @@
     "averaging_over_z": false,
     "uses_fitted_profile_csv": false,
     "saved_geometry_boost_and_field_maps_use_previous_beam": true
+  },
+  "forward_model_update": {
+    "code_forward_model": "boostfractor_native_phase_screen_full_grid_v2",
+    "previous_scattering_implementation_removed": true,
+    "saved_measurement_results_use_previous_model": true,
+    "regression_fixture": "tests/fixtures/native_boostfractor.npz",
+    "reference_generator": "tests/reference/native_boostfractor.jl",
+    "validation": {
+      "boostfractor_commit": "acf4f491fe633ab05c3b8abbafe6d6288e42aba0",
+      "grid_shape": [
+        64,
+        64
+      ],
+      "mode_count": 6,
+      "frequency_hz": [
+        20100000000.0,
+        20825000000.0,
+        21600000000.0
+      ],
+      "geometry_cases": [
+        "flat",
+        "tilted_with_curved_faces"
+      ],
+      "evanescent_grid_bins_by_frequency": [
+        113,
+        61,
+        13
+      ],
+      "max_relative_L2_error": {
+        "propagation_matrices": 9.466939943068016e-16,
+        "emitted_modes": 3.140994038257292e-14,
+        "reflected_modes": 1.3281233799859692e-14,
+        "internal_trace": 2.3317754948735725e-14,
+        "partial_gap_vectors": 2.96552840258527e-14,
+        "axial_interpolation": 2.9535526653309305e-14
+      },
+      "measurement_analysis_rerun": false
+    }
+  },
+  "field_readout_update": {
+    "code_forward_model": "boostfractor_native_phase_screen_full_grid_v2",
+    "aperture_treatment": "full_grid_bead_response",
+    "disk_radius_used_for_sources_and_stack": true,
+    "bead_response_radius_cutoff": false,
+    "readout": "Native propagated grid fields before destination mode projection, sampled at every bead xy and fitted z; same finite-bead formula on all four paths.",
+    "previous_cutoff_basis": "A signal/readout restriction tied to the aperture-limited modal representation, not evidence of zero physical field outside the disk.",
+    "saved_measurement_results_use_previous_cutoff": true,
+    "validation": {
+      "reference": "Unmodified Julia propagator before destination mode projection",
+      "boostfractor_commit": "acf4f491fe633ab05c3b8abbafe6d6288e42aba0",
+      "geometry_case_count": 2,
+      "frequency_count": 3,
+      "grid_shape": [
+        64,
+        64
+      ],
+      "mode_count": 6,
+      "maximum_relative_L2_error": 2.6151706771854825e-14,
+      "maximum_outside_disk_relative_L2_error": 4.866275267684446e-14,
+      "measurement_analysis_rerun": false
+    }
   }
 }

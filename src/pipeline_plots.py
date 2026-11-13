@@ -379,26 +379,51 @@ def plot_measurement_spectra(
     return figure
 
 
+def _line_midpoint_m(line):
+    """Origin used by the centred raw-magnitude coordinate s."""
+    return (line.position_m.min()+line.position_m.max())/2
+
+
 def _midpoint_trace(data, index):
-    """Acquired trace at the deduplicated sample nearest the line midpoint, with its position."""
+    """Uncorrected complex reflection at centred s=0, interpolated if needed.
+
+    Use the same scan-range midpoint as plot_raw_magnitude. Average repeated
+    positions first, then interpolate the complex trace, before taking |Gamma|.
+    """
     line = data.lines[index]
     position, traces = _deduplicated_line(line)
-    sample = int(np.argmin(abs(position - line.length_m / 2)))
-    return position[sample], traces[sample]
+    centre = _line_midpoint_m(line)
+    right = int(np.searchsorted(position, centre))
+    if np.isclose(position[right], centre, rtol=0, atol=1e-12):
+        trace = traces[right]
+    else:
+        left = right-1
+        fraction = (centre-position[left])/(position[right]-position[left])
+        trace = (1-fraction)*traces[left]+fraction*traces[right]
+    return 0.0, trace
 
 
 def plot_midpoint_spectra(
-        data, *, title="Raw {s_parameter} at the line midpoints",
-        panel_title_template="T{thread_index} · {position_cm:.1f} cm · z = {z_mm:.3f} mm",
+        data, *, frequency_GHz=None, title="Raw {s_parameter} at the line midpoints",
+        panel_title_template="T{thread_index} · s = {position_mm:.0f} mm · z = {z_mm:.3f} mm",
         x_label="Frequency [GHz]", y_label="{s_parameter} magnitude [dB]"):
-    """Magnitude versus frequency at the acquired sample nearest each line's midpoint, one panel per thread."""
+    """Magnitude versus frequency at centred s=0, optionally marking one frequency.
+
+    Interpolate complex samples to s=0; the marker uses the nearest acquired
+    frequency bin, as in the raw-magnitude plot.
+    """
     indices = _thread_indices(data)
     frequency = data.frequencies_Hz / 1e9
+    marker_index = None if frequency_GHz is None else data.frequency_index(frequency_GHz)
     figure, axes = _grid(len(indices))
     for ax, index in zip(axes, indices):
         position, trace = _midpoint_trace(data, index)
-        ax.plot(frequency, 20 * np.log10(np.maximum(abs(trace), 1e-12)), color=_THREAD_COLORS[index])
-        ax.set(title=_thread_title(data, index, panel_title_template, position_cm=100 * position),
+        magnitude = 20 * np.log10(np.maximum(abs(trace), 1e-12))
+        ax.plot(frequency, magnitude, color=_THREAD_COLORS[index])
+        if marker_index is not None:
+            ax.plot(frequency[marker_index], magnitude[marker_index], "o", ms=6,
+                    color="black", markeredgecolor="white", markeredgewidth=0.8, zorder=4)
+        ax.set(title=_thread_title(data, index, panel_title_template, position_mm=1000 * position, position_cm=100 * position),
                xlabel=x_label, ylabel=render_text(y_label, s_parameter=data.s_parameter))
         ax.margins(x=0)
     for ax in axes[:len(indices)]:
@@ -433,10 +458,10 @@ def _smith_grid(ax, values=(0.2, 0.5, 1.0, 2.0, 5.0)):
 
 def plot_midpoint_smith(
         data, frequency_GHz=None, *, title="Raw {s_parameter} at the line midpoints · Smith chart",
-        panel_title_template="T{thread_index} · {position_cm:.1f} cm · z = {z_mm:.3f} mm",
+        panel_title_template="T{thread_index} · s = {position_mm:.0f} mm · z = {z_mm:.3f} mm",
         point_label_template="{frequency_GHz:.3f} GHz\n|Γ| = {magnitude:.3f}, ∠Γ = {phase_deg:.1f}°",
         colorbar_label="Frequency [GHz]", cmap="plasma"):
-    """Complex midpoint reflection on a Smith chart, one panel per thread.
+    """Complex reflection at centred s=0 on a Smith chart, one panel per thread.
 
     With ``frequency_GHz`` only the nearest acquired bin is shown as a single point (the
     templates then receive that actual frequency); otherwise the full trace is coloured by frequency.
@@ -471,7 +496,7 @@ def plot_midpoint_smith(
             collection = LineCollection(segments, cmap=cmap, norm=norm, lw=1.2, zorder=2)
             collection.set_array((frequency[keep][:-1] + frequency[keep][1:]) / 2)
             ax.add_collection(collection)
-        ax.set_title(_thread_title(data, index, panel_title_template, position_cm=100 * position,
+        ax.set_title(_thread_title(data, index, panel_title_template, position_mm=1000 * position, position_cm=100 * position,
                                    frequency_GHz=selected_GHz))
     if not single:
         figure.colorbar(collection, ax=list(axes[:len(indices)]), label=render_text(colorbar_label))
@@ -508,7 +533,7 @@ def plot_raw_magnitude(
     x_label="Bead position along thread [mm]",
     y_label=r"$20\log_{10}|\Gamma|$ [dB]",
 ):
-    """All raw samples, centred coordinates and a shared dB range, as in the report."""
+    """Raw samples with a black s=0 marker matching the midpoint spectrum."""
     k = data.frequency_index(frequency_GHz)
     figure, axes = plt.subplots(2, 2, figsize=(9, 6.2), layout="constrained",
                                sharex=True, sharey=True)
@@ -516,7 +541,7 @@ def plot_raw_magnitude(
     for axis, thread in zip(axes.flat, _thread_indices(data)):
         color = _THREAD_COLORS[thread]
         line = data.lines[thread]
-        position = (line.position_m-(line.position_m.min()+line.position_m.max())/2)*1000
+        position = (line.position_m-_line_midpoint_m(line))*1000
         magnitude = 20*np.log10(abs(line.traces[:, k]))
         if not np.all(np.isfinite(magnitude)):
             raise ValueError("Raw reflection magnitudes must be positive and finite.")
@@ -524,6 +549,10 @@ def plot_raw_magnitude(
         axis.plot(position[order], magnitude[order], "-o", lw=1.25, ms=3, color=color)
         lower, upper = min(lower, magnitude.min()), max(upper, magnitude.max())
         extent = max(extent, np.max(abs(position)))
+        centre, trace = _midpoint_trace(data, thread)
+        centre_magnitude = 20 * np.log10(max(abs(trace[k]), 1e-12))
+        axis.plot(1000 * centre, centre_magnitude, "o", ms=6, color="black",
+                  markeredgecolor="white", markeredgewidth=0.8, zorder=4)
         axis.set(title=_thread_title(data, thread, panel_title_template),
                  xlabel=render_text(x_label), ylabel=render_text(y_label))
         axis.tick_params(axis="y", labelleft=True)
@@ -534,6 +563,73 @@ def plot_raw_magnitude(
     for axis in axes.flat:
         axis.set(ylim=(np.floor(lower-margin), np.ceil(upper+margin)), xlim=(-limit, limit))
     figure.suptitle(render_text(title, frequency_GHz=data.frequencies_Hz[k]/1e9), fontsize=15)
+    return figure
+
+
+def plot_background_subtraction(
+    data, frequency_GHz=20.825, thread=3, *,
+    points_per_end=5,
+    title="Endpoint background fit and subtraction · T{thread_index} · {frequency_GHz:.3f} GHz",
+    fit_title_template="1. Fit background · {component}",
+    subtracted_title_template="2. Subtract background · {component}",
+    x_label="Bead position along thread [mm]",
+    real_y_label=r"Re $\Gamma$", imaginary_y_label=r"Im $\Gamma$",
+    delta_real_y_label=r"Re $\Delta\Gamma$", delta_imaginary_y_label=r"Im $\Delta\Gamma$",
+    real_component_label="Real", imaginary_component_label="Imaginary",
+    measured_label=r"Measured $\Gamma$",
+    background_label=r"Endpoint background $\Gamma_{\mathrm{bg}}$",
+    reference_label="First/last {points_per_end} points",
+    subtracted_label=r"$\Delta\Gamma=\Gamma-\Gamma_{\mathrm{bg}}$",
+):
+    """Show raw complex reflection and an endpoint-only background on one thread.
+
+    Use the same centred bead coordinate as plot_raw_magnitude. A complex line
+    is fitted only to the first/last five measurements; illuminated samples do
+    not enter its fit. Subtract that line without forcing endpoint noise to zero.
+    """
+    from .analysis_3d_inputs import endpoint_background
+
+    k = data.frequency_index(frequency_GHz)
+    line = data.lines[thread]
+    order = np.argsort(line.position_m, kind="stable")
+    position = line.position_m[order] - _line_midpoint_m(line)
+    measured = line.traces[order, k]
+    background, reference, _ = endpoint_background(position, measured, points_per_end)
+    delta = measured - background
+    x = position * 1000
+    context = dict(thread_index=thread, frequency_GHz=data.frequencies_Hz[k] / 1e9,
+                   points_per_end=points_per_end)
+    figure, axes = plt.subplots(2, 2, figsize=(10.5, 6.8), sharex=True, layout="constrained")
+    color = _THREAD_COLORS[thread]
+    components = (np.real, np.imag)
+    names = (real_component_label, imaginary_component_label)
+    for column, (component, name) in enumerate(zip(components, names)):
+        axis = axes[0, column]
+        axis.plot(x, component(measured), "o-", ms=3, lw=0.8, color=color,
+                  label=render_text(measured_label))
+        axis.plot(x, component(background), "--", color="#D55E00", lw=1.7,
+                  label=render_text(background_label))
+        axis.plot(x[reference], component(measured[reference]), "s", ms=6,
+                  markerfacecolor="none", markeredgecolor="#18804A", mew=1.3,
+                  label=render_text(reference_label, **context))
+        axis.set(title=render_text(fit_title_template, component=name, **context),
+                 ylabel=render_text((real_y_label, imaginary_y_label)[column]))
+        axis.legend(fontsize=7.5, loc="best")
+        axis = axes[1, column]
+        axis.axhline(0, color="0.55", lw=0.8)
+        axis.plot(x, component(delta), "o-", ms=3, lw=0.8, color=color,
+                  label=render_text(subtracted_label))
+        axis.set(title=render_text(subtracted_title_template, component=name, **context),
+                 ylabel=render_text((delta_real_y_label, delta_imaginary_y_label)[column]),
+                 xlabel=render_text(x_label))
+        axis.legend(fontsize=8, loc="best")
+    for axis in axes.flat:
+        axis.axvspan(x[0], x[points_per_end-1], color="#18804A", alpha=0.09, lw=0)
+        axis.axvspan(x[-points_per_end], x[-1], color="#18804A", alpha=0.09, lw=0)
+        axis.grid(alpha=0.18)
+        axis.ticklabel_format(axis="y", style="plain", useOffset=False)
+        axis.margins(x=0.02)
+    figure.suptitle(render_text(title, **context), fontsize=13)
     return figure
 
 

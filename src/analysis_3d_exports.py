@@ -5,6 +5,7 @@ import json
 import numpy as np
 from .analysis_3d import NOM_Z_MM, APERTURE_TREATMENT, EndpointFitProblem, save_result
 from .receive_field import NOM_DISKS_MM
+from .tilted_disks import FORWARD_MODEL
 from .analysis_3d_inputs import BACKGROUND_METHOD, load_measurement
 
 Q = np.array([0.025, 0.16, 0.5, 0.84, 0.975])
@@ -164,6 +165,22 @@ def nominal_midpoint_maps(
     return record, arrays
 
 
+def _air_and_bead_support(faces, normal_factors, z, x, y, radius, bead_radius=.001465):
+    """Physical material/clearance masks for finite disks, not a signal aperture."""
+    radial2 = x**2 + y**2
+    outside_disk = radial2 > radius**2
+    outside_rim = radial2 > (radius + bead_radius)**2
+    air = np.full(x.shape, z > 0, dtype=bool)
+    bead = np.full(x.shape, z >= bead_radius, dtype=bool)
+    for disk in range(3):
+        near, far = faces[disk]
+        air &= outside_disk | (z < near) | (z > far)
+        clear = ((z <= near - bead_radius*normal_factors[disk, 0])
+                 | (z >= far + bead_radius*normal_factors[disk, 1]))
+        bead &= outside_rim | clear
+    return air, bead
+
+
 def midpoint_maps(p, q, folder, frequencies_hz=(20.795e9, 20.825e9, 21e9)):
     """Horizontal illustrative sections; likelihood uses actual pointwise z."""
     folder = Path(folder)
@@ -190,13 +207,12 @@ def midpoint_maps(p, q, folder, frequencies_hz=(20.795e9, 20.825e9, 21e9)):
     face_bounds = m.surfaces.aperture_bounds(disks, slopes, m.radius)
     factors = m.surfaces.normal_factors(slopes)
     aperture = xx**2 + yy**2 <= m.radius**2
-    rb = 0.001465
     for j, k in enumerate(indices):
         for t, z in enumerate(midpoint):
             if t == 0:
                 incoming = s["input_field"][k].reshape(shape, order="F")
                 outgoing = (
-                    m.B @ np.linalg.solve(s["P"][k, 7], s["reflected"][k])
+                    m.B @ s["reflected"][k]
                 ).reshape(shape, order="F")
                 kz = p.exterior.kz[k]
                 prop = p.exterior.propagating[k]
@@ -211,34 +227,23 @@ def midpoint_maps(p, q, folder, frequencies_hz=(20.795e9, 20.825e9, 21e9)):
                 )
                 outgoing = np.fft.ifft2(np.fft.fft2(outgoing) * np.exp(-1j * kz * d))
                 waves = m.scale * np.stack([incoming, outgoing], axis=-1)
-                clearance = (z - faces[2, 1]) / factors[2, 1]
-                field_ok = aperture & (clearance > 0)
-                ok = aperture & (clearance >= rb)
             else:
                 high = 3 - t
                 low = high - 1
-                region = 7 - 2 * t
                 dr = disks[high] - z
                 dl = z - (disks[low] + 0.001 if low >= 0 else 0.0)
-                cin = m.air(dr)[k] @ s["trace"][k, region, 0]
-                cout = m.air(dl)[k] @ np.linalg.solve(
-                    s["P"][k, region], s["trace"][k, region, 1]
-                )
-                waves = (m.scale * (m.B @ np.stack([cin, cout], axis=-1))).reshape(
-                    (*shape, 2), order="F"
-                )
-                right = (faces[high, 0] - z) / factors[high, 0]
-                left = (
-                    np.full(shape, z)
-                    if low < 0
-                    else (z - faces[low, 1]) / factors[low, 1]
-                )
-                ok = aperture & (right >= rb) & (left >= rb)
-                field_ok = aperture & (right > 0) & (left > 0)
+                region = 7 - 2*t
+                vin = s["trace"][k:k+1, region, 0]
+                vout = np.linalg.solve(s["P"][k:k+1, region], s["trace"][k:k+1, region, 1])
+                heights = s["boundary_heights_m"]
+                inward = m.propagate_air_fields(vin, [dr], heights[region], [k])[0, 0]
+                outward = m.propagate_air_fields(vout, [dl], -heights[region-1], [k])[0, 0]
+                waves = m.scale*np.stack((inward, outward), axis=-1)
                 if z >= face_bounds[high, 0, 0] or (
                     z <= (face_bounds[low, 1, 1] if low >= 0 else 0.0)
                 ):
                     valid[j, t - 1] = False
+            field_ok, ok = _air_and_bead_support(faces, factors, z, xx, yy, m.radius)
             em = waves[..., 0].conj()
             ep = waves[..., 1].conj()
             quadratic = m.de[k] * (em**2 + ep**2) + 2 * m.dc[k] * em * ep
@@ -281,6 +286,7 @@ def midpoint_maps(p, q, folder, frequencies_hz=(20.795e9, 20.825e9, 21e9)):
         disk_nearface_z_m=disks,
         measured_disk_surfaces=True,
         aperture_treatment=APERTURE_TREATMENT,
+        forward_model=FORWARD_MODEL,
         disk_surface_sha256=m.surfaces.fingerprint,
         disk_face_z_m=faces,
         disk_face_z_bounds_m=face_bounds,
@@ -292,10 +298,11 @@ def midpoint_maps(p, q, folder, frequencies_hz=(20.795e9, 20.825e9, 21e9)):
     )
     meta = {
         "scope": "Illustrative horizontal sections at each straight thread midpoint z. Sloped-thread likelihood/chord profiles use point-specific z, not these sections.",
-        "support": "All four threads use the disk aperture and full bead clearance from measured curved faces plus rigid tilts, with conservative face-gradient bounds. Outside-aperture measured points remain in the fit with zero bead-induced signal and the fixed endpoint-derived background.",
-        "electric_field_support": "Unperturbed electric fields use the disk aperture and pointwise air region between the measured curved faces. They do not require clearance for a finite bead.",
-        "delta_gamma_magnitude": "Illustrative magnitude of the bead-response formula throughout the pointwise air aperture. Where full bead clearance fails, this is a formal continuation, not a realizable bead-response prediction. The physical support mask and fit clearance constraints remain separate.",
+        "support": "Full sampled grid with physical finite-disk and mirror clearance. No disk-radius signal cutoff is applied to any thread.",
+        "electric_field_support": "The full sampled grid in air, excluding actual disk material inside its radius. No bead clearance or radius cutoff is applied to the unperturbed field.",
+        "delta_gamma_magnitude": "Bead-response formula throughout the sampled air grid, including outside the disk radius. Where full bead clearance fails, this is a formal continuation rather than a realizable bead response.",
         "aperture_treatment": APERTURE_TREATMENT,
+        "forward_model": FORWARD_MODEL,
         "coherent_integral": "Unperturbed complex transverse integral at the illustrative horizontal section; valid only when the entire disk aperture lies in air. It is not a measurement integral along a sloped path.",
         "reference_thread_z_mm_T0_T1_T2_T3": NOM_Z_MM.tolist(),
         "actual_thread_midpoint_z_mm": (midpoint * 1000).tolist(),
@@ -315,9 +322,13 @@ def longitudinal_field_integrals(
     existing branch nearest its field without the bead. Sections intersecting a
     curved/tilted disk are omitted; the bead response requires full bead clearance.
     """
-    from scipy.interpolate import BSpline
     from .tilted_disks import TiltedReceiveModel
 
+    if str(saved.get("forward_model", "")) != FORWARD_MODEL:
+        raise ValueError(
+            "Saved fields/scales use the previous forward model. Rerun the native-Julia "
+            "geometry fit and exports before recomputing field integrals."
+        )
     model = TiltedReceiveModel(bank_path, beam_path=beam_path)
     matches = np.flatnonzero(abs(model.f - frequency_GHz * 1e9) < 1)
     if len(matches) != 1:
@@ -328,7 +339,6 @@ def longitudinal_field_integrals(
         raise ValueError("The field export needs a saved amplitude at this frequency.")
     amplitude = np.sqrt(abs(saved["quadratic_scale"][int(sk[0])]))
     q = saved["parameters"]
-    from .receive_field import NOM_DISKS_MM
 
     disks = NOM_DISKS_MM + q[:3]
     slopes = q[3:9].reshape(3, 2) * 0.001
@@ -350,11 +360,9 @@ def longitudinal_field_integrals(
     faces = model.surfaces.face_positions(disks, slopes, model.x, model.y)
     bounds = model.surfaces.aperture_bounds(disks, slopes, model.radius)
     bead_clearance = 0.001465 * model.surfaces.normal_factors(slopes)
-    basis = model.Binside
-    coefficients = model.Pspline.c[..., k]
     incident = solution["input_field"][k].reshape(aperture.shape, order="F")
     reflected = (
-        model.B @ np.linalg.solve(solution["P"][k, 7], solution["reflected"][k])
+        model.B @ solution["reflected"][k]
     ).reshape(aperture.shape, order="F")
     kz2 = (
         (2 * np.pi * model.f[k] / 299792458.0) ** 2
@@ -378,25 +386,20 @@ def longitudinal_field_integrals(
         bead_valid[select] = (zz >= bead_low) & (zz <= bead_high)
         if gap < 3:
             region = 2 * gap + 1
-            inward = solution["trace"][k, region, 0]
-            outward = np.linalg.solve(
-                solution["P"][k, region], solution["trace"][k, region, 1]
-            )
-            forward_spline = BSpline(
-                model.Pspline.t,
-                coefficients @ inward,
-                model.Pspline.k,
-                extrapolate=False,
-            )
-            backward_spline = BSpline(
-                model.Pspline.t,
-                coefficients @ outward,
-                model.Pspline.k,
-                extrapolate=False,
-            )
+            inward = solution["trace"][k:k+1, region, 0]
+            outward = np.linalg.solve(solution["P"][k:k+1, region], solution["trace"][k:k+1, region, 1])
+            heights = solution["boundary_heights_m"]
             lower_face = 0.0 if gap == 0 else disks[gap - 1] + 0.001
-            inward_fields = forward_spline(disks[gap] - zz) @ basis.T
-            outward_fields = backward_spline(zz - lower_face) @ basis.T
+            inward_fields = np.asarray([
+                field[0][aperture] for field in model.iter_air_fields(
+                    inward, disks[gap]-zz, heights[region], [k]
+                )
+            ])
+            outward_fields = np.asarray([
+                field[0][aperture] for field in model.iter_air_fields(
+                    outward, zz-lower_face, -heights[region-1], [k]
+                )
+            ])
         else:
             # Same FFT continuation as midpoint_maps, restricted to the aperture.
             inward_fields, outward_fields = [], []

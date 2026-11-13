@@ -2,23 +2,23 @@
 
 Geometry is shared across selected frequencies. One complex response scale per
 frequency is eliminated analytically. Each thread's affine background is fixed
-from five off-beam points at each end, before the model is evaluated.
+from five measured points at each end, before the model is evaluated.
 No radial rotation or Gaussian field is fed to the receive-field model.
 """
 
 from pathlib import Path
 import json
 import numpy as np
-from scipy.interpolate import BSpline, RegularGridInterpolator
 from scipy.optimize import minimize, LinearConstraint
 from .receive_field import NOM_DISKS_MM, NOM_THREADS_MM
-from .tilted_disks import TiltedReceiveModel
-from .exterior_field import ExteriorLineEvaluator
+from .tilted_disks import TiltedReceiveModel, FORWARD_MODEL
+from .exterior_field import ExteriorLineEvaluator, GapLineEvaluator
 from .analysis_band import require_analysis_band
 from .analysis_3d_inputs import BACKGROUND_METHOD, load_measurement
 
 NOM_Z_MM = np.r_[32.011, NOM_THREADS_MM]
-APERTURE_TREATMENT = "all_threads_disk_aperture"
+APERTURE_TREATMENT = "full_grid_bead_response"
+LEGACY_APERTURE_TREATMENT = "all_threads_disk_aperture"
 NAMES = (
     [f"D{j}_dz_mm" for j in (1, 2, 3)]
     + [f"D{j}_slope_{a}_mrad" for j in (1, 2, 3) for a in ("x", "y")]
@@ -65,16 +65,12 @@ class EndpointFitProblem:
             data["frequency_hz"][data["shared_fit_mask"]], self.f
         )
         m = self.model
-        interpolation = RegularGridInterpolator(
-            (m.x, m.y), m.B.reshape((len(m.x), len(m.y), m.n), order="F")
-        )
         self.lines = []
         for t in range(4):
             take = (data["thread_index"] == t) & ~data["transient_trace_mask"]
             xy = data["transverse_xyz_log_m"][take, :2]
+            # Report which points lie over the disks; sample the entire path.
             inside_aperture = np.sum(xy**2, axis=1) <= m.radius**2
-            basis = interpolation(xy)
-            basis[~inside_aperture] = 0
             u = data["signed_line_m"][take]
             endpoints = xy[[np.argmin(u), np.argmax(u)]]
             fraction = (u - u.min()) / (u.max() - u.min())
@@ -89,7 +85,6 @@ class EndpointFitProblem:
                     u=u,
                     weights=weights,
                     endpoint_xy=endpoints,
-                    basis=basis,
                     inside_aperture=inside_aperture,
                     y=y,
                     yp=y - background,
@@ -101,9 +96,13 @@ class EndpointFitProblem:
         self.alpha = 4 * np.pi * 0.001465**3 * (9.23 - 1) / (9.23 + 2)
         self.kappa = 1j * 2 * np.pi * self.f * 8.8541878128e-12 * self.alpha / 4
         self.exterior = ExteriorLineEvaluator(
-            m, self.lines[0]["xy"][self.lines[0]["inside_aperture"]],
+            m, self.lines[0]["xy"],
             node_count=exterior_nodes,
         )
+        self.gaps = {
+            t: GapLineEvaluator(m, self.lines[t]["xy"], region=7-2*t)
+            for t in (1, 2, 3)
+        }
         self._geometry_constraints()
         self.calls = 0
         self.last_q = None
@@ -244,32 +243,13 @@ class EndpointFitProblem:
             return self.disk_cache
         m = self.model
         sol = m.solve_tilted(NOM_DISKS_MM + q[:3], q[3:9].reshape(3, 2) * 0.001)
-        vectors = []
-        for region in (5, 3, 1):
-            vectors.extend(
-                [
-                    sol["trace"][:, region, 0],
-                    np.linalg.solve(sol["P"][:, region], sol["trace"][:, region, 1]),
-                ]
-            )
-        v = np.stack(vectors, axis=-1)  # frequency, mode, six waves
-        # Linearity: contract each cubic propagation coefficient with the
-        # boundary waves before interpolation. Exactly the original bank
-        # spline, with no diagonal-mode approximation or new z interpolation.
-        original = m.Pspline.c
-        c = np.empty((len(original), len(self.f), m.n, 6), complex)
-        for k in range(len(self.f)):
-            c[:, k] = np.einsum(
-                "aij,jd->aid", original[:, :, :, k], v[k], optimize=True
-            )
-        splines = [
-            BSpline(m.Pspline.t, c[:, :, :, j], m.Pspline.k, extrapolate=False)
-            for j in range(6)
-        ]
+        # Sample the full propagated grid, before the aperture-limited modal
+        # projection. Node fields are sampled on the chord before caching.
+        for evaluator in self.gaps.values():
+            evaluator.prepare(sol)
         self.exterior.prepare(sol)
-        exterior_state = sol
         self.disk_q = q[:9].copy()
-        self.disk_cache = (sol, splines, exterior_state)
+        self.disk_cache = sol
         return self.disk_cache
 
     def evaluate(self, q):
@@ -277,7 +257,7 @@ class EndpointFitProblem:
         if self.last_q is not None and np.array_equal(q, self.last_q):
             return self.last_result
         m = self.model
-        sol, splines, exterior_state = self._disk_solution(q)
+        sol = self._disk_solution(q)
         endpoints = NOM_Z_MM[:, None] + q[9:].reshape(4, 2)
         waves = []
         templates = []
@@ -287,36 +267,15 @@ class EndpointFitProblem:
             z = (line["weights"] @ endpoints[t]) * 0.001
             zs.append(z)
             if t == 0:
-                # Retain every measured point, but predict a bead signal only
-                # inside the same disk aperture used for the other threads.
-                inside = line["inside_aperture"]
-                wave = np.zeros((len(self.f), len(z), 2), complex)
-                wave[:, inside] = self.exterior.waves(
-                    exterior_state, z[inside] - sol["disks_m"][2] - 0.001
+                wave = self.exterior.waves(
+                    sol, z - sol["disks_m"][2] - 0.001
                 )
             else:
-                j = t - 1
                 high = 3 - t
                 low = high - 1
                 dr = sol["disks_m"][high] - z
                 dl = z - (sol["disks_m"][low] + 0.001 if low >= 0 else 0.0)
-                wave = m.scale * np.stack(
-                    [
-                        np.einsum(
-                            "pm,pfm->fp",
-                            line["basis"],
-                            splines[2 * j](dr),
-                            optimize=True,
-                        ),
-                        np.einsum(
-                            "pm,pfm->fp",
-                            line["basis"],
-                            splines[2 * j + 1](dl),
-                            optimize=True,
-                        ),
-                    ],
-                    axis=-1,
-                )
+                wave = self.gaps[t].waves(sol, dr, dl)
             _, Q, _ = m.finite_bead_field(wave)
             template = np.conj(self.kappa[:, None] * Q)
             waves.append(wave)
@@ -427,7 +386,7 @@ def summarize(p, q, details):
         fit_observable="Measured complex S22 on each fitted physical scan chord, with pointwise z along the straight thread.",
         reflection_preprocessing="none",
         aperture_treatment=APERTURE_TREATMENT,
-        aperture_description="All retained samples enter the fit. The physical bead-induced signal is zero for x²+y² > R² on every thread; fixed endpoint-derived affine backgrounds remain active there.",
+        aperture_description="All retained samples use the native propagated grid fields and the same finite-bead response, inside and outside the disk radius. The finite disk aperture remains in stack propagation and source construction.",
         background_method=BACKGROUND_METHOD,
         reference_points_per_end=5,
         background_reference_trace_indices_by_thread={str(line["thread"]): line["trace_index"][line["background_reference_mask"]].tolist() for line in p.lines},
@@ -479,14 +438,15 @@ def summarize(p, q, details):
         ),
         fit_details=details,
         local=local,
-        interface_projection_scheme="scattering",
+        forward_model=FORWARD_MODEL,
+        interface_projection_scheme="native_julia_transfer",
         fixed_beam="Gaussian fitted directly to raw S31 at scan z=100 mm; centred on the disk axis (x=y=0), fitted width, flat phase; whole-plane incident power 1 W.",
         incident_beam_source=p.model.beam["beam_source"].item(),
         incident_beam_scan_z_m=float(p.model.beam["scan_z_m"]),
         incident_beam_alignment="each_gaussian_centered_on_disk_axis",
         uncertainty_scope="Conditional residual block bootstrap with geometry and beam fixed; endpoint backgrounds are re-estimated only from the same ten reference points per draw. Excludes geometry, beam, calibration and model uncertainty.",
-        interior_propagation="Exact contraction and evaluation of the original cubic matrix-bank spline at each bead z.",
-        exterior_propagation="Angular spectrum of the prescribed incident beam and outgoing modal field, sampled only inside the disk aperture for T0; zero bead-induced signal outside, as for T1–T3. Positive heights; incident evanescent components removed.",
+        interior_propagation="Native Julia partial-gap grid fields before destination mode projection; bilinear xy sampling and 33-node Chebyshev interpolation at each bead z, without a bead-response radius cutoff.",
+        exterior_propagation="Angular spectrum of the prescribed incident beam and outgoing modal field sampled at all T0 positions on the FFT grid, without a bead-response radius cutoff. Positive heights; incident evanescent components removed.",
         feasibility=p.feasible(q),
         source_file="src/analysis_3d.py",
     )
@@ -494,6 +454,7 @@ def summarize(p, q, details):
         frequency_hz=p.f,
         reflection_preprocessing="none",
         aperture_treatment=APERTURE_TREATMENT,
+        forward_model=FORWARD_MODEL,
         background_method=BACKGROUND_METHOD,
         incident_beam_alignment="each_gaussian_centered_on_disk_axis",
         incident_beam_source=p.model.beam["beam_source"].item(),

@@ -149,8 +149,8 @@ Face A faces the mirror and face B the antenna; with measured heights
 The measurements have 2.5 mm spacing; their heights are converted from
 millimetres to metres. Their offsets and shapes are retained. Thus the local
 thickness is :math:`1\,\mathrm{mm}+A_d(x,y)+B_d(x,y)`.
-Measured shapes stay fixed during the fit and enter the interface propagation
-phases together with the rigid slopes.
+Measured shapes stay fixed during the fit. Together with the rigid slopes,
+they determine each region’s transverse thickness variation.
 
 .. math::
 
@@ -167,6 +167,63 @@ shifts, giving the bead's axial position :math:`z_{ji}`.
 Recorded x/y stay fixed. A/B are the retained scan endpoints, not mechanical
 supports; paths are straight, without sag. There are **17** shared parameters:
 three disk shifts, six disk slopes and eight endpoint shifts.
+
+**Region propagation and interface matching.** Label the mirror, six disk
+faces and the horizontal incident-field reference plane in increasing
+:math:`z` order. Let :math:`H_b(x,y)` be each boundary's departure from its
+central reference plane, including the rigid slope and measured shape;
+:math:`H_0=H_7=0`. Region :math:`r` has central thickness :math:`d_r`,
+refractive index :math:`n_r=\sqrt{\epsilon_r}` and variation
+:math:`\Delta H_r=H_r-H_{r-1}`. Its endpoint phase is
+
+.. math::
+
+   D_r(x,y)=\exp[-i k_r\Delta H_r(x,y)],\qquad k_r=2\pi\nu n_r/c.
+
+For an air gap, first propagate the aperture-limited field, then apply this
+single phase screen, and finally project onto the retained modes:
+
+.. math::
+
+   (P_r)_{mn}=\left\langle u_m,\,
+       D_r\,\mathcal F^{-1}\!\left[
+           e^{-i\sqrt{k_r^2-k_x^2-k_y^2}\,d_r}
+           \mathcal F(A_Ru_n)\right]\right\rangle .
+
+Here :math:`u_m` are the circular transverse modes, :math:`A_R` is one
+inside the disk radius and zero outside, and :math:`\mathcal F` is the
+transverse Fourier transform. The inner product is the conjugated mode overlap,
+:math:`\langle u_m,f\rangle=\sum_{x,y}u_m^*(x,y)f(x,y)`, with modes normalized
+over these transverse samples. The square-root branch
+makes evanescent waves decay. In a dielectric, apply the axial modal phase
+on the left of the phase-screen overlap:
+
+.. math::
+
+   (P_r)_{mn}=e^{-i\sqrt{k_r^2-k_{t,m}^2}\,d_r}
+                   \langle u_m,D_ru_n\rangle .
+
+Here :math:`k_{t,m}` is mode :math:`m`’s transverse wave number.
+At the interface preceding region :math:`r`, use
+
+.. math::
+
+   G_r=\frac{1}{2n_{r-1}}
+       \begin{pmatrix}
+          (n_{r-1}+n_r)I &(n_{r-1}-n_r)I\\
+          (n_{r-1}-n_r)I &(n_{r-1}+n_r)I
+       \end{pmatrix},\qquad
+   T_r=G_r\begin{pmatrix}P_r&0\\0&P_r^{-1}\end{pmatrix}.
+
+The axion source is the uniform transverse source multiplied by
+:math:`(\epsilon_{r-1}^{-1}-\epsilon_r^{-1})/2`; no separate displaced-face
+source phase is added. This is the single-endpoint phase-screen
+approximation, rather than independent phase operators on both ends.
+For a bead at its fitted :math:`z_{ji}`, apply the same partial-gap operators
+to its horizontal observation plane. The upper partial gap has height
+difference :math:`H_{\mathrm{right}}`, the lower one
+:math:`-H_{\mathrm{left}}`. Each bead thus has its own axial propagation
+distances; it need not lie in a common transverse plane.
 
 6. Predict the bead response at every measured point
 ----------------------------------------------------
@@ -211,21 +268,39 @@ conventions; :math:`\epsilon_0` is explicit because this :math:`\alpha_0`
 has units of volume. Section 7 fits the common complex scale and adds the
 fixed baseline from Section 2 to compare with measured S22.
 
-Apply the same disk-radius signal aperture to **all four threads**, including
-T0: the simulated bead-induced response is zero for
-:math:`x_{ji}^2+y_{ji}^2>R^2`, with :math:`R=150\,\mathrm{mm}`.
-The propagation inside this aperture remains appropriate to each thread's
-location. This is a modelling assumption; physical exterior fields may exist.
-All retained measured points, including those outside the aperture, remain in
-the least-squares objective. Only the ten designated endpoint samples enter
-the background estimate.
-The horizontal electric-field and predicted-reflection maps show this same
-circular aperture for T0–T3.
-The electric field is defined at every point in air. The finite-bead response
-additionally requires enough clearance for the entire bead to remain in air;
-this restriction does not apply to the electric field without the bead.
-Evaluating the bead-response formula outside this clearance domain gives only
-a formal continuation, not a realizable bead response.
+Evaluate this response at every retained bead position, including
+:math:`x_{ji}^2+y_{ji}^2>R^2`. The field at the bead is the propagated
+transverse field before its projection onto destination modes. In an
+interior air gap, define
+
+.. math::
+
+   \mathcal U(d,h)f=e^{-ikh(x,y)}\,
+       \mathcal F^{-1}\!\left[e^{-i\sqrt{k^2-k_x^2-k_y^2}\,d}
+                                  \mathcal F(A_R f)\right].
+
+Apply :math:`\mathcal U` to the incoming and outgoing boundary fields,
+using each bead's partial-gap distances and the height differences from
+Section 5. Sample the resulting fields at :math:`(x_{ji},y_{ji})` directly,
+without projecting them back onto aperture-limited modes. For T0, continue
+the prescribed incident beam and reflected field to each bead position by
+the angular spectrum method. The same finite-bead formula applies to all
+four threads.
+
+The finite disk radius remains in source generation and stack propagation.
+Diffraction can produce fields outside that radius; it does not impose a
+zero bead response there. All retained measured points enter the objective,
+and only the ten designated endpoint samples enter the fixed baseline
+estimate.
+
+Horizontal electric-field and predicted-reflection maps cover the sampled
+transverse region in air, including outside the disk edge. Actual disk
+material is excluded. The finite bead must also clear the physical disks
+and mirror; this clearance restriction does not apply to the electric field
+without the bead. Evaluating the bead-response formula where the bead
+would touch material is only a formal continuation. Transverse integrals
+over radius :math:`R` retain that integration domain without restricting
+where the field or bead response is evaluated.
 
 7. Fit the geometry and common complex scale
 ---------------------------------------------
