@@ -25,24 +25,33 @@ i on thread j. Retain frequencies in
 
 For each thread j and frequency :math:`\nu`, collect the measured complex
 reflection samples into :math:`\Gamma_{j\nu}` and sort them by bead position.
-Let :math:`\mathcal R_j` contain the first five and last five samples. Fit
-a complex affine baseline using only these ten off-beam measurements:
+Write :math:`\Gamma_{j\nu}^{\mathrm{end}}` for the first five and last five
+samples. The design matrix :math:`X_j` contains only the corresponding ten
+position rows. Fit a complex affine baseline to these off-beam measurements:
 
 .. math::
 
-   u_{ji}=s_{ji}/(0.1\,\mathrm m),\qquad
-   X_j=[\mathbf 1,\mathbf u_j],\qquad
-   b_{j\nu}=\begin{pmatrix}b_{0,j\nu}\\b_{1,j\nu}\end{pmatrix}
-      =(X_j[\mathcal R_j])^+\Gamma_{j\nu}[\mathcal R_j].
+   X_j=[\mathbf 1,\mathbf s_j^{\mathrm{end}}]\in\mathbb R^{10\times2},\qquad
+   b_{j\nu}=\begin{pmatrix}b_{0,j\nu}\\b_{1,j\nu}\end{pmatrix}.
+
+Minimize the sum of squared complex residuals over these ten samples:
+
+.. math::
+
+   b_{j\nu}=\underset{b\in\mathbb C^2}{\arg\min}\,
+      \left\|X_jb-\Gamma_{j\nu}^{\mathrm{end}}\right\|^2
+      =X_j^+\Gamma_{j\nu}^{\mathrm{end}}.
 
 Here :math:`s_{ji}` is the bead position relative to the recorded scan
-midpoint, :math:`\mathbf u_j` collects the scaled positions, and + denotes
-the pseudoinverse. The two complex coefficients are an offset and a slope.
-Evaluate the fitted line at every measured point and subtract it:
+midpoint, :math:`\mathbf s_j` collects these positions, and + denotes
+the pseudoinverse. The superscript :math:`\mathrm{end}` means that only the
+first and last five entries are included. The two complex coefficients are
+an offset and a slope. Evaluate the fitted line at every measured point and
+subtract it:
 
 .. math::
 
-   \Gamma_{\mathrm{bg},j\nu}=X_jb_{j\nu},\qquad
+   \Gamma_{\mathrm{bg},j\nu}=b_{0,j\nu}\mathbf 1+b_{1,j\nu}\mathbf s_j,\qquad
    \Delta\Gamma_{j\nu}=\Gamma_{j\nu}-\Gamma_{\mathrm{bg},j\nu}.
 
 Keep this baseline fixed during the geometry fit. Its estimate uses only the
@@ -57,19 +66,21 @@ the complex Gaussian diagnostic
 
 .. math::
 
-   \Gamma(u,\nu)\approx q_0+q_1u+
-       A\exp\{[-2/w^2+i\eta](u-u_c)^2\}.
+   \Gamma(s,\nu)\approx q_0+q_1s+
+       A\exp\{[-2/w^2+i\eta](s-s_c)^2\}.
 
-For each trial centre :math:`u_c`, width :math:`w` and phase curvature
+For each trial centre :math:`s_c`, width :math:`w` and phase curvature
 :math:`\eta`, solve the complex offset :math:`q_0`, slope :math:`q_1` and
 Gaussian amplitude :math:`A` by least squares. These diagnostic coefficients
 are used only to select frequencies; the baseline from Section 2 remains
 the one used in the physical geometry fit.
 
-Use bounds :math:`u_c\in[-1.1,1.1]`, :math:`w\in[0.2,2.2]`,
-:math:`\eta\in[-8,8]`. Accept a converged profile fit if no parameter is
-within :math:`10^{-3}` of its bounds and the residual RMS divided by
-:math:`|A|` is below 0.20.
+Use bounds :math:`s_c\in[-110,110]\,\mathrm{mm}`,
+:math:`w\in[20,220]\,\mathrm{mm}` and
+:math:`\eta\in[-800,800]\,\mathrm{m}^{-2}`. Accept a converged profile fit
+if the residual RMS divided by :math:`|A|` is below 0.20 and each parameter
+stays at least 0.1 mm from its bounds for the centre and width, or
+:math:`0.1\,\mathrm{m}^{-2}` for the phase curvature.
 
 Let :math:`\mathcal F_{\mathrm{fit}}` contain the frequencies accepted on
 all three interior threads **T1–T3**. T0 quality does not select frequencies,
@@ -387,12 +398,15 @@ frequencies. For each of 1,000 draws, re-estimate the background using only the
 same first/last-five reference points, then update the common response scale.
 
 Equivalently, for resampled residual :math:`e_j^{(b)}`, remove the baseline
-perturbation inferred exclusively from the reference points:
+perturbation inferred exclusively from its ten endpoint entries
+:math:`e_j^{(b),\mathrm{end}}`, using the same :math:`X_j` as in Section 2:
 
 .. math::
 
+   \begin{pmatrix}\delta b_{0,j}^{(b)}\\\delta b_{1,j}^{(b)}\end{pmatrix}
+      =X_j^+e_j^{(b),\mathrm{end}},\qquad
    \delta d_j^{(b)}=e_j^{(b)}
-      -X_j(X_j[\mathcal R_j])^+e_j^{(b)}[\mathcal R_j],
+      -\delta b_{0,j}^{(b)}\mathbf 1-\delta b_{1,j}^{(b)}\mathbf s_j.
 
 .. math::
 

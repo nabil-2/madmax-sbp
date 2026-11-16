@@ -569,7 +569,8 @@ def plot_raw_magnitude(
 def plot_background_subtraction(
     data, frequency_GHz=20.825, thread=3, *,
     points_per_end=5,
-    title="Endpoint background fit and subtraction · T{thread_index} · {frequency_GHz:.3f} GHz",
+    title="Endpoint background fit · T{thread_index} · {frequency_GHz:.3f} GHz",
+    subtracted_title="Background subtraction · T{thread_index} · {frequency_GHz:.3f} GHz",
     fit_title_template="1. Fit background · {component}",
     subtracted_title_template="2. Subtract background · {component}",
     x_label="Bead position along thread [mm]",
@@ -577,11 +578,11 @@ def plot_background_subtraction(
     delta_real_y_label=r"Re $\Delta\Gamma$", delta_imaginary_y_label=r"Im $\Delta\Gamma$",
     real_component_label="Real", imaginary_component_label="Imaginary",
     measured_label=r"Measured $\Gamma$",
-    background_label=r"Endpoint background $\Gamma_{\mathrm{bg}}$",
+    background_label=r"Endpoint background $\Gamma^{\mathrm{bg}}$",
     reference_label="First/last {points_per_end} points",
-    subtracted_label=r"$\Delta\Gamma=\Gamma-\Gamma_{\mathrm{bg}}$",
+    subtracted_label=r"$\Delta\Gamma=\Gamma-\Gamma^{\mathrm{bg}}$",
 ):
-    """Show raw complex reflection and an endpoint-only background on one thread.
+    """Return separate fit/subtraction figures, each with real above imaginary.
 
     Use the same centred bead coordinate as plot_raw_magnitude. A complex line
     is fitted only to the first/last five measurements; illuminated samples do
@@ -599,7 +600,12 @@ def plot_background_subtraction(
     x = position * 1000
     context = dict(thread_index=thread, frequency_GHz=data.frequencies_Hz[k] / 1e9,
                    points_per_end=points_per_end)
-    figure, axes = plt.subplots(2, 2, figsize=(10.5, 6.8), sharex=True, layout="constrained")
+    figures = [plt.subplots(2, 1, figsize=(6.5, 7.0), sharex=True,
+                            layout="constrained")[0] for _ in range(2)]
+    axes = np.array([figure.axes for figure in figures])
+    for axis in axes.flat:
+        if axis is not axes[0, 0]:
+            axis.sharey(axes[0, 0])
     color = _THREAD_COLORS[thread]
     components = (np.real, np.imag)
     names = (real_component_label, imaginary_component_label)
@@ -613,7 +619,8 @@ def plot_background_subtraction(
                   markerfacecolor="none", markeredgecolor="#18804A", mew=1.3,
                   label=render_text(reference_label, **context))
         axis.set(title=render_text(fit_title_template, component=name, **context),
-                 ylabel=render_text((real_y_label, imaginary_y_label)[column]))
+                 ylabel=render_text((real_y_label, imaginary_y_label)[column]),
+                 xlabel=render_text(x_label) if column == 1 else "")
         axis.legend(fontsize=7.5, loc="best")
         axis = axes[1, column]
         axis.axhline(0, color="0.55", lw=0.8)
@@ -621,16 +628,23 @@ def plot_background_subtraction(
                   label=render_text(subtracted_label))
         axis.set(title=render_text(subtracted_title_template, component=name, **context),
                  ylabel=render_text((delta_real_y_label, delta_imaginary_y_label)[column]),
-                 xlabel=render_text(x_label))
+                 xlabel=render_text(x_label) if column == 1 else "")
         axis.legend(fontsize=8, loc="best")
+    values = np.r_[measured.real, measured.imag, background.real, background.imag,
+                   delta.real, delta.imag, 0.0]
+    low, high = values.min(), values.max()
+    margin = 0.06 * max(high - low, 1e-12)
     for axis in axes.flat:
         axis.axvspan(x[0], x[points_per_end-1], color="#18804A", alpha=0.09, lw=0)
         axis.axvspan(x[-points_per_end], x[-1], color="#18804A", alpha=0.09, lw=0)
         axis.grid(alpha=0.18)
         axis.ticklabel_format(axis="y", style="plain", useOffset=False)
         axis.margins(x=0.02)
-    figure.suptitle(render_text(title, **context), fontsize=13)
-    return figure
+        axis.set_ylim(low - margin, high + margin)
+        axis.tick_params(axis="y", labelleft=True)
+    for figure, text in zip(figures, (title, subtracted_title)):
+        figure.suptitle(render_text(text, **context), fontsize=13)
+    return tuple(figures)
 
 
 def plot_reference_subtraction(

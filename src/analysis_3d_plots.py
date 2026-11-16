@@ -1113,6 +1113,28 @@ def reference_figure(
     )
 
 
+def scale_factor_figure(
+    a,
+    *,
+    title="Scale factor applied to the boost",
+    x_label="Frequency [GHz]",
+    y_label=r"Boost multiplier $|c_\nu|$",
+):
+    """Plot the dimensionless multiplier used in beta_scaled² = abs(c) beta_geometry²."""
+    scale = abs(a["quadratic_scale"])
+    fig, ax = plt.subplots(figsize=(6.5, 3.6), layout="constrained")
+    ax.plot(a["frequency_hz"] / 1e9, scale, color=COLOR, lw=1.7)
+    ax.set(xlim=(20, 22), ylim=(0, 1.08 * scale.max()),
+           xlabel=render_text(x_label), ylabel=render_text(y_label), title=render_text(title))
+    ax.grid(alpha=0.15)
+    return entry(
+        fig, "boost_scale_factor", "Boost scale factor",
+        "Magnitude of the saved common complex reflection-response coefficient. "
+        "This dimensionless factor multiplies the geometry-only boost: beta_scaled² = |c| beta_geometry². "
+        "The corresponding field-amplitude multiplier is sqrt(|c|). No additional fit or normalization is applied.",
+    )
+
+
 def residual_figures(
     a,
     control=None,
@@ -1120,9 +1142,9 @@ def residual_figures(
     title_template="{case_title} · fit quality",
     individual_title_template="{case_title} · individual-thread residuals",
     x_label="Frequency [GHz]",
-    combined_y_label=r"Scale factor $s_\nu$ [%]",
+    combined_y_label="Combined relative residual [%]",
     individual_y_label="Individual residual [%]",
-    objective_label_template="fitted scale factor, T0-T3",
+    objective_label_template="Combined residual, T0–T3",
     fit_bins_label_template="{fit_bin_count} quality-selected bins",
     control_label="New fixed-thread tilts · same all-four objective",
     thread_label_template="T{thread_index}{held_out}",
@@ -1193,8 +1215,8 @@ def residual_figures(
     combined = entry(
         combined_fig,
         "objective_comparison",
-        "Scale factor sν",
-        "The normalized combined residual is displayed as a percentage and labelled sν. "
+        "Combined relative residual",
+        "The normalized combined fit residual is displayed as a percentage; it is not a response scale factor. "
         f"The curve uses {SCOPE}; dots mark the {int(use.sum())} profile-quality-selected bins. "
         + (
             "T0 is a held-out prediction and does not determine the common coefficient. "
