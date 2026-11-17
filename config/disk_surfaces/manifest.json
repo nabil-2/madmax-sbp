@@ -5,8 +5,8 @@
   "height_scale_m": 0.001,
   "grid_step_m": 0.0025,
   "axis_index_zero_based": [
-    199,
-    199
+    200,
+    200
   ],
   "booster_disk_measured_disk_order": [
     2,

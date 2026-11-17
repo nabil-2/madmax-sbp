@@ -42,7 +42,7 @@ antenna. Positions below are nominal **near-face reference positions**, not
 disk centres. The 3D analysis adds the measured surface departures to these
 reference planes.
 
-.. list-table:: Corrected nominal geometry
+.. list-table:: Nominal geometry
    :header-rows: 1
    :widths: 45 55
 

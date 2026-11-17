@@ -30,44 +30,52 @@
       "notebook": "sbp_3d_analysis_scale_during.ipynb",
       "data_directory": "data/3d/scale_comparison/profiled",
       "scale_fit_stage": "profiled",
-      "description": "Current native Julia physics, 330 samples, 23 selected frequencies, and the z=100 mm raw-beam fit. The common complex scale is fitted at each trial geometry. Geometry is selected from the nominal fit and two nominal-derived restarts.",
+      "description": "Current native Julia physics, 330 samples, 23 selected frequencies, and the z=100 mm raw-beam fit. The common complex scale is fitted at each trial geometry. Geometry is selected from the nominal fit and two nominal-derived restarts. Surface registration corrected to zero-based origin (200,200); all three starts refitted.",
       "beam_description": "Gaussian fitted to raw S31 at scan z=100 mm, centred on the disk axis, flat phase, normalized to 1 W over the whole plane.",
       "source_sha256": {
         "beam_prior.npz": "0e338cad98cd1b722a54a2273f4e6d4a4fb4a79bcfd4c8d2e4122d075af92f77",
-        "conditional_bands.npz": "784262f1dcfd953cd13ccecc5a02b93f979d23f1ce66cd74dc610417cd2d783d",
-        "disk_tilts_threads.npz": "9ae63a1d3006291c31ceebe34af98a9e7e64f61b354b1bd857608d705333abfb",
-        "field_maps.npz": "9291b23918b2c976a64bb971322dc3f6207d6d120df17010251fbe8a279481ad",
+        "conditional_bands.npz": "78053a86beb63ded9092917ace9e79f671b52c23ebde214f15bace9e0711af38",
+        "disk_tilts_threads.npz": "58c698059a0c0115613518e42dc2fa33c656f7acb55788f4add57c4eab0cee63",
+        "field_maps.npz": "e69ce028e831f44d786929dfd6d740b09e5a542cb59e2f3d058158591ed9a56d",
         "incident_beam_profile.npz": "9bbe071b0195df3f382a50a66a79952ac7771e98179a7482af44c21450ac81ee",
-        "longitudinal_field_integrals.npz": "1e36f92f47a19a9effaac6e300b0728833392ae6bbb1be921266b1d57e6ea114",
+        "longitudinal_field_integrals.npz": "a8d7d498d544e24b7ff309e3b2f38a3e8ec5e01bfaf0a7ca9e8c6fa82888290f",
         "measurement_inputs.npz": "78491818cc14b17c42c89fb2ba3b34c45fb043fe75274ca4dd27f6327532a841",
-        "disk_tilts_threads.json": "2432d061a61d88bf4ed6ee5f857373e23bc52b9eaddc4a9cae3469cc9d5b6eb3",
-        "nominal_geometry/disk_tilts_threads.json": "17efe9854316805f2dde14293ce172158e8dbc5ad9286d4d23364830d818ea36",
-        "nominal_geometry/disk_tilts_threads.npz": "10546a6997ab42203f6ff4c05866c672796005aa7ff536ee31fc878a84dc028e",
+        "disk_tilts_threads.json": "5b32717225dac3d571d9193d81d1d4aabdd72e7f27cd7568cb9fe9e1671bcd92",
+        "nominal_geometry/disk_tilts_threads.json": "c86622b0df63bad040ffadfae31a3156564f0000ebd49beed8cacd5d3a7ebe51",
+        "nominal_geometry/disk_tilts_threads.npz": "9a7b6ebfea5eef78012b06f8a61f2bd03027317e5ecffa7102d55b0b71fe066a",
         "nominal_geometry/field_maps.json": "891168334c8bc71c7c8ec961d98098d083f71fe88365acfcd89de89ce5548bf5",
-        "nominal_geometry/field_maps.npz": "cc829cd21995cde35d0628b18f10d83ce1fb25923bfddc39f21b69177688c50a"
-      }
+        "nominal_geometry/field_maps.npz": "c2cd9eef022346ec988e9fcb1e2469a2dd3c1f873179986935ee708183caea5c"
+      },
+      "surface_map_axis_index_zero_based": [
+        200,
+        200
+      ]
     },
     "scale_after": {
       "label": "Scale fitted after geometry",
       "notebook": "sbp_3d_analysis_scale_after.ipynb",
       "data_directory": "data/3d/scale_comparison/after_geometry",
       "scale_fit_stage": "after_geometry",
-      "description": "Current native Julia physics, 330 samples, 23 selected frequencies, and the z=100 mm raw-beam fit. Geometry is fitted with c\u03bd=1; the complex scale is fitted afterwards. Geometry is selected from the nominal fit and two nominal-derived restarts.",
+      "description": "Current native Julia physics, 330 samples, 23 selected frequencies, and the z=100 mm raw-beam fit. Geometry is fitted with c\u03bd=1; the complex scale is fitted afterwards. Geometry is selected from the nominal fit and two nominal-derived restarts. Surface registration corrected to zero-based origin (200,200); all three starts refitted.",
       "beam_description": "Gaussian fitted to raw S31 at scan z=100 mm, centred on the disk axis, flat phase, normalized to 1 W over the whole plane.",
       "source_sha256": {
         "beam_prior.npz": "0e338cad98cd1b722a54a2273f4e6d4a4fb4a79bcfd4c8d2e4122d075af92f77",
-        "conditional_bands.npz": "4e5ddce596346e4c614d8c183f65cce22272535689ec6e345f9c3acc13dfb96d",
-        "disk_tilts_threads.npz": "de82e79bbc6dea138f83705b03ba05898498f36b2e682f63d90b61921ab218bf",
-        "field_maps.npz": "af0fd57ce0e26940fa65cb6d186f9aed8abcf59111d56ef0b800cffb3a94dc9e",
+        "conditional_bands.npz": "704409c0687bb003d9efa429d1b9f64b61a86fc265cd9d16b2670c95a3b562e6",
+        "disk_tilts_threads.npz": "59bbbf81b7847a29d771f38c4175b7166479aea05dec0569f5ad693ab229e339",
+        "field_maps.npz": "4ad18bdb7cfa5538a764e6a5a7792c4f0c262114425e5ebc6a1d5381464ab204",
         "incident_beam_profile.npz": "9bbe071b0195df3f382a50a66a79952ac7771e98179a7482af44c21450ac81ee",
-        "longitudinal_field_integrals.npz": "72ae3e9a7b166991cb2e91a5507a9c4dfa1ec63f06548e24c12e6ea8c832a74a",
+        "longitudinal_field_integrals.npz": "1d8a91bfc98fee584959d47815479ce71370a5e4f127e63b5f22086677464a1e",
         "measurement_inputs.npz": "78491818cc14b17c42c89fb2ba3b34c45fb043fe75274ca4dd27f6327532a841",
-        "disk_tilts_threads.json": "e816d1c67158b62c2d7af75109a44ed1d8b20b24ecb0b22a32d2428082b35284",
-        "nominal_geometry/disk_tilts_threads.json": "17efe9854316805f2dde14293ce172158e8dbc5ad9286d4d23364830d818ea36",
-        "nominal_geometry/disk_tilts_threads.npz": "10546a6997ab42203f6ff4c05866c672796005aa7ff536ee31fc878a84dc028e",
+        "disk_tilts_threads.json": "acae4fcffd00e2807f50469c5c829b66461f924cc883bdf96aaabe9167ed6d57",
+        "nominal_geometry/disk_tilts_threads.json": "c86622b0df63bad040ffadfae31a3156564f0000ebd49beed8cacd5d3a7ebe51",
+        "nominal_geometry/disk_tilts_threads.npz": "9a7b6ebfea5eef78012b06f8a61f2bd03027317e5ecffa7102d55b0b71fe066a",
         "nominal_geometry/field_maps.json": "891168334c8bc71c7c8ec961d98098d083f71fe88365acfcd89de89ce5548bf5",
-        "nominal_geometry/field_maps.npz": "cc829cd21995cde35d0628b18f10d83ce1fb25923bfddc39f21b69177688c50a"
-      }
+        "nominal_geometry/field_maps.npz": "c2cd9eef022346ec988e9fcb1e2469a2dd3c1f873179986935ee708183caea5c"
+      },
+      "surface_map_axis_index_zero_based": [
+        200,
+        200
+      ]
     }
   }
 }

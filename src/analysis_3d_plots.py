@@ -332,6 +332,7 @@ def geometry_figures(
     x_label="x [mm]",
     y_label="y [mm]",
     view_z_label="z from mirror [mm]",
+    mirror_label="Mirror",
     disk_label_template="D{disk_index}",
     thread_label_template="T{thread_index}",
     position_annotation_template="{z_mm:.3f}",
@@ -351,13 +352,20 @@ def geometry_figures(
     slope_x_label="dz/dx",
     slope_y_label="dz/dy",
     show_threads=True,
+    show_t0=True,
     incident_beam=None,
+    bead_positions=None,
+    bead_marker_size=9,
 ):
+    """Geometry figures; ``bead_positions`` (e.g. the fit result with ``xy_m`` and
+    ``thread_index``) adds the measured bead points as dots on each path in the 3D view.
+    ``show_t0=False`` omits T0 only from that final 3D view.
+    """
     endpoint = np.asarray(record["thread_endpoint_z_mm"])
     xy = np.asarray(record["thread_endpoint_xy_m"]) * 1000
     slopes = np.asarray(record["disk_slopes_mrad"])
     faces = np.asarray(record["disk_nearface_z_mm"])
-    surfaces = DiskSurfaces() if record.get("measured_disk_surfaces", False) else None
+    surfaces = DiskSurfaces.for_geometry(record) if record.get("measured_disk_surfaces", False) else None
     centre_offsets = np.zeros((3, 2)) if surfaces is None else np.array([
         [surfaces.evaluate(d, side, [[0, 0]])[0] * 1000 for side in range(2)]
         for d in range(3)
@@ -598,6 +606,9 @@ def geometry_figures(
                 endpoint[t, 1], xy[t, 1, col], ">", color=projection_colors[t], ms=4
             )
         ax.axvline(0, color="#30363B", lw=3)
+        ax.annotate(render_text(mirror_label), (0, 0), xytext=(7, 0),
+                    textcoords="offset points", rotation=90, ha="left", va="center",
+                    color="#30363B", fontsize=9)
         ax.set(
             xlim=(-0.5, 37),
             ylim=(-215, 215),
@@ -772,16 +783,27 @@ def geometry_figures(
             rim.set_zorder(10)
         fig.colorbar(plt.cm.ScalarMappable(norm=norm, cmap=cmap), ax=ax,
                      shrink=0.55, pad=0.04, label="$|E_{in}|$ [V/m]")
-    for t in (range(4) if show_threads else ()):
+    # Use the requested legend order directly, including the view without T0.
+    view_threads = (3, 2, 1, 0) if show_t0 else (3, 2, 1)
+    for t in (view_threads if show_threads else ()):
         ax.plot(
             xy[t, :, 0],
             xy[t, :, 1],
             view_endpoints[t],
             color=THREAD_COLORS[t],
-            lw=2,
+            lw=2 if bead_positions is None else 1.2,
+            alpha=1 if bead_positions is None else 0.5,
             label=render_text(thread_label_template, thread_index=t),
         )
         ax.scatter(xy[t, :, 0], xy[t, :, 1], view_endpoints[t], color=THREAD_COLORS[t], s=15)
+        if bead_positions is not None:
+            points = np.asarray(bead_positions["xy_m"])[np.asarray(bead_positions["thread_index"]) == t] * 1000
+            # Place each point on its straight path: fractional position from endpoint A to B.
+            direction = xy[t, 1] - xy[t, 0]
+            v = (points - xy[t, 0]) @ direction / (direction @ direction)
+            z_points = (1 - v) * view_endpoints[t][0] + v * view_endpoints[t][1]
+            ax.scatter(points[:, 0], points[:, 1], z_points, color=THREAD_COLORS[t],
+                       s=bead_marker_size, depthshade=False, edgecolors="white", linewidths=0.35)
     ax.set(
         xlim=(-210, 210),
         xticks=(-200, 0, 200),
@@ -800,10 +822,12 @@ def geometry_figures(
     ax.yaxis.set_label_position("lower")
     if show_threads:
         handles, labels = ax.get_legend_handles_labels()
+        if bead_positions is not None:
+            handles = [Line2D([], [], color=THREAD_COLORS[t], lw=1.2, marker="o", ms=3.5,
+                              markeredgecolor="white", markeredgewidth=0.35) for t in view_threads]
         fig.legend(
             handles,
             labels,
-            reverse=True,
             ncol=4,
             fontsize=8,
             loc="upper center",
@@ -812,11 +836,14 @@ def geometry_figures(
         )
     third = entry(
         fig,
-        "geometry_3d" + ("_incident_beam" if incident_beam is not None else ""),
+        "geometry_3d" + ("_incident_beam" if incident_beam is not None else "")
+        + ("" if show_t0 else "_no_T0"),
         f"Oblique view of the {view_geometry} disk surfaces and paths",
         "This perspective view keeps y upright, z running left to right and x receding into the scene. Axial distances are strongly exaggerated relative to transverse distances so disk slopes and thread heights can be seen. "
         f"Translucent surfaces show measured near faces plus {view_geometry} rigid tilts; paired rim curves show the measured far faces. The grey plane is the mirror. "
-        f"Coloured straight segments connect the actual retained x/y endpoints at their {view_geometry} z coordinates. These recorded segment endpoints are not measured support anchors.",
+        f"Coloured straight segments connect the actual retained x/y endpoints at their {view_geometry} z coordinates. These recorded segment endpoints are not measured support anchors."
+        + (" Small dots mark the bead measurement positions, placed on each path at their fractional position between the endpoints."
+           if bead_positions is not None else ""),
     )
     return (
         [first, second, adjustments, third]
@@ -826,11 +853,23 @@ def geometry_figures(
 
 
 
+def geometry_3d_without_t0_figure(record, **kwargs):
+    """Copy the last geometry figure with only T1–T3, keeping its bead markers."""
+    kwargs.setdefault("view_title", "Disk surfaces and paths | T1–T3")
+    figures = geometry_figures(record, show_t0=False, **kwargs)
+    for item in figures[:-1]:
+        plt.close(item["figure"])
+    result = figures[-1]
+    result["caption"] += " T0 is omitted from this view only."
+    return result
+
+
 def fitted_yz_geometry_figure(
     record, *,
     title="Fitted geometry | y–z projection",
     z_label="Distance from mirror z [mm]",
     y_label="y [mm]",
+    mirror_label="Mirror",
     disk_label_template="D{disk_index}",
     thread_label_template="T{thread_index}",
     fitted_disk_label="Fitted disk",
@@ -840,7 +879,7 @@ def fitted_yz_geometry_figure(
     xy = np.asarray(record["thread_endpoint_xy_m"]) * 1000
     slopes = np.asarray(record["disk_slopes_mrad"])
     faces = np.asarray(record["disk_nearface_z_mm"])
-    surfaces = DiskSurfaces() if record.get("measured_disk_surfaces", False) else None
+    surfaces = DiskSurfaces.for_geometry(record) if record.get("measured_disk_surfaces", False) else None
     cross = np.linspace(-RADIUS_MM, RADIUS_MM, 121)
     xy_cut = np.column_stack((np.zeros_like(cross), cross / 1000))
     fig, ax = plt.subplots(figsize=(6.5, 4.2), layout="constrained")
@@ -856,16 +895,22 @@ def fitted_yz_geometry_figure(
         ax.text(faces[j] + 0.5, RADIUS_MM + 9,
                 render_text(disk_label_template, disk_index=j + 1),
                 ha="center", fontsize=8, color=COLOR)
-    for t in range(4):
+    for t in (3, 2, 1, 0):
         ax.plot(endpoint[t], xy[t, :, 1], color=THREAD_COLORS[t], lw=1.4,
                 label=render_text(thread_label_template, thread_index=t))
         ax.plot(endpoint[t, 0], xy[t, 0, 1], "<", color=THREAD_COLORS[t], ms=4)
         ax.plot(endpoint[t, 1], xy[t, 1, 1], ">", color=THREAD_COLORS[t], ms=4)
     ax.axvline(0, color="#30363B", lw=3)
+    ax.annotate(render_text(mirror_label), (0, 0), xytext=(7, 0),
+                textcoords="offset points", rotation=90, ha="left", va="center",
+                color="#30363B", fontsize=9)
     ax.set(xlim=(-0.5, 37), ylim=(-215, 215), xlabel=render_text(z_label),
            ylabel=render_text(y_label), title=render_text(title))
     ax.grid(alpha=0.13)
-    ax.legend(fontsize=8, ncol=5, reverse=True, loc="upper center",
+    handles, labels = ax.get_legend_handles_labels()
+    # Threads are already T3–T0; keep the disk entry last.
+    ax.legend(handles[1:] + handles[:1], labels[1:] + labels[:1],
+              fontsize=8, ncol=5, loc="upper center",
               bbox_to_anchor=(0.5, -0.22), frameon=False)
     return entry(
         fig, "disk_surfaces_and_paths_yz_fitted", "Fitted y–z geometry",
@@ -1201,7 +1246,7 @@ def scale_factor_figure(
         "Magnitude of the saved common complex reflection-response coefficient. "
         "This dimensionless factor multiplies the geometry-only boost: beta_scaled² = |c| beta_geometry². "
         "The corresponding field-amplitude multiplier is sqrt(|c|). "
-        f"Dots mark the same {int(use.sum())} quality-selected bins as in the combined residual plot. "
+        f"Dots mark the same {int(use.sum())} quality-selected bins as in the residual plot. "
         "No additional fit or normalization is applied.",
     )
 
@@ -1213,9 +1258,9 @@ def residual_figures(
     title_template="{case_title} | fit quality",
     individual_title_template="{case_title} | individual-thread residuals",
     x_label="Frequency [GHz]",
-    combined_y_label="Combined relative residual [%]",
+    combined_y_label="Relative residual [%]",
     individual_y_label="Individual residual [%]",
-    objective_label_template="Combined residual, T0–T3",
+    objective_label_template="Residual | T3–T0",
     fit_bins_label_template="{fit_bin_count} quality-selected bins",
     control_label="New fixed-thread tilts | same all-four objective",
     thread_label_template="T{thread_index}{held_out}",
@@ -1287,8 +1332,8 @@ def residual_figures(
     combined = entry(
         combined_fig,
         "objective_comparison",
-        "Combined relative residual",
-        "The normalized combined fit residual is displayed as a percentage; it is not a response scale factor. "
+        "Relative residual",
+        "The normalized fit residual is displayed as a percentage; it is not a response scale factor. "
         f"The curve uses {SCOPE}; dots mark the {int(use.sum())} profile-quality-selected bins. "
         + (
             "T0 is a held-out prediction and does not determine the common coefficient. "

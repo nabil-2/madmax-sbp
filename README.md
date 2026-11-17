@@ -282,7 +282,7 @@ is required.
 
 The four cases keep geometry fixed, adjust disk gaps, adjust thread z, or adjust
 both. This longitudinal model has no disk-tilt degrees of freedom; disk and
-thread tilts belong to the 3D workflow. The corrected nominal mirror gap is
+thread tilts belong to the 3D workflow. The nominal mirror gap is
 **7.803 mm**. The existing pipeline propagates its input uncertainties through
 100 Monte Carlo draws by default, with an assumed 5% ET error. The shared
 geometry fit does not supply an additional covariance estimate. The old

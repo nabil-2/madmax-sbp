@@ -8,6 +8,7 @@ import numpy as np
 from scipy.interpolate import RegularGridInterpolator
 
 SURFACE_DIRECTORY = Path(__file__).resolve().parents[1] / "config/disk_surfaces"
+LEGACY_SURFACE_FINGERPRINT = "e3dcbdde83ae2d222d8b8ebae23ffb5feeaa4b428f8ddc1de43ad626baf26db0"
 
 
 class DiskSurfaces:
@@ -18,9 +19,12 @@ class DiskSurfaces:
     Heights add to the reference planes; no plane or mean is subtracted.
     """
 
-    def __init__(self, directory=SURFACE_DIRECTORY):
+    def __init__(self, directory=SURFACE_DIRECTORY, *, axis_index=None):
         directory = Path(directory)
         manifest = json.loads((directory / "manifest.json").read_text())
+        # An explicit origin is reserved for reproducing archived analyses.
+        if axis_index is not None:
+            manifest["axis_index_zero_based"] = list(axis_index)
         self.manifest = manifest
         self.step = manifest["grid_step_m"]
         self.axis_index = np.asarray(manifest["axis_index_zero_based"])
@@ -38,6 +42,13 @@ class DiskSurfaces:
         self.heights = np.asarray(maps)
         if self.heights.ndim != 4 or not np.all(np.isfinite(self.heights)):
             raise ValueError("Disk surfaces must be finite rectangular height maps.")
+        footprint = np.any(self.heights != 0, axis=(0, 1))
+        bounds = np.asarray(np.where(footprint))
+        centre = (bounds.min(axis=1) + bounds.max(axis=1)) / 2
+        if axis_index is None and not np.array_equal(self.axis_index, centre):
+            raise ValueError(
+                "Surface-map origin does not match the measured disk footprint centre"
+            )
         self.axes = tuple(
             (np.arange(n) - origin) * self.step
             for n, origin in zip(self.heights.shape[-2:], self.axis_index)
@@ -61,6 +72,14 @@ class DiskSurfaces:
         self.fingerprint = hashlib.sha256(
             json.dumps(manifest, sort_keys=True).encode()
         ).hexdigest()
+
+    @classmethod
+    def for_geometry(cls, record):
+        """Keep archived geometry views on their recorded surface registration."""
+        origin = record.get("disk_surface_axis_index_zero_based")
+        if origin is None and record.get("disk_surface_sha256") == LEGACY_SURFACE_FINGERPRINT:
+            origin = (199, 199)
+        return cls(axis_index=origin)
 
     def evaluate(self, disk, side, xy):
         return self.interpolators[disk][side](np.asarray(xy))

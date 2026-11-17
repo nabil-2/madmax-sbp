@@ -104,7 +104,7 @@ def _draw_example(axis, sample, *, compact=False):
               transform=axis.transAxes, fontsize=8 if compact else 10,
               color=color, bbox=dict(facecolor="white", edgecolor="none", alpha=.85, pad=2))
     axis.set_xlabel(r"$s\,[\mathrm{mm}]$", fontsize=8 if compact else 11)
-    axis.set_ylabel(r"Raw complex reflection $\Gamma$", fontsize=8 if compact else 11)
+    axis.set_ylabel(r"Reflection $\Gamma$", fontsize=8 if compact else 11)
     axis.tick_params(labelsize=7.5 if compact else 9)
     axis.margins(x=.02, y=.16)
     axis.grid(alpha=.15)
@@ -157,10 +157,6 @@ def frequency_selection_overview(
     title="Selecting frequencies for the 3D geometry fit",
 ):
     metrics = selection_diagnostics(profiles) if metrics is None else metrics
-    samples = (
-        _example(profiles, metrics, thread, accepted_frequency_GHz, True),
-        _example(profiles, metrics, thread, rejected_frequency_GHz, False),
-    )
     f = np.asarray(profiles["frequency_hz"])/1e9
     figure, quality_axis = plt.subplots(figsize=(10.5, 6.4))
     figure.subplots_adjust(left=.09, right=.98, bottom=.21, top=.80)
@@ -178,16 +174,14 @@ def frequency_selection_overview(
                          fontsize=8.5, ncol=4, loc="upper left")
     for frequency in f[metrics["selected"]]:
         quality_axis.axvspan(frequency-.0025, frequency+.0025,
-                             color=ACCEPTED_COLOR, alpha=.055, lw=0, zorder=0)
-    for sample, color in zip(samples, (ACCEPTED_COLOR, REJECTED_COLOR)):
-        quality_axis.axvline(sample["frequency_GHz"], color=color, ls=":", lw=1.2)
+                             color=ACCEPTED_COLOR, alpha=.30, lw=0, zorder=0)
     figure.suptitle(title, y=.975, fontsize=15)
     figure.text(.09, .875,
         f"{int(metrics['selected'].sum())} of {len(f)} measured bins selected\n"
         "all T1–T3 profiles must converge, stay away from parameter bounds and satisfy q < 0.20",
         fontsize=10.5)
     figure.legend(handles=[
-        Patch(facecolor=ACCEPTED_COLOR, alpha=.2, label="Selected frequency bins"),
+        Patch(facecolor=ACCEPTED_COLOR, alpha=.30, label="Selected frequency bins"),
     ], loc="lower left", bbox_to_anchor=(.08, .065), frameon=False, fontsize=9)
     figure.text(.09, .035,
         "T0 does not determine frequency acceptance. All four threads, T0–T3, enter the geometry fit\n"

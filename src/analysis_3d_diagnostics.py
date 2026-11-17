@@ -311,10 +311,10 @@ def raw_fit_figure(
     show_background=True,
     subtract_background=False,
 ):
-    """Plot reflection, optionally subtracting the saved background from both series."""
+    """Plot reflection with separate shared y scales for real and imaginary panels."""
     k = at_frequency(result, frequency_GHz)
     figure, axes = plt.subplots(
-        4, 2, figsize=(11, 10), sharex=True, layout="constrained"
+        4, 2, figsize=(11, 10), sharex=True, sharey="col", layout="constrained"
     )
     for thread in range(4):
         ids = _indices(result, thread)

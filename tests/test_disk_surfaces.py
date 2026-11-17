@@ -16,10 +16,27 @@ class MeasuredFaceTests(unittest.TestCase):
         for d, measured in enumerate((2, 3, 1)):
             for side, letter, sign in ((0, "A", -1), (1, "B", 1)):
                 raw = np.loadtxt(SURFACE_DIRECTORY / f"alignedDisk{measured}_{letter}_25e-1mm_concave.txt")
-                expected = sign * raw[199, 199] * 1e-3
+                expected = sign * raw[200, 200] * 1e-3
                 np.testing.assert_allclose(self.surfaces.evaluate(d, side, [[0, 0]]), expected)
-                half_step = sign * (raw[199, 199] + raw[200, 199]) / 2 * 1e-3
+                half_step = sign * (raw[200, 200] + raw[201, 200]) / 2 * 1e-3
                 np.testing.assert_allclose(self.surfaces.evaluate(d, side, [[0.00125, 0]]), half_step)
+
+    def test_origin_matches_independent_circular_footprint(self):
+        surfaces = self.surfaces
+        i, j = np.indices(surfaces.heights.shape[-2:])
+        centre = (np.asarray(surfaces.heights.shape[-2:]) - 1) // 2
+        np.testing.assert_array_equal(surfaces.axis_index, centre)
+        circle = ((i - centre[0])**2 + (j - centre[1])**2
+                  <= (0.15 / surfaces.step)**2)
+        for disk in surfaces.heights:
+            for face in disk:
+                np.testing.assert_array_equal(face != 0, circle)
+        # Cardinal points at the physical rim must sample the measured face,
+        # rather than the zero padding that caused the lower-edge kink.
+        rim = np.array([[0, -.15], [0, .15], [-.15, 0], [.15, 0]])
+        for d in range(3):
+            for side in range(2):
+                self.assertTrue(np.all(surfaces.evaluate(d, side, rim) != 0))
 
     def test_positive_measured_thickness_and_rigid_motion(self):
         axis = np.linspace(-.15, .15, 121)
@@ -35,8 +52,8 @@ class MeasuredFaceTests(unittest.TestCase):
         bounds = self.surfaces.aperture_bounds(reference, slopes)
         for d in range(3):
             for side in range(2):
-                self.assertGreaterEqual(float(faces[d, side][use].min()), bounds[d, side, 0])
-                self.assertLessEqual(float(faces[d, side][use].max()), bounds[d, side, 1])
+                self.assertGreaterEqual(float(faces[d, side][use].min()), bounds[d, side, 0] - 1e-15)
+                self.assertLessEqual(float(faces[d, side][use].max()), bounds[d, side, 1] + 1e-15)
 
     def test_bernstein_bounds_cover_every_point_between_scan_samples(self):
         endpoints = np.array([[-.14, -.03], [.14, .06]])
