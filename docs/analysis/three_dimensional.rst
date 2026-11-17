@@ -444,87 +444,73 @@ The corresponding finite-bead field proxy is :math:`\sqrt{|c_{\nu}Q|}`.
 9. Derive the boost scaling from the response scale
 ---------------------------------------------------
 
-Fix frequency and geometry. Suppose the same complex factor :math:`a_\nu`
-multiplies both directional fields everywhere in the conversion volume
-:math:`V`:
+At fixed frequency and geometry, the fitted bead response is
+
+.. math::
+
+   \Delta\Gamma_{\mathrm{scaled}}
+      =c_\nu\Delta\Gamma_{\mathrm{geometry}}.
+
+**From reflection scale to field scale.** The bead response is quadratic in
+field. A common complex field correction consistent with this response is
+therefore the square root of :math:`c_\nu`:
 
 .. math::
 
    F_{\pm,\mathrm{scaled}}(\mathbf r)
-      =a_\nu F_{\pm,\mathrm{geometry}}(\mathbf r),\qquad
+      =\sqrt{c_\nu}\,F_{\pm,\mathrm{geometry}}(\mathbf r),\qquad
    \mathbf E_{R,\mathrm{scaled}}(\mathbf r)
-      =a_\nu\mathbf E_{R,\mathrm{geometry}}(\mathbf r).
+      =\sqrt{c_\nu}\,\mathbf E_{R,\mathrm{geometry}}(\mathbf r).
 
 Here :math:`F_-` and :math:`F_+` are the local inward and outward model
-fields from Section 6, and :math:`\mathbf E_R` is the receive field. Keep the
-input-power reference, bead properties and axion source fixed. This corrects
-the field per unit excitation; it does not increase the source power.
-
-**From field scale to reflection scale.** In Section 6, every term of
-:math:`Q` contains two conjugated directional fields. Consequently,
+fields from Section 6, and :math:`\mathbf E_R` is the receive field. With
+that section's conjugations, the same correction gives
 
 .. math::
 
-   Q_{\mathrm{scaled}}=(a_\nu^*)^2Q_{\mathrm{geometry}},\qquad
-   \Delta\Gamma_{\mathrm{scaled}}
-      =\left[\kappa_b(a_\nu^*)^2Q_{\mathrm{geometry}}\right]^*
-      =a_\nu^2\Delta\Gamma_{\mathrm{geometry}}.
+   Q_{\mathrm{scaled}}=c_\nu^*Q_{\mathrm{geometry}},\qquad
+   (\kappa_b Q_{\mathrm{scaled}})^*
+      =c_\nu\Delta\Gamma_{\mathrm{geometry}},
 
-Comparing this with the fitted relation
-:math:`\Delta\Gamma_{\mathrm{scaled}}=c_\nu\Delta\Gamma_{\mathrm{geometry}}`
-identifies
+so it reproduces the fitted reflection scale, including its phase.
 
-.. math::
-
-   \boxed{c_\nu=a_\nu^2},\qquad |a_\nu|^2=|c_\nu|.
-
-**From field scale to power boost.** Reciprocity expresses the received axion
-power as the squared magnitude of a linear field integral:
-
-.. math::
-
-   P_{\mathrm{sig}}=\frac{1}{16P_{\mathrm{in}}}
-      \left|\int_V\mathbf E_R\cdot\mathbf J_a\,\mathrm dV\right|^2,
-   \qquad \beta^2=\frac{P_{\mathrm{sig}}}{P_0}.
-
-Here :math:`\mathbf J_a` is the axion source current and :math:`P_0` is the
-fixed ideal-mirror reference power. Since :math:`a_\nu` is constant throughout
-:math:`V`, it comes outside the integral:
+**From field scale to power boost.** Reciprocity gives the boost as the
+squared magnitude of a linear field integral. If the same correction applies
+throughout the conversion volume :math:`V`, then
 
 .. math::
 
    \begin{aligned}
    \beta^2_{\mathrm{scaled}}
       &=\frac{1}{16P_{\mathrm{in}}P_0}
-        \left|a_\nu\int_V\mathbf E_{R,\mathrm{geometry}}
+        \left|\int_V\sqrt{c_\nu}\,\mathbf E_{R,\mathrm{geometry}}
                           \cdot\mathbf J_a\,\mathrm dV\right|^2\\
-      &=|a_\nu|^2\beta^2_{\mathrm{geometry}}
+      &=|\sqrt{c_\nu}|^2\beta^2_{\mathrm{geometry}}
        =\boxed{|c_\nu|\,\beta^2_{\mathrm{geometry}}}.
    \end{aligned}
 
-Thus field magnitudes acquire :math:`\sqrt{|c_\nu|}` and the power boost
-acquires :math:`|c_\nu|`. The phase of :math:`c_\nu` and the sign ambiguity
-in :math:`a_\nu=\pm\sqrt{c_\nu}` do not affect this power.
+Here :math:`\mathbf J_a` is the axion source current and :math:`P_0` is the
+ideal-mirror reference power. Keep these, the input-power reference
+:math:`P_{\mathrm{in}}` and the bead properties fixed: this corrects the
+field per unit excitation rather than increasing the source power.
 
-**What the derivation assumes.** The algebra is exact for a common rescaling
-of the model field. Interpreting it as a correction to the true boost requires
+Thus **field magnitudes scale by** :math:`\sqrt{|c_\nu|}` and **power boost
+scales by** :math:`|c_\nu|`. The phase of :math:`c_\nu` and the sign chosen
+for its complex square root do not affect this power.
+
+**Physical assumption.** The algebra is exact for this common field
+rescaling. Applying it to the true boost requires
 
 .. math::
 
-   \mathbf E_{\mathrm{true}}(\mathbf r)
-      \approx a_\nu\mathbf E_{R,\mathrm{geometry}}(\mathbf r)
+   \mathbf E_{R,\mathrm{true}}(\mathbf r)
+      \approx\sqrt{c_\nu}\,\mathbf E_{R,\mathrm{geometry}}(\mathbf r)
 
-holds throughout the conversion volume. Agreement with the scaled bead
-response along the measured threads does not establish this relation
-everywhere. Errors in spatial structure or relative phase can change the
-coherent integral even when one common multiplier fits the sampled response
-well. A general error in the model therefore need not be transferable to the
-boost through :math:`|c_\nu|`.
-
-Using the simulated spatial field structure and the measured overall scale
-is a conditional reconstruction with this assumption stated explicitly.
-Correct incident-beam assumptions alone do not guarantee a correct internal
-field, so omitting the fitted scale is not automatically an improvement.
+throughout the conversion volume. Agreement along the measured threads does
+not establish this relation everywhere. Errors in spatial structure or
+relative phase can change the coherent integral even when one multiplier
+fits the sampled response well. Correct incident-beam assumptions alone do
+not guarantee a correct internal field.
 
 10. Form conditional uncertainty bands
 --------------------------------------
