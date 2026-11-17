@@ -246,35 +246,40 @@ In the paper's notation, the full equation is
       =\delta_e^+\left(E_+^2e^{-2ikz}+E_-^2e^{+2ikz}\right)
        +2\delta_c^+E_+E_-.
 
-The exponential factors describe propagation to the bead position. With local
-wave amplitudes :math:`e_+=E_+e^{-ikz}` and :math:`e_-=E_-e^{+ikz}`, and
-writing :math:`\delta_e,\delta_c` for :math:`\delta_e^+,\delta_c^+`, the
-right-hand side becomes
+Use :math:`E_{\mathrm{out}}` and :math:`E_{\mathrm{in}}` for the local
+outgoing and incoming fields supplied by the 3D model, including propagation
+phases. In the paper's Mie-factor phasor convention the replacements are
 
 .. math::
 
-   Q=\delta_e(e_+^2+e_-^2)+2\delta_c e_+e_-.
+   E_+e^{-ikz}\longrightarrow E_{\mathrm{out}}^*,\qquad
+   E_-e^{+ikz}\longrightarrow E_{\mathrm{in}}^*.
 
-The 3D model supplies the local inward/outward fields, including their
-propagation phases. In the Mie-factor phasor convention these are
-:math:`e_-=F_{\mathrm{inward}}^*` and
-:math:`e_+=F_{\mathrm{outward}}^*`; they are substituted into :math:`Q` above.
-The factors :math:`\delta_e,\delta_c` come from the paper's Appendix B.
-
-Using the SI prefactor from the paper's Eq. (3.1) and our phasor conventions
-gives the simulated bead-induced reflection:
+Write :math:`\delta_e,\delta_c` for :math:`\delta_e^+,\delta_c^+` from the
+paper's Appendix B. Substituting the fields and converting to the recorded
+reflection phasor convention gives the direct SI expression
 
 .. math::
 
-   \boxed{t=\Delta\Gamma_{\mathrm{sim}}=(\kappa_b Q)^*},\qquad
-   \kappa_b=\frac{i\epsilon_0\omega\alpha_0}{4P_{\mathrm{in}}},\qquad
+   \boxed{\Delta\Gamma^{\mathrm{sim}}
+      =-\frac{i\epsilon_0\omega\alpha_0}{4P_{\mathrm{in}}}
+       \left[\delta_e^*\left(E_{\mathrm{out}}^2+E_{\mathrm{in}}^2\right)
+           +2\delta_c^*E_{\mathrm{out}}E_{\mathrm{in}}\right]},
+   \qquad
    \alpha_0=4\pi r_b^3\frac{\epsilon_b-1}{\epsilon_b+2}.
 
-Here :math:`\omega=2\pi\nu` and :math:`P_{\mathrm{in}}=1\,\mathrm W`.
-The conjugations convert between the field, Mie and recorded-S22 phasor
-conventions; :math:`\epsilon_0` is explicit because this :math:`\alpha_0`
-has units of volume. Section 7 fits the common complex scale and adds the
-fixed baseline from Section 2 to compare with measured S22.
+Here :math:`\omega=2\pi\nu`, :math:`r_b=1.465\,\mathrm{mm}`,
+:math:`\epsilon_b=9.23` and :math:`P_{\mathrm{in}}=1\,\mathrm W`.
+The minus sign and conjugated bead factors account for the field, Mie and
+recorded-reflection phasor conventions. The factor :math:`\epsilon_0` is
+explicit because this definition of :math:`\alpha_0` has units of volume
+and the electric fields are in V/m. These fixed conventions do not change
+the quadratic dependence on :math:`E_{\mathrm{in}}` and
+:math:`E_{\mathrm{out}}`.
+
+Section 7 writes :math:`t=\Delta\Gamma^{\mathrm{sim}}`, fits the common
+complex scale and adds the fixed baseline from Section 2 to compare with
+measured reflection.
 
 Evaluate this response at every retained bead position, including
 :math:`x_{ji}^2+y_{ji}^2>R^2`. The field at the bead is the propagated
@@ -437,108 +442,101 @@ gives
 .. math::
 
    \boxed{\beta^2(\nu)=|c_{\nu}|\,\beta^2_{\mathrm{recv},g}(\nu)},\qquad
-   |E|=\sqrt{|c_{\nu}|}\,|e_++e_-|.
+   |E|=\sqrt{|c_{\nu}|}\,|E_{\mathrm{in}}+E_{\mathrm{out}}|.
 
-The corresponding finite-bead field proxy is :math:`\sqrt{|c_{\nu}Q|}`.
+The corresponding finite-bead effective-field magnitude follows directly
+from the scaled simulated response:
+
+.. math::
+
+   \sqrt{\frac{4P_{\mathrm{in}}}{\epsilon_0\omega|\alpha_0|}
+               \left|c_\nu\Delta\Gamma^{\mathrm{sim}}\right|}.
+
 
 9. Derive the boost scaling from the response scale
 ---------------------------------------------------
 
-Follow the fitted factor through the response formula, the directional
-fields and the reciprocity integral. Fix frequency and geometry; the
-subscript :math:`g` denotes the unscaled geometry prediction. Keep the bead
-properties and input-power reference fixed.
+Use the same incoming and outgoing fields as in Section 6. Fix frequency,
+geometry, bead properties and input-power reference. The subscript
+:math:`g` denotes the unscaled geometry prediction.
 
-**Step 1: from the reflection response to its quadratic field quantity.**
-The fitted correction and the response formula from Section 6 are
+**Step 1: start with the fitted response correction.**
 
 .. math::
 
-   \Delta\Gamma_{\mathrm{scaled}}=c_\nu\Delta\Gamma_g,\qquad
-   \Delta\Gamma_g=(\kappa_b Q_g)^*.
+   \Delta\Gamma^{\mathrm{sim}}_{\mathrm{scaled}}
+      =c_\nu\Delta\Gamma^{\mathrm{sim}}_g.
 
-Undoing the known prefactor and conjugation gives
-
-.. math::
-
-   Q_{\mathrm{scaled}}
-      =\frac{(\Delta\Gamma_{\mathrm{scaled}})^*}{\kappa_b}
-      =c_\nu^*\frac{\Delta\Gamma_g^*}{\kappa_b}
-      =c_\nu^*Q_g.
-
-**Step 2: choose a consistent correction to both directional fields.**
-The quadratic quantity is
+**Step 2: assume a common correction to the incoming and outgoing fields.**
+Choose the same complex square root throughout the conversion volume:
 
 .. math::
 
-   Q_g=\delta_e\bigl[(F_{-,g}^*)^2+(F_{+,g}^*)^2\bigr]
-       +2\delta_c F_{-,g}^*F_{+,g}^*.
+   E_{\mathrm{out,scaled}}=\sqrt{c_\nu}\,E_{\mathrm{out},g},\qquad
+   E_{\mathrm{in,scaled}}=\sqrt{c_\nu}\,E_{\mathrm{in},g}.
 
-Here :math:`F_-` and :math:`F_+` are the local inward and outward model
-fields. This is the one additional reconstruction assumption: both fields
-receive the same complex correction everywhere in the conversion volume.
-Choose
+This is the additional reconstruction assumption; the response fit alone
+does not uniquely determine these fields.
 
-.. math::
-
-   F_{\pm,\mathrm{scaled}}=\sqrt{c_\nu}\,F_{\pm,g}.
-
-Each term of :math:`Q` contains two conjugated fields, so substitution gives
-
-.. math::
-
-   Q_{\mathrm{scaled}}
-      =\bigl[(\sqrt{c_\nu})^*\bigr]^2 Q_g
-      =c_\nu^*Q_g.
-
-This reproduces Step 1. It is a field correction consistent with the fitted
-response, rather than a unique inversion of that response.
-
-**Step 3: reconstruct the receive field.** The receive field is a linear
-combination of the directional fields. The common factor therefore passes
-through unchanged:
-
-.. math::
-
-   \mathbf E_{R,\mathrm{scaled}}(\mathbf r)
-      =\sqrt{c_\nu}\,\mathbf E_{R,g}(\mathbf r).
-
-**Step 4: form the reciprocity integral.** With the axion source current
-:math:`\mathbf J_a` fixed and the correction constant throughout the
-conversion volume :math:`V`,
-
-.. math::
-
-   \int_V\mathbf E_{R,\mathrm{scaled}}\cdot\mathbf J_a\,\mathrm dV
-      =\sqrt{c_\nu}\int_V\mathbf E_{R,g}\cdot\mathbf J_a\,\mathrm dV.
-
-**Step 5: take the squared magnitude to obtain power boost.** Reciprocity
-gives
+**Step 3: substitute directly into the bead-response formula.** Its three
+field products become
 
 .. math::
 
    \begin{aligned}
-   \beta^2_{\mathrm{scaled}}
-      &=\frac{1}{16P_{\mathrm{in}}P_0}
-        \left|\int_V\mathbf E_{R,\mathrm{scaled}}
-                          \cdot\mathbf J_a\,\mathrm dV\right|^2\\
-      &=|\sqrt{c_\nu}|^2\beta^2_g
-       =\boxed{|c_\nu|\,\beta^2_g}.
+   E_{\mathrm{out,scaled}}^2&=c_\nu E_{\mathrm{out},g}^2,\\
+   E_{\mathrm{in,scaled}}^2&=c_\nu E_{\mathrm{in},g}^2,\\
+   E_{\mathrm{out,scaled}}E_{\mathrm{in,scaled}}
+      &=c_\nu E_{\mathrm{out},g}E_{\mathrm{in},g}.
    \end{aligned}
 
-Here :math:`P_0` is the fixed ideal-mirror reference power. The input-power
-reference :math:`P_{\mathrm{in}}` remains fixed too: this corrects the field
-per unit excitation rather than increasing the source power. Field
-magnitudes thus acquire :math:`\sqrt{|c_\nu|}` and power boost acquires
-:math:`|c_\nu|`. Either sign of the complex square root gives the same power.
+Every term therefore has the same factor :math:`c_\nu`. The bead factors
+and the complete prefactor stay fixed, so this reproduces Step 1:
 
-**Scope of the result.** Step 1 is algebraic. Step 2 supplies the common-field
-assumption; Steps 3–5 then follow. The response constrains one quadratic
-combination of two directional fields, and the measured threads sample only
-part of the volume. The fit alone therefore does not establish that the
-true field differs from the simulated field by the same multiplier
-everywhere. The boost scaling is exact for the chosen field correction;
-its physical validity depends on that reconstruction assumption.
+.. math::
+
+   \Delta\Gamma^{\mathrm{sim}}_{\mathrm{scaled}}
+      =c_\nu\Delta\Gamma^{\mathrm{sim}}_g.
+
+**Step 4: carry the factor into the total field and reciprocity integral.**
+The total receive field is the sum of the incoming and outgoing fields:
+
+.. math::
+
+   E_{\mathrm{in,scaled}}+E_{\mathrm{out,scaled}}
+      =\sqrt{c_\nu}\left(E_{\mathrm{in},g}+E_{\mathrm{out},g}\right).
+
+Let :math:`J_a` be the axion-current component along the modelled
+polarization. With that source fixed, the coherent field integral obeys
+
+.. math::
+
+   \int_V\left(E_{\mathrm{in,scaled}}+E_{\mathrm{out,scaled}}\right)
+             J_a\,\mathrm dV
+      =\sqrt{c_\nu}\int_V\left(E_{\mathrm{in},g}+E_{\mathrm{out},g}\right)
+             J_a\,\mathrm dV.
+
+**Step 5: take the squared magnitude to obtain power boost.** At fixed
+input-power and ideal-mirror references, reciprocity makes the boost
+proportional to the squared magnitude of this integral. Hence
+
+.. math::
+
+   \boxed{\beta^2_{\mathrm{scaled}}
+      =|\sqrt{c_\nu}|^2\beta^2_g
+      =|c_\nu|\,\beta^2_g}.
+
+Thus field magnitudes acquire :math:`\sqrt{|c_\nu|}` and power boost acquires
+:math:`|c_\nu|`. Either sign of the complex square root gives the same power.
+The input-power reference remains fixed; this corrects the field per unit
+excitation rather than increasing the source power.
+
+**Scope of the result.** Step 2 supplies the common-field assumption;
+Steps 3–5 then follow. The measured response does not uniquely determine
+both directional fields or the field away from the threads. The boost
+scaling is exact for the chosen field correction; its physical validity
+requires that correction to describe the field throughout the conversion
+volume.
 
 10. Form conditional uncertainty bands
 --------------------------------------
