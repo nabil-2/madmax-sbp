@@ -231,7 +231,7 @@ def reference_peak_frequency(data, full):
 
 def plot_boost_comparison(
     data, full, *,
-    title="Spider and full bead pull · saved normalizations",
+    title="Spider and full bead pull | saved normalizations",
     x_label="Frequency [GHz]",
     y_label="Boost factor $\\beta^2$",
     full_curve_label="Full bead pull",
@@ -290,17 +290,17 @@ def _profile_comparison(data, full, frequency_GHz, geometry):
 
 def plot_field_comparison(
     data, full, frequency_GHz=21.0, geometry="both", *,
-    title="Full versus spider bead pull · common saved frequency {frequency_GHz:.4f} GHz\nGrey disks: full fit · dotted disks: spider fit · saved absolute values",
+    title="Full versus spider bead pull | common saved frequency {frequency_GHz:.4f} GHz\nGrey disks: full fit | dotted disks: spider fit | saved absolute values",
     x_label="Distance outward from each fitted mirror [mm]",
-    y_label="|ET| [V m] · as saved",
+    y_label="|ET| [V m] | as saved",
     effective_field_title="Finite-bead effective field",
     deconvolved_field_title="Deconvolved field",
-    full_bead_label="Full · bead model at mean parameters",
-    spider_bead_label_template="Spider {geometry} · bead model",
-    full_measured_label_template="Full · {n_full} measured integrals",
-    spider_measured_label_template="Spider · {n_spider} measured integrals",
-    full_field_label="Full · model at mean parameters",
-    spider_field_label_template="Spider {geometry} · model",
+    full_bead_label="Full | bead model at mean parameters",
+    spider_bead_label_template="Spider {geometry} | bead model",
+    full_measured_label_template="Full | {n_full} measured integrals",
+    spider_measured_label_template="Spider | {n_spider} measured integrals",
+    full_field_label="Full | model at mean parameters",
+    spider_field_label_template="Spider {geometry} | model",
 ):
     """Compare measured and fitted ET in their saved absolute normalization."""
     si, fi, frequency, fit, config, params, z, reference, spider, full_bead, spider_bead = _profile_comparison(data, full, frequency_GHz, geometry)
@@ -339,10 +339,10 @@ def plot_field_comparison(
 
 def plot_geometry_comparison(
     data, full, frequency_GHz=21.0, geometry="both", *,
-    title="Geometry and sampling · {frequency_GHz:.4f} GHz\nFull absolute mirror coordinate {full_mirror_z_m:.6f} m; spider nominal mirror coordinate {spider_mirror_z_m:.3f} m",
+    title="Geometry and sampling | {frequency_GHz:.4f} GHz\nFull absolute mirror coordinate {full_mirror_z_m:.6f} m; spider nominal mirror coordinate {spider_mirror_z_m:.3f} m",
     x_label="Distance outward from each fitted mirror [mm]",
-    full_panel_title_template="Full bead pull · fitted geometry · {n_positions} sampled z positions",
-    spider_panel_title_template="Spider · {geometry} fitted geometry · {n_positions} sampled z positions",
+    full_panel_title_template="Full bead pull | fitted geometry | {n_positions} sampled z positions",
+    spider_panel_title_template="Spider | {geometry} fitted geometry | {n_positions} sampled z positions",
     disk_label_template="D{disk_index}",
     thread_label_template="T{thread_index}",
 ):
@@ -375,11 +375,11 @@ def plot_geometry_comparison(
 
 def plot_gap_comparison(
     data, full, *,
-    title="Surface-to-surface gaps · full per-frequency geometry versus shared spider geometry",
+    title="Surface-to-surface gaps | full per-frequency geometry versus shared spider geometry",
     x_label="Frequency [GHz]",
     y_label_template="Gap {gap_index} [mm]",
-    full_curve_label="Full · fitted per frequency",
-    spider_curve_label_template="Spider · {mode}",
+    full_curve_label="Full | fitted per frequency",
+    spider_curve_label_template="Spider | {mode}",
 ):
     """Per-frequency full-pull fitted gaps versus shared spider fitted gaps."""
     figure, axes = plt.subplots(3, 1, figsize=(12.5, 8), sharex=True, constrained_layout=True)
@@ -409,12 +409,12 @@ def _common_model_grid(data, full, geometry, points=240):
 
 def plot_field_map_comparison(
     data, full, geometry="both", *,
-    title="Longitudinal field magnitudes · shared colour scale; saved normalizations",
+    title="Longitudinal field magnitudes | shared colour scale; saved normalizations",
     x_label="Common acquired frequency [GHz]",
     y_label="Distance outward from mirror [mm]",
-    colorbar_label="Deconvolved |ET| [V m] · as saved",
-    full_panel_title="Full · model at mean parameters",
-    spider_panel_title_template="Spider · {geometry}",
+    colorbar_label="Deconvolved |ET| [V m] | as saved",
+    full_panel_title="Full | model at mean parameters",
+    spider_panel_title_template="Spider | {geometry}",
 ):
     """Dense models on exactly matched frequencies, preserving per-disk properties."""
     frequency, z, reference, spider = _common_model_grid(data, full, geometry)
@@ -433,14 +433,14 @@ def plot_field_map_comparison(
 
 def plot_fit_quality_comparison(
     data, full, *,
-    title="‖model − measured |ET|‖₂ / ‖measured |ET|‖₂ · each scan at its own samples",
-    trial_title="3D trial uses a different observable · no matching full-pull spatial data",
+    title="‖model − measured |ET|‖₂ / ‖measured |ET|‖₂ | each scan at its own samples",
+    trial_title="3D trial uses a different observable | no matching full-pull spatial data",
     x_label="Frequency [GHz]",
     y_label="Magnitude residual [%]",
     trial_y_label="Weighted complex-Q residual [%]",
-    full_curve_label_template="Full · {n_full} planes, mean-parameter model",
-    spider_curve_label_template="Spider {mode} · {n_spider} planes",
-    trial_curve_label="Spider 3D trial · saved frequencies",
+    full_curve_label_template="Full | {n_full} planes, mean-parameter model",
+    spider_curve_label_template="Spider {mode} | {n_spider} planes",
+    trial_curve_label="Spider 3D trial | saved frequencies",
 ):
     """Magnitude residuals use the same formula, but each scan has its own z set."""
     spider_indices, full_indices = common_frequency_indices(data, full)

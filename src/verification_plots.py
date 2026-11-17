@@ -13,7 +13,7 @@ def plot_fields(
     *,
     z_index=0,
     frequency_index=0,
-    title_template="{frequency_GHz:.3f} GHz · acquisition z={z_mm:.1f} mm",
+    title_template="{frequency_GHz:.3f} GHz | acquisition z={z_mm:.1f} mm",
     full_title="Full bead pull",
     fit_title="Limited-line fit",
     residual_title="Complex residual / full-grid RMS",

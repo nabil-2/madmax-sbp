@@ -168,7 +168,7 @@ def comparison_figures(cases, *, legacy=None, frequency_GHz=20.825):
         ax.set(
             xlabel="Frequency [GHz]",
             ylabel=r"Scaled boost factor $\beta^2$",
-            title="Scale-fit policy comparison" + (" · resonance" if zoom else ""),
+            title="Scale-fit policy comparison" + (" | resonance" if zoom else ""),
             xlim=(20.65, 21.10) if zoom else (20, 22),
             ylim=(0, None),
         )
@@ -341,12 +341,12 @@ def comparison_figures(cases, *, legacy=None, frequency_GHz=20.825):
             if row == 0:
                 ax.set_title(f"T{t}")
             if row == 1:
-                ax.set_xlabel("Bead position [mm]")
+                ax.set_xlabel(r"$s\,[\mathrm{mm}]$")
             if t == 0:
                 ax.set_ylabel(("Re" if row == 0 else "Im") + " ΔΓ")
     handles, labels = axes[0, 0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="upper center", ncol=3, bbox_to_anchor=(0.5, 0.98))
-    fig.suptitle(f"Post-scale complex bead response · {frequency_GHz:.3f} GHz", y=1.02)
+    fig.suptitle(f"Post-scale complex bead response | {frequency_GHz:.3f} GHz", y=1.02)
     fig.tight_layout(rect=(0, 0, 1, 0.91))
     entries.append(
         entry(

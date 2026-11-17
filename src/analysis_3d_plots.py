@@ -97,7 +97,7 @@ def boost_figures(
     a,
     bands,
     *,
-    title_template="3D · {case_title_lower}{zoom_suffix}",
+    title_template="3D | {case_title_lower}{zoom_suffix}",
     x_label="Frequency [GHz]",
     y_label="Boost factor $\\beta^2$",
 ):
@@ -105,7 +105,7 @@ def boost_figures(
     f, beta = a["frequency_hz"] / 1e9, a["beta2_conditional"]
     for stem, limits, suffix in [
         ("boost", (20.0, 22.0), ""),
-        ("boost_zoom", (20.7, 21.05), " · resonance"),
+        ("boost_zoom", (20.7, 21.05), " | resonance"),
     ]:
         fig, ax = plt.subplots(figsize=(6.5, 3.7), layout="constrained")
         ax.fill_between(
@@ -153,14 +153,14 @@ def boost_figures(
 def profile_figures(
     a,
     *,
-    title_template="{case_title} · {frequency_GHz:.3f} GHz",
+    title_template="{case_title} | {frequency_GHz:.3f} GHz",
     real_component_label="Real ΔS22",
     imaginary_component_label="Imaginary ΔS22",
-    x_label="Bead position [mm]",
+    x_label=r"$s\,[\mathrm{mm}]$",
     thread_label_template="T{thread_index}{held_out}\nz: {z_start_mm:.2f}→{z_end_mm:.2f} mm",
     measured_label="Measured",
     model_label="Fitted model",
-    held_out_label=" · held out",
+    held_out_label=" | held out",
 ):
     profiles, limits = {}, np.zeros((4, 2))
     for f in FREQUENCIES:
@@ -230,7 +230,7 @@ def profile_figures(
             entry(
                 fig,
                 "raw_profiles_" + f"{f:.3f}".replace(".", "p"),
-                f"Complex profiles · {f:.3f} GHz",
+                f"Complex profiles | {f:.3f} GHz",
                 "Measured S22 and the saved model after subtracting the same fitted affine background, in dimensionless complex reflection units. "
                 f"{SCOPE_DESCRIPTION} Each sample is evaluated at its saved z; labels give A→B endpoint heights at minimum/maximum retained signed scan coordinate. "
                 "Vertical ranges differ by component and thread but are matched between the two displayed frequencies.",
@@ -242,12 +242,12 @@ def profile_figures(
 def effective_field_figures(
     a,
     *,
-    title_template="{case_title} · finite-bead proxy · {frequency_GHz:.3f} GHz",
-    x_label="Bead position [mm]",
-    y_label_template="T{thread_index}{held_out} · proxy [V/m]",
+    title_template="{case_title} | finite-bead proxy | {frequency_GHz:.3f} GHz",
+    x_label=r"$s\,[\mathrm{mm}]$",
+    y_label_template="T{thread_index}{held_out} | proxy [V/m]",
     measured_label="Measured finite-bead proxy",
     model_label="Fitted finite-bead proxy",
-    held_out_label=" · held out",
+    held_out_label=" | held out",
 ):
     entries, profiles = [], {}
     maxima = np.zeros(4)
@@ -304,7 +304,7 @@ def effective_field_figures(
             entry(
                 fig,
                 "effective_fields_" + f"{f:.3f}".replace(".", "p"),
-                f"Finite-bead field proxies · {f:.3f} GHz",
+                f"Finite-bead field proxies | {f:.3f} GHz",
                 "Points are √(|S22−background|/|κ|); the curve is √(|c·template|/|κ|)=√|cQ| with the saved finite-bead response. "
                 "κ uses the 1-W normalization, bead radius 1.465 mm and relative permittivity 9.23. This is a magnitude-only finite-bead proxy, not a measurement of the unperturbed vector electric field. "
                 "The background and common scale are those of the complex fit; no further fit, Gaussian extraction or field deconvolution is performed. "
@@ -621,7 +621,7 @@ def geometry_figures(
                 lw=2,
                 label=render_text(thread_label_template, thread_index=t),
             )
-            for t in range(4)
+            for t in (3, 2, 1, 0)
         ]
         # Column-wise legend filling pairs each geometric style with a thread colour.
         order = [0, 4, 1, 5, 2, 6, 3, 7]
@@ -803,6 +803,7 @@ def geometry_figures(
         fig.legend(
             handles,
             labels,
+            reverse=True,
             ncol=4,
             fontsize=8,
             loc="upper center",
@@ -825,9 +826,59 @@ def geometry_figures(
 
 
 
+def fitted_yz_geometry_figure(
+    record, *,
+    title="Fitted geometry | y–z projection",
+    z_label="Distance from mirror z [mm]",
+    y_label="y [mm]",
+    disk_label_template="D{disk_index}",
+    thread_label_template="T{thread_index}",
+    fitted_disk_label="Fitted disk",
+):
+    """Copy the fitted y–z projection without nominal disk or thread overlays."""
+    endpoint = np.asarray(record["thread_endpoint_z_mm"])
+    xy = np.asarray(record["thread_endpoint_xy_m"]) * 1000
+    slopes = np.asarray(record["disk_slopes_mrad"])
+    faces = np.asarray(record["disk_nearface_z_mm"])
+    surfaces = DiskSurfaces() if record.get("measured_disk_surfaces", False) else None
+    cross = np.linspace(-RADIUS_MM, RADIUS_MM, 121)
+    xy_cut = np.column_stack((np.zeros_like(cross), cross / 1000))
+    fig, ax = plt.subplots(figsize=(6.5, 4.2), layout="constrained")
+    for j in range(3):
+        offset = np.zeros((2, len(cross))) if surfaces is None else np.array([
+            surfaces.evaluate(j, side, xy_cut) * 1000 for side in range(2)
+        ])
+        near = faces[j] + slopes[j, 1] * cross / 1000 + offset[0]
+        far = faces[j] + 1 + slopes[j, 1] * cross / 1000 + offset[1]
+        points = np.column_stack((np.r_[near, far[::-1]], np.r_[cross, cross[::-1]]))
+        ax.add_patch(Polygon(points, fc=COLOR, ec=COLOR, alpha=0.35,
+                             label=render_text(fitted_disk_label) if j == 0 else None))
+        ax.text(faces[j] + 0.5, RADIUS_MM + 9,
+                render_text(disk_label_template, disk_index=j + 1),
+                ha="center", fontsize=8, color=COLOR)
+    for t in range(4):
+        ax.plot(endpoint[t], xy[t, :, 1], color=THREAD_COLORS[t], lw=1.4,
+                label=render_text(thread_label_template, thread_index=t))
+        ax.plot(endpoint[t, 0], xy[t, 0, 1], "<", color=THREAD_COLORS[t], ms=4)
+        ax.plot(endpoint[t, 1], xy[t, 1, 1], ">", color=THREAD_COLORS[t], ms=4)
+    ax.axvline(0, color="#30363B", lw=3)
+    ax.set(xlim=(-0.5, 37), ylim=(-215, 215), xlabel=render_text(z_label),
+           ylabel=render_text(y_label), title=render_text(title))
+    ax.grid(alpha=0.13)
+    ax.legend(fontsize=8, ncol=5, reverse=True, loc="upper center",
+              bbox_to_anchor=(0.5, -0.22), frameon=False)
+    return entry(
+        fig, "disk_surfaces_and_paths_yz_fitted", "Fitted y–z geometry",
+        "Fitted measured disk cross-sections at x=0 and orthogonal y–z projections "
+        "of the four fitted straight thread paths. Nominal geometry is omitted. "
+        "The mirror remains at z=0. Axial and transverse scales differ; a projected "
+        "crossing does not establish physical overlap.",
+    )
+
+
 def incident_beam_geometry_figure(
     record, beam, *, view_geometry="nominal",
-    title="Nominal disks and incident beam · {frequency_GHz:.3f} GHz",
+    title="Nominal disks and incident beam | {frequency_GHz:.3f} GHz",
 ):
     """Copy the setup perspective, replacing the paths with the prescribed input.
 
@@ -902,12 +953,12 @@ def field_map_figures(
     a,
     record,
     *,
-    title_template="{case_title} · horizontal sections · {frequency_GHz:.3f} GHz",
+    title_template="{case_title} | horizontal sections | {frequency_GHz:.3f} GHz",
     panel_title_template="T{thread_index}{held_out}\nz = {z_mm:.4f} mm",
     x_label="x [mm]",
     y_label="y [mm]",
     colorbar_label=None,
-    held_out_label=" · held out",
+    held_out_label=" | held out",
     vmax=None,
     observable="electric_field",
     cmap=None,
@@ -1006,7 +1057,7 @@ def field_map_figures(
             figure = entry(
                 fig,
                 "transverse_delta_gamma_" + f"{f:.3f}".replace(".", "p") + suffix,
-                f"Predicted reflection-change magnitude · {f:.3f} GHz",
+                f"Predicted reflection-change magnitude | {f:.3f} GHz",
                 "Colours show the dimensionless magnitude of the predicted bead-induced complex reflection change. "
                 "The finite-bead directional-wave response and common complex response scale are the same as in the 3D fit at this geometry; fixed endpoint-derived backgrounds are excluded. "
                 "All four horizontal thread-midpoint sections share one colour scale" + (", path overlays" if show_threads else "") + " and disk-radius circles. "
@@ -1035,7 +1086,7 @@ def field_map_figures(
             figure = entry(
                 fig,
                 "transverse_fields_" + f"{f:.3f}".replace(".", "p") + suffix,
-                f"Electric field magnitude · {f:.3f} GHz",
+                f"Electric field magnitude | {f:.3f} GHz",
                 caption,
             )
             figure.update(
@@ -1051,7 +1102,7 @@ def field_map_figures(
                 entry(
                     fig,
                     "transverse_fields_" + f"{f:.3f}".replace(".", "p") + suffix,
-                    f"Illustrative midpoint planes · {f:.3f} GHz",
+                    f"Illustrative midpoint planes | {f:.3f} GHz",
                     "These are horizontal model cross-sections at each saved endpoint-pair midpoint z. "
                     + SCOPE_DESCRIPTION
                     + " "
@@ -1069,7 +1120,7 @@ def reference_figure(
     reference,
     notice,
     *,
-    title="Spider and full bead pull · saved normalizations",
+    title="Spider and full bead pull | saved normalizations",
     x_label="Frequency [GHz]",
     y_label="Boost factor $\\beta^2$",
     full_curve_label="Full bead pull",
@@ -1123,7 +1174,7 @@ def reference_figure(
 def scale_factor_figure(
     a,
     *,
-    title="{case_title} · fitted scale factor",
+    title="{case_title} | fitted scale factor",
     x_label="Frequency [GHz]",
     y_label=r"Boost multiplier $|c_\nu|$",
     scale_label="Common scale, T0–T3",
@@ -1159,16 +1210,16 @@ def residual_figures(
     a,
     control=None,
     *,
-    title_template="{case_title} · fit quality",
-    individual_title_template="{case_title} · individual-thread residuals",
+    title_template="{case_title} | fit quality",
+    individual_title_template="{case_title} | individual-thread residuals",
     x_label="Frequency [GHz]",
     combined_y_label="Combined relative residual [%]",
     individual_y_label="Individual residual [%]",
     objective_label_template="Combined residual, T0–T3",
     fit_bins_label_template="{fit_bin_count} quality-selected bins",
-    control_label="New fixed-thread tilts · same all-four objective",
+    control_label="New fixed-thread tilts | same all-four objective",
     thread_label_template="T{thread_index}{held_out}",
-    held_out_label=" · held out",
+    held_out_label=" | held out",
 ):
     combined_fig, combined_ax = plt.subplots(
         figsize=(6.5, 3.6), layout="constrained"
@@ -1231,7 +1282,8 @@ def residual_figures(
     for ax in (combined_ax, individual_ax):
         ax.set_xlim(20, 22)
         ax.grid(alpha=0.15)
-        ax.legend(fontsize=7.8, ncol=2)
+    combined_ax.legend(fontsize=7.8, ncol=2)
+    individual_ax.legend(fontsize=7.8, ncol=4, reverse=True)
     combined = entry(
         combined_fig,
         "objective_comparison",
@@ -1270,17 +1322,17 @@ def reference_field_figure(
     *,
     spider_estimates=None,
     frequency_GHz=20.825,
-    title_template="Full versus spider bead pull · {frequency_GHz:.4f} GHz",
+    title_template="Full versus spider bead pull | {frequency_GHz:.4f} GHz",
     x_label="Distance outward from each fitted mirror [mm]",
     y_label="$|E_T|$ [V m]",
     effective_field_title="Finite-bead effective field",
     deconvolved_field_title="Deconvolved field",
-    full_bead_label="Full · bead model at mean parameters",
-    spider_bead_label="Spider · 3D bead model",
-    full_measured_label="Full · measured integrals",
-    spider_measured_label="Spider · radial line reconstruction",
-    full_curve_label="Full · model at mean parameters",
-    spider_curve_label="Spider · 3D horizontal sections",
+    full_bead_label="Full | bead model at mean parameters",
+    spider_bead_label="Spider | 3D bead model",
+    full_measured_label="Full | measured integrals",
+    spider_measured_label="Spider | radial line reconstruction",
+    full_curve_label="Full | model at mean parameters",
+    spider_curve_label="Spider | 3D horizontal sections",
     thread_label_template="T{thread_index}",
 ):
     """Absolute field integrals with the same two panels as the 1D comparison.

@@ -96,14 +96,14 @@ def _draw_example(axis, sample, *, compact=False):
     status = "Accepted" if sample["accepted"] else "Rejected"
     color = ACCEPTED_COLOR if sample["accepted"] else REJECTED_COLOR
     axis.set_title(
-        f"{status}: {sample['frequency_GHz']:.3f} GHz · T{sample['thread']}",
+        f"{status}: {sample['frequency_GHz']:.3f} GHz | T{sample['thread']}",
         color=color, fontsize=9.5 if compact else 12,
     )
     relation = "<" if sample["q"] < THRESHOLD else r"\geq"
     axis.text(.035, .045, rf"$q={sample['q']:.3f}\ {relation}\ 0.20$",
               transform=axis.transAxes, fontsize=8 if compact else 10,
               color=color, bbox=dict(facecolor="white", edgecolor="none", alpha=.85, pad=2))
-    axis.set_xlabel("Bead position [mm]", fontsize=8 if compact else 11)
+    axis.set_xlabel(r"$s\,[\mathrm{mm}]$", fontsize=8 if compact else 11)
     axis.set_ylabel(r"Raw complex reflection $\Gamma$", fontsize=8 if compact else 11)
     axis.tick_params(labelsize=7.5 if compact else 9)
     axis.margins(x=.02, y=.16)
@@ -172,7 +172,10 @@ def frequency_selection_overview(
     quality_axis.set(yscale="log", ylabel=r"Gaussian fit quality $q=\mathrm{RMS}/|A|$",
                      xlabel="Frequency [GHz]", xlim=(f[0], f[-1]))
     quality_axis.grid(alpha=.16, which="both")
-    quality_axis.legend(fontsize=8.5, ncol=2, loc="upper left")
+    handles, labels = quality_axis.get_legend_handles_labels()
+    order = [2, 1, 0, 3]  # T3, T2, T1, then the acceptance threshold.
+    quality_axis.legend([handles[i] for i in order], [labels[i] for i in order],
+                         fontsize=8.5, ncol=4, loc="upper left")
     for frequency in f[metrics["selected"]]:
         quality_axis.axvspan(frequency-.0025, frequency+.0025,
                              color=ACCEPTED_COLOR, alpha=.055, lw=0, zorder=0)

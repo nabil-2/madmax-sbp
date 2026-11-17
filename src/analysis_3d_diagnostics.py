@@ -25,13 +25,13 @@ def _four_panels(title):
 def incident_beam_figures(
     beam,
     *,
-    title="Incident beam supplied to the 3D model · {frequency_GHz:.4f} GHz",
-    cuts_title="Incident-beam line cuts · {frequency_GHz:.4f} GHz",
+    title="Incident beam supplied to the 3D model | {frequency_GHz:.4f} GHz",
+    cuts_title="Incident-beam line cuts | {frequency_GHz:.4f} GHz",
     x_label="x [mm]",
     y_label="y [mm]",
-    colorbar_label="$|E_{in}|$ [V/m]",
+    colorbar_label="$|E_{in}|$ [a.u.]",
     cut_x_label="Distance from beam peak [mm]",
-    cut_y_label="$|E_{in}|$ [V/m]",
+    cut_y_label="$|E_{in}|$ [a.u.]",
     x_cut_label="x cut through peak",
     y_cut_label="y cut through peak",
 ):
@@ -62,7 +62,7 @@ def incident_beam_figures(
     axis.legend()
     cuts = entry(
         figure, "incident_beam_cuts", "Incident-beam line cuts",
-        "Horizontal and vertical cuts through the grid maximum of the same prescribed input beam, in absolute V/m units.",
+        "Horizontal and vertical cuts through the grid maximum of the same prescribed input beam.",
     )
     return [profile, cuts]
 
@@ -71,7 +71,7 @@ def incident_beam_width_figure(
     beam,
     frequency_GHz=20.825,
     *,
-    title="Gaussian radius fitted to raw S31 · scan z = {z_mm:.0f} mm",
+    title="Gaussian radius fitted to raw S31 | scan z = {z_mm:.0f} mm",
     x_label="Frequency [GHz]",
     y_label="1/e field-amplitude radius [mm]",
     measured_label="Fits at acquired frequencies",
@@ -108,7 +108,8 @@ def incident_beam_width_figure(
 def measured_beam_figure(
     beam,
     *,
-    title="Measured $|S_{31}|$ beam · scan z = {z_mm:.0f} mm · {frequency_GHz:.3f} GHz",
+    show_cuts=True,
+    title="Measured $|S_{31}|$ beam | scan z = {z_mm:.0f} mm | {frequency_GHz:.3f} GHz",
     x_label="x [mm]",
     y_label="y [mm]",
     colorbar_label="$|S_{31}|$",
@@ -117,7 +118,7 @@ def measured_beam_figure(
     horizontal_cut_label="Horizontal cut (y = {cut_position_mm:.0f} mm)",
     vertical_cut_label="Vertical cut (x = {cut_position_mm:.0f} mm)",
 ):
-    """Raw S31 magnitude on its acquired grid, without spatial interpolation."""
+    """Raw S31 magnitude; optionally omit the dashed cut-location overlays."""
     x, y = np.asarray(beam["x_m"]), np.asarray(beam["y_m"])
     field = abs(beam["measured_S31"])
     _, width, x0, y0 = beam["fit_parameters"]
@@ -126,12 +127,13 @@ def measured_beam_figure(
                    x0_mm=x0 * 1e3, y0_mm=y0 * 1e3, width_mm=width * 1e3)
     figure, axis = plt.subplots(figsize=(5.8, 5.2), layout="constrained")
     image = axis.pcolormesh(x * 1e3, y * 1e3, field.T, shading="auto", cmap="viridis", rasterized=True)
-    horizontal_position = y[np.argmin(abs(y-y0))] * 1e3
-    vertical_position = x[np.argmin(abs(x-x0))] * 1e3
-    axis.axhline(horizontal_position, color=BEAM_CUT_COLORS["horizontal"], lw=1.3, ls="--",
-                 label=render_text(horizontal_cut_label, cut_position_mm=horizontal_position))
-    axis.axvline(vertical_position, color=BEAM_CUT_COLORS["vertical"], lw=1.3, ls="--",
-                 label=render_text(vertical_cut_label, cut_position_mm=vertical_position))
+    if show_cuts:
+        horizontal_position = y[np.argmin(abs(y-y0))] * 1e3
+        vertical_position = x[np.argmin(abs(x-x0))] * 1e3
+        axis.axhline(horizontal_position, color=BEAM_CUT_COLORS["horizontal"], lw=1.3, ls="--",
+                     label=render_text(horizontal_cut_label, cut_position_mm=horizontal_position))
+        axis.axvline(vertical_position, color=BEAM_CUT_COLORS["vertical"], lw=1.3, ls="--",
+                     label=render_text(vertical_cut_label, cut_position_mm=vertical_position))
     axis.plot(0, 0, "x", color="#222222", ms=8, mew=1.5, label=render_text(axis_label, **context))
     axis.plot(x0 * 1e3, y0 * 1e3, "+", color="#CC0077", ms=11, mew=2, label=render_text(centre_label, **context))
     axis.set(xlabel=render_text(x_label), ylabel=render_text(y_label), aspect="equal",
@@ -140,11 +142,13 @@ def measured_beam_figure(
     colorbar_axis = axis.inset_axes([1.04, 0, 0.05, 1])
     figure.colorbar(image, cax=colorbar_axis, label=render_text(colorbar_label))
     return [entry(
-        figure, f"measured_beam_z{beam['scan_z_m'] * 1e3:.0f}mm", "Raw beam before recentring",
+        figure, f"measured_beam_z{beam['scan_z_m'] * 1e3:.0f}mm" + ("" if show_cuts else "_no_cuts"),
+        "Raw beam before recentring" + ("" if show_cuts else " without cut lines"),
         "Raw measured S31 magnitude on the acquired x/y grid at the nearest recorded frequency. "
         "No spatial or frequency interpolation, recentring or amplitude normalization is applied to the data. "
-        "The plus marks the centre fitted directly to this raw plane; dashed lines mark the acquired rows used for the horizontal and vertical comparisons. "
-        "The prescribed model input recentres this plane's fitted Gaussian and normalizes its whole-plane power to 1 W.",
+        "The plus marks the centre fitted directly to this raw plane. "
+        + ("Dashed lines mark the acquired rows used for the horizontal and vertical comparisons. " if show_cuts else "")
+        + "The prescribed model input recentres this plane's fitted Gaussian and normalizes its whole-plane power to 1 W.",
     )]
 
 
@@ -169,7 +173,7 @@ def measured_beam_cut_figure(
     beam,
     direction,
     *,
-    title="{direction} beam cut · scan z = {z_mm:.0f} mm · {frequency_GHz:.3f} GHz\n{fixed_axis} = {cut_position_mm:.1f} mm",
+    title="{direction} beam cut | scan z = {z_mm:.0f} mm | {frequency_GHz:.3f} GHz\n{fixed_axis} = {cut_position_mm:.1f} mm",
     x_label="{coordinate} [mm]",
     y_label="$|S_{31}|$",
     residual_y_label=r"$\frac{\mathrm{data}-\mathrm{fit}}{\mathrm{fit}}$ [%]",
@@ -280,7 +284,7 @@ def profile_quality_figure(
     )
     bar = figure.colorbar(image, ax=axes[2], ticks=[0, 1], pad=0.02)
     bar.ax.set_yticklabels([render_text(rejected_label), render_text(accepted_label)])
-    axes[0].legend(ncol=4)
+    axes[0].legend(ncol=4, reverse=True)
     axes[2].set_xlim(20, 22)
     figure.suptitle(render_text(title))
     return entry(
@@ -295,8 +299,8 @@ def raw_fit_figure(
     result,
     frequency_GHz=20.825,
     *,
-    title="Measured reflection, model and background · {frequency_GHz:.4f} GHz",
-    x_label="Bead position [mm]",
+    title="Measured reflection, model and background | {frequency_GHz:.4f} GHz",
+    x_label=r"$s\,[\mathrm{mm}]$",
     real_y_label=r"Re $\Gamma$",
     imaginary_y_label=r"Im $\Gamma$",
     thread_label_template="T{thread_index}",
@@ -373,10 +377,10 @@ def complex_plane_figure(
     result,
     frequency_GHz=20.825,
     *,
-    title="Complex reflection along each chord · {frequency_GHz:.4f} GHz",
+    title="Complex reflection along each chord | {frequency_GHz:.4f} GHz",
     x_label=r"Re $\Delta\Gamma$",
     y_label=r"Im $\Delta\Gamma$",
-    colorbar_label="Bead position [mm]",
+    colorbar_label=r"$s\,[\mathrm{mm}]$",
     thread_label_template="T{thread_index}",
     measured_label="Measured",
     model_label="Fitted model",
@@ -433,8 +437,8 @@ def directional_field_figure(
     result,
     frequency_GHz=20.825,
     *,
-    title="Model electric fields on the actual bead paths · {frequency_GHz:.4f} GHz",
-    x_label="Bead position [mm]",
+    title="Model electric fields on the actual bead paths | {frequency_GHz:.4f} GHz",
+    x_label=r"$s\,[\mathrm{mm}]$",
     y_label="$|E|$ [V/m]",
     thread_label_template="T{thread_index}",
     incoming_label="Incoming",
@@ -520,7 +524,7 @@ def field_spectrum_figure(
     *,
     title="Model electric field along all four sloped paths",
     x_label="Frequency [GHz]",
-    y_label="Bead position [mm]",
+    y_label=r"$s\,[\mathrm{mm}]$",
     colorbar_label="$|E|$ [V/m]",
     thread_label_template="T{thread_index}",
 ):
@@ -544,8 +548,8 @@ def residual_map_figure(
     *,
     title="Absolute complex-reflection residuals",
     x_label="Frequency [GHz]",
-    y_label="Bead position [mm]",
-    colorbar_label=r"$|\widehat\Gamma-\Gamma|$ · logarithmic colour scale",
+    y_label=r"$s\,[\mathrm{mm}]$",
+    colorbar_label=r"$|\widehat\Gamma-\Gamma|$ | logarithmic colour scale",
     thread_label_template="T{thread_index}",
 ):
     residual = abs(result["predicted_S22"] - result["observed_S22"])
@@ -567,7 +571,7 @@ def effective_spectrum_figure(
     *,
     title="Finite-bead effective fields: measurement and model",
     x_label="Frequency [GHz]",
-    y_label="Bead position [mm]",
+    y_label=r"$s\,[\mathrm{mm}]$",
     colorbar_label="Effective |E| [V/m]",
     measured_label="Measured",
     model_label="Model",
@@ -602,7 +606,7 @@ def effective_spectrum_figure(
             )
             axis.set(
                 title=render_text(thread_label_template, thread_index=thread)
-                + " · "
+                + " | "
                 + render_text(label),
                 ylabel=render_text(y_label),
                 xlim=(20, 22),
@@ -646,7 +650,7 @@ def signal_strength_figure(
     axes[1].set(
         xlabel=render_text(x_label), ylabel=render_text(residual_y_label), xlim=(20, 22)
     )
-    axes[0].legend(ncol=4)
+    axes[0].legend(ncol=4, reverse=True)
     figure.suptitle(render_text(title))
     return entry(
         figure,
@@ -692,7 +696,7 @@ def scale_background_figure(
         axes.flat, (amplitude_y_label, phase_y_label, intercept_y_label, slope_y_label)
     ):
         axis.set(xlabel=render_text(x_label), ylabel=render_text(label), xlim=(20, 22))
-    axes[1, 0].legend(ncol=4, fontsize=8)
+    axes[1, 0].legend(ncol=4, fontsize=8, reverse=True)
     figure.suptitle(render_text(title))
     return entry(
         figure,

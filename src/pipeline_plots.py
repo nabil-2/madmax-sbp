@@ -254,7 +254,7 @@ def _plane(data, index):
     return _thread_indices(data).index(index)
 
 
-def _thread_title(data, index, template="{thread_name} · {z_mm:.3f} mm from mirror", **context):
+def _thread_title(data, index, template="{thread_name} | {z_mm:.3f} mm from mirror", **context):
     entries = data.manifest["calibration"]["sub_threads"]
     sub = next((entry for entry in entries if int(entry["index"]) == index), {})
     label = sub.get("name") or f"Thread {index}"
@@ -314,8 +314,8 @@ def _grid(count, columns=2, row_height=3.1):
 
 
 def plot_measurement_map(
-        data, *, title="Raw measurement · {s_parameter}",
-        panel_title_template="{thread_name} · {z_mm:.3f} mm from mirror",
+        data, *, title="Raw measurement | {s_parameter}",
+        panel_title_template="{thread_name} | {z_mm:.3f} mm from mirror",
         x_label="Frequency [GHz]", y_label="Distance from calibrated start [cm]",
         colorbar_label="{s_parameter} magnitude [dB]"):
     """Acquired magnitudes; panel templates support thread_name/thread_index/z_mm."""
@@ -337,8 +337,8 @@ def plot_measurement_map(
 
 
 def plot_measurement_spectra(
-        data, *, title="Raw measurement spectra · {s_parameter}",
-        panel_title_template="{thread_name} · {z_mm:.3f} mm from mirror",
+        data, *, title="Raw measurement spectra | {s_parameter}",
+        panel_title_template="{thread_name} | {z_mm:.3f} mm from mirror",
         x_label="Frequency [GHz]", y_label="{s_parameter} magnitude [dB]",
         colorbar_label="Distance from calibrated start [cm]", cmap="viridis",
         magnitude_bin_dB=0.1, oversample=20):
@@ -405,7 +405,7 @@ def _midpoint_trace(data, index):
 
 def plot_midpoint_spectra(
         data, *, frequency_GHz=None, title="Raw {s_parameter} at the line midpoints",
-        panel_title_template="T{thread_index} · s = {position_mm:.0f} mm · z = {z_mm:.3f} mm",
+        panel_title_template="T{thread_index} | s = {position_mm:.0f} mm | z = {z_mm:.3f} mm",
         x_label="Frequency [GHz]", y_label="{s_parameter} magnitude [dB]"):
     """Magnitude versus frequency at centred s=0, optionally marking one frequency.
 
@@ -457,8 +457,8 @@ def _smith_grid(ax, values=(0.2, 0.5, 1.0, 2.0, 5.0)):
 
 
 def plot_midpoint_smith(
-        data, frequency_GHz=None, *, title="Raw {s_parameter} at the line midpoints · Smith chart",
-        panel_title_template="T{thread_index} · s = {position_mm:.0f} mm · z = {z_mm:.3f} mm",
+        data, frequency_GHz=None, *, title="Raw {s_parameter} at the line midpoints | Smith chart",
+        panel_title_template="T{thread_index} | s = {position_mm:.0f} mm | z = {z_mm:.3f} mm",
         point_label_template="{frequency_GHz:.3f} GHz\n|Γ| = {magnitude:.3f}, ∠Γ = {phase_deg:.1f}°",
         colorbar_label="Frequency [GHz]", cmap="plasma"):
     """Complex reflection at centred s=0 on a Smith chart, one panel per thread.
@@ -506,8 +506,8 @@ def plot_midpoint_smith(
 
 def plot_raw_traces(
         data, frequency_GHz=20.825, *,
-        title="Raw traces · {frequency_GHz:.4f} GHz · shaded off-beam references",
-        panel_title_template="{thread_name} · {z_mm:.3f} mm from mirror",
+        title="Raw traces | {frequency_GHz:.4f} GHz | shaded off-beam references",
+        panel_title_template="{thread_name} | {z_mm:.3f} mm from mirror",
         x_label="Distance from calibrated start [cm]", y_label="{s_parameter} [dimensionless]",
         real_label="Real", imaginary_label="Imaginary"):
     """Complex raw traces; frequency_GHz in text is the actual acquired bin."""
@@ -570,9 +570,9 @@ def plot_raw_magnitude_curve(data, frequency_GHz=20.825, thread=3, *, figsize=(4
 
 def plot_raw_magnitude(
     data, frequency_GHz=20.825, *,
-    title="Raw reflection magnitude · {frequency_GHz:.3f} GHz",
+    title="Raw reflection magnitude | {frequency_GHz:.3f} GHz",
     panel_title_template="Subthread {thread_index}",
-    x_label="Bead position along thread [mm]",
+    x_label=r"$s\,[\mathrm{mm}]$",
     y_label=r"$20\log_{10}|\Gamma|$ [dB]",
 ):
     """Raw samples with a black s=0 marker matching the midpoint spectrum."""
@@ -607,7 +607,7 @@ def plot_background_subtraction(
     subtracted_title=r"$\nu = {frequency_GHz:.3f}\,\mathrm{GHz}$",
     fit_title_template="",
     subtracted_title_template="",
-    x_label=r"$x\,[\mathrm{mm}]$",
+    x_label=r"$s\,[\mathrm{mm}]$",
     real_y_label=r"$\operatorname{Re}\Gamma$", imaginary_y_label=r"$\operatorname{Im}\Gamma$",
     delta_real_y_label=r"$\operatorname{Re}\Delta\Gamma$", delta_imaginary_y_label=r"$\operatorname{Im}\Delta\Gamma$",
     real_component_label="Real", imaginary_component_label="Imaginary",
@@ -638,7 +638,7 @@ def plot_background_subtraction(
     context = dict(thread_index=thread, frequency_GHz=data.frequencies_Hz[k] / 1e9,
                    points_per_end=points_per_end)
     with plt.rc_context({"mathtext.fontset": "cm"}):
-        figures = [plt.subplots(2, 1, figsize=(8.1, 5.5), sharex=True)[0]
+        figures = [plt.subplots(2, 1, figsize=(7.0, 7.0), sharex=True)[0]
                    for _ in range(2)]
     axes = np.array([figure.axes for figure in figures])
     measured_color, reference_color = "#E57245", "#C875D8"
@@ -710,8 +710,8 @@ def plot_background_subtraction(
 
 def plot_reference_subtraction(
         data, frequency_GHz=20.825, *,
-        title="Off-beam reference subtraction · {frequency_GHz:.4f} GHz",
-        panel_title_template="{thread_name} · {z_mm:.3f} mm from mirror · {component}",
+        title="Off-beam reference subtraction | {frequency_GHz:.4f} GHz",
+        panel_title_template="{thread_name} | {z_mm:.3f} mm from mirror | {component}",
         x_label="Distance from calibrated start [cm]", real_y_label="Re {s_parameter}",
         imaginary_y_label="Im {s_parameter}", real_component_label="Real", imaginary_component_label="Imaginary",
         measured_label="Raw {s_parameter}", baseline_label="Complex affine baseline"):
@@ -739,8 +739,8 @@ def plot_reference_subtraction(
 
 
 def plot_beam_center(
-        data, frequency_GHz=20.825, *, title="Beam-centre symmetry · {frequency_GHz:.4f} GHz",
-        panel_title_template="{thread_name} · {z_mm:.3f} mm from mirror · centre {center_cm:.2f} cm",
+        data, frequency_GHz=20.825, *, title="Beam-centre symmetry | {frequency_GHz:.4f} GHz",
+        panel_title_template="{thread_name} | {z_mm:.3f} mm from mirror | centre {center_cm:.2f} cm",
         x_label="Distance from saved centre [cm]", y_label="ΔΓ component [dimensionless]",
         left_real_label="Left real", left_imaginary_label="Left imaginary",
         right_real_label="Right real", right_imaginary_label="Right imaginary"):
@@ -767,8 +767,8 @@ def plot_beam_center(
 
 def plot_radial_fields(
         data, frequency_GHz=20.825, weak_fraction=1e-3, *,
-        title="Finite-bead effective radial fields · {frequency_GHz:.4f} GHz",
-        amplitude_title_template="{thread_name} · {z_mm:.3f} mm from mirror",
+        title="Finite-bead effective radial fields | {frequency_GHz:.4f} GHz",
+        amplitude_title_template="{thread_name} | {z_mm:.3f} mm from mirror",
         phase_title="Saved radial square-root branch", x_label="Radius [cm]",
         amplitude_y_label="Effective |E| [V/m]", phase_y_label="Effective field phase [rad]",
         endpoint_label="Forced-zero integration endpoint"):
@@ -795,8 +795,8 @@ def plot_radial_fields(
 
 
 def plot_radial_integration(
-        data, frequency_GHz=20.825, *, title="Transverse integration · {frequency_GHz:.4f} GHz",
-        integrand_title_template="{thread_name} · {z_mm:.3f} mm from mirror",
+        data, frequency_GHz=20.825, *, title="Transverse integration | {frequency_GHz:.4f} GHz",
+        integrand_title_template="{thread_name} | {z_mm:.3f} mm from mirror",
         cumulative_title="Cumulative complex transverse integral", x_label="Radius [cm]",
         integrand_y_label="2πr E(r) [V]", cumulative_y_label="Integral [V m]",
         real_label="Real", imaginary_label="Imaginary", magnitude_label="Magnitude"):
@@ -826,8 +826,8 @@ def plot_radial_integration(
 
 def plot_transverse_maps(
         data, frequency_GHz=20.825, grid_size=181, *,
-        title="Radial-symmetry reconstruction · {frequency_GHz:.4f} GHz\nOne central diameter measured per plane",
-        panel_title_template="{thread_name} · {z_mm:.3f} mm from mirror",
+        title="Radial-symmetry reconstruction | {frequency_GHz:.4f} GHz\nOne central diameter measured per plane",
+        panel_title_template="{thread_name} | {z_mm:.3f} mm from mirror",
         x_label="Recentered x [cm]", y_label="Recentered y [cm]", colorbar_label="Effective |E| [V/m]"):
     """Radial-symmetry reconstructions; all figure text is supplied by keywords."""
     fi = data.frequency_index(frequency_GHz)
@@ -853,7 +853,7 @@ def plot_transverse_maps(
 def plot_integrated_fields(
         data, *, title="Transversely integrated effective field", phase_title="",
         x_label="Frequency [GHz]", amplitude_y_label="|ET| [V m]", phase_y_label="Saved branch phase [rad]",
-        thread_label_template="{thread_name} · {z_mm:.3f} mm from mirror"):
+        thread_label_template="{thread_name} | {z_mm:.3f} mm from mirror"):
     """Saved transverse integrals; thread_label_template controls the legend."""
     figure, axes = plt.subplots(2, 1, figsize=(12, 7), sharex=True, constrained_layout=True)
     for plane, index in enumerate(_thread_indices(data)):
@@ -937,7 +937,7 @@ def summary(data, *, compact=False):
 def plot_transverse_coherence(
         data, *, title=r"Transverse phase coherence: $|\int E\,dA| / \int |E|\,dA$",
         x_label="Frequency [GHz]", y_label="Coherent / amplitude-only integral",
-        thread_label_template="{thread_name} · {z_mm:.3f} mm from mirror"):
+        thread_label_template="{thread_name} | {z_mm:.3f} mm from mirror"):
     """Radial phase cancellation, with editable axis and per-plane legend text."""
     figure, ax = plt.subplots(figsize=(12, 4), constrained_layout=True)
     for plane, index in enumerate(_thread_indices(data)):
@@ -956,7 +956,7 @@ def plot_transverse_coherence(
 
 
 def plot_1d_residual_map(
-        data, *, title="1D spatial residuals · shared colour scale",
+        data, *, title="1D spatial residuals | shared colour scale",
         x_label="Frequency [GHz]", y_label="Sub-thread",
         colorbar_label="(Model − measured magnitude) / measured norm [%]",
         fixed_panel_title="Fixed", gaps_panel_title="Gaps", positions_panel_title="Positions", both_panel_title="Both",
@@ -994,9 +994,9 @@ def plot_1d_residual_map(
 
 def plot_beam_reference(
         data, frequency_GHz=20.825, *,
-        title="Beam-width initialization · reference z is not registered to the booster",
+        title="Beam-width initialization | reference z is not registered to the booster",
         spectrum_title="Measured S31 beam-width fits",
-        planes_title="Reference scan planes · {frequency_GHz:.3f} GHz",
+        planes_title="Reference scan planes | {frequency_GHz:.3f} GHz",
         frequency_x_label="Reference frequency [GHz]", position_x_label="Reference scan z [cm]",
         y_label="1/e field-amplitude radius [cm]",
         reference_label_template="Reference z={z_cm:.0f} cm", mean_label="Mean used for initial guess"):
@@ -1039,8 +1039,8 @@ def _message_figure(title, message):
 
 def plot_3d_profiles(
     data, frequency_GHz=20.825, *,
-    title="{result_label} · saved frequency {frequency_GHz:.4f} GHz · weighted Q residual {relative_residual:.1%}",
-    panel_title_template="Sub-thread {thread_index} · z={z_mm:.3f} mm",
+    title="{result_label} | saved frequency {frequency_GHz:.4f} GHz | weighted Q residual {relative_residual:.1%}",
+    panel_title_template="Sub-thread {thread_index} | z={z_mm:.3f} mm",
     x_label="Radius from beam axis [cm]",
     magnitude_y_label="Local field magnitude [V/m]",
     phase_y_label="arg(Q measured / Q model) [rad]",
@@ -1097,7 +1097,7 @@ def plot_3d_profiles(
 
 def plot_3d_summary(
     data, *,
-    title="{result_label} · {n_frequencies} saved frequencies · markers show evaluated points",
+    title="{result_label} | {n_frequencies} saved frequencies | markers show evaluated points",
     x_label="Saved frequency [GHz]",
     boost_y_label="Power boost β²",
     residual_y_label="Weighted complex squared-field residual [%]",
@@ -1306,7 +1306,7 @@ def _fitplot_setup_bands(axis, config, nominal=None, *, labels=False,
 
 def plot_setup(
     data, *,
-    title="Measurement geometry · one central diameter per z",
+    title="Measurement geometry | one central diameter per z",
     x_label="z from mirror [mm]",
     mirror_label="Mirror",
     disk_label_template="Disk {disk_index}",
@@ -1321,9 +1321,9 @@ def plot_setup(
     table_length_template="{length_cm:.2f}",
     table_radius_template="{radius_cm:.2f}",
     missing_value_label="—",
-    properties_template=("{disk_count} disks · {disk_thickness_mm:g} mm thick · εᵣ = {disk_eps_r:g}\n"
+    properties_template=("{disk_count} disks | {disk_thickness_mm:g} mm thick | εᵣ = {disk_eps_r:g}\n"
                          "Disk radius {disk_radius_cm:g} cm\n"
-                         "Bead Ø {bead_diameter_mm:g} mm · εᵣ = {bead_eps_r:g}\n"
+                         "Bead Ø {bead_diameter_mm:g} mm | εᵣ = {bead_eps_r:g}\n"
                          "Saved input-power normalization: {input_power_W:g} W"),
     footnote=("Surface-to-surface gaps; +z points towards the antenna. Antenna offset is not drawn to scale. "
               "R int. is the radial integration limit."),
@@ -1478,7 +1478,7 @@ def _fitplot_draw_field(
 
 def plot_1d_diagnostic(
     data, frequency_GHz=20.825, geometry="both", *,
-    title_template="{geometry_label} · {frequency_label}",
+    title_template="{geometry_label} | {frequency_label}",
     x_label="z from mirror [mm]",
     y_label=r"$|E_T|$ [V m]",
     residual_y_label="Residual /\n‖data‖ [%]",
@@ -1524,8 +1524,8 @@ def plot_1d_diagnostic(
 
 def plot_1d_comparison(
     data, frequency_GHz=20.825, *,
-    title="Longitudinal reconstruction · compare geometry assumptions",
-    panel_title_template="{geometry_label} · {frequency_label}",
+    title="Longitudinal reconstruction | compare geometry assumptions",
+    panel_title_template="{geometry_label} | {frequency_label}",
     x_label="z from mirror [mm]",
     y_label=r"$|E_T|$ [V m]",
     true_field_label="Deconvolved field",
@@ -1680,11 +1680,11 @@ def plot_geometry_shifts(
 
 def plot_1d_field_map(
     data, geometry="both", frequency_range_GHz=None, logarithmic=False, *,
-    title_template="Deconvolved transverse field integral · {geometry_label}",
+    title_template="Deconvolved transverse field integral | {geometry_label}",
     x_label="Frequency [GHz]",
     y_label="z from mirror [mm]",
     colorbar_label=r"$|E_T(z,f)|$ [V m]",
-    logarithmic_colorbar_suffix=" · logarithmic color scale",
+    logarithmic_colorbar_suffix=" | logarithmic color scale",
     thread_label_template="T{thread_index}",
     geometry_labels=_FIT_GEOMETRY_LABELS,
     footnote=("White bands outline fitted disks; dotted outlines/lines retain nominal geometry. "
@@ -1742,13 +1742,13 @@ def plot_1d_field_map(
 
 def plot_1d_refit_comparison(
     data, previous_dir, *,
-    title="1D refits · nominal geometry versus previous fits",
-    panel_title_template="{geometry_label} · {quantity_label}",
+    title="1D refits | nominal geometry versus previous fits",
+    panel_title_template="{geometry_label} | {quantity_label}",
     x_label="Frequency [GHz]",
     boost_y_label="Power boost β²",
     residual_y_label="Relative magnitude residual [%]",
-    current_label="Refit · {current_gap_mm:.3f} mm nominal mirror gap",
-    previous_label="Previous · {previous_gap_mm:.3f} mm nominal mirror gap",
+    current_label="Refit | {current_gap_mm:.3f} mm nominal mirror gap",
+    previous_label="Previous | {previous_gap_mm:.3f} mm nominal mirror gap",
     boost_panel_label="Power boost",
     residual_panel_label="Magnitude residual",
     geometry_labels=_FIT_GEOMETRY_LABELS,
