@@ -9,13 +9,13 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 
 from .analysis_3d_plots import entry
+from .plot_text import THREAD_COLORS
 
 THRESHOLD = 0.20
 ACCEPTED_COLOR = "#18804A"
 REJECTED_COLOR = "#B33B40"
 REAL_COLOR = "#0072B2"
 IMAGINARY_COLOR = "#D55E00"
-THREAD_COLORS = ("#0072B2", "#D55E00", "#009E73")
 
 
 def _profile_prediction(position_m, parameters, coefficients):
@@ -164,7 +164,8 @@ def frequency_selection_overview(
     f = np.asarray(profiles["frequency_hz"])/1e9
     figure, quality_axis = plt.subplots(figsize=(10.5, 6.4))
     figure.subplots_adjust(left=.09, right=.98, bottom=.21, top=.80)
-    for j, color in zip((1, 2, 3), THREAD_COLORS):
+    for j in (1, 2, 3):
+        color = THREAD_COLORS[j]
         quality_axis.plot(f, metrics["q"][:, j], color=color, lw=1.15, label=f"T{j}")
     quality_axis.axhline(THRESHOLD, color="#333333", ls="--", lw=1.4,
                          label="Acceptance threshold: 0.20")

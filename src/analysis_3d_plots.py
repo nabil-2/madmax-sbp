@@ -912,7 +912,9 @@ def field_map_figures(
     observable="electric_field",
     cmap=None,
     frequencies_GHz=None,
+    show_threads=True,
 ):
+    """Horizontal midpoint-plane sections; ``show_threads=False`` omits the projected thread paths."""
     if observable not in ("electric_field", "delta_gamma"):
         raise ValueError("Choose electric_field or delta_gamma for horizontal sections.")
     reflection = observable == "delta_gamma"
@@ -950,6 +952,7 @@ def field_map_figures(
     vmax = field_map_vmax(maps, observable=observable, frequencies_GHz=frequencies) if vmax is None else float(vmax)
     if not np.isfinite(vmax) or vmax <= 0:
         raise ValueError("The field colour-scale maximum must be positive and finite.")
+    suffix = "" if show_threads else "_no_threads"
     entries = []
     for f in frequencies:
         k = at_frequency(maps, f)
@@ -968,9 +971,10 @@ def field_map_figures(
                 vmax=vmax,
                 rasterized=True,
             )
-            xy = a["xy_m"][a["thread_index"] == t] * 1000
-            ax.plot(xy[:, 0], xy[:, 1], color="#333333", lw=2.1, ls=":")
-            ax.plot(xy[:, 0], xy[:, 1], color="white", lw=1.1, ls=":")
+            if show_threads:
+                xy = a["xy_m"][a["thread_index"] == t] * 1000
+                ax.plot(xy[:, 0], xy[:, 1], color="#333333", lw=2.1, ls=":")
+                ax.plot(xy[:, 0], xy[:, 1], color="white", lw=1.1, ls=":")
             ax.add_patch(
                 Circle((0, 0), RADIUS_MM, fc="none", ec="white", lw=0.8, ls="--")
             )
@@ -1001,11 +1005,12 @@ def field_map_figures(
         if reflection:
             figure = entry(
                 fig,
-                "transverse_delta_gamma_" + f"{f:.3f}".replace(".", "p"),
+                "transverse_delta_gamma_" + f"{f:.3f}".replace(".", "p") + suffix,
                 f"Predicted reflection-change magnitude · {f:.3f} GHz",
                 "Colours show the dimensionless magnitude of the predicted bead-induced complex reflection change. "
                 "The finite-bead directional-wave response and common complex response scale are the same as in the 3D fit at this geometry; fixed endpoint-derived backgrounds are excluded. "
-                "All four horizontal thread-midpoint sections share one colour scale, path overlays and disk-radius circles. The formula is displayed throughout the sampled air region; within one bead radius of a disk it is a formal continuation rather than a realizable bead-response prediction. Physical bead-clearance constraints in the fit are unchanged.",
+                "All four horizontal thread-midpoint sections share one colour scale" + (", path overlays" if show_threads else "") + " and disk-radius circles. "
+                "The formula is displayed throughout the sampled air region; within one bead radius of a disk it is a formal continuation rather than a realizable bead-response prediction. Physical bead-clearance constraints in the fit are unchanged.",
             )
             figure.update(
                 source_array=("delta_gamma_magnitude" if "delta_gamma_magnitude" in maps else "field_proxy_V_per_m"),
@@ -1022,13 +1027,14 @@ def field_map_figures(
                 "Each panel is a horizontal section at its thread's midpoint z. "
                 + SCOPE_DESCRIPTION
                 + " "
-                "The black/white dotted overlay marks one projected x/y path; a sloped thread generally leaves this plane. "
-                "Fields are displayed on their saved air support. New full-grid results include the diffracted field beyond the disk edge; historical exports retain their original circular support. Finite-bead clearance does not restrict the unperturbed electric field. "
+                + ("The black/white dotted overlay marks one projected x/y path; a sloped thread generally leaves this plane. "
+                   if show_threads else "")
+                + "Fields are displayed on their saved air support. New full-grid results include the diffracted field beyond the disk edge; historical exports retain their original circular support. Finite-bead clearance does not restrict the unperturbed electric field. "
                 "Dashed circles mark the 150 mm disk radius. All four threads and displayed frequencies share one colour scale."
             )
             figure = entry(
                 fig,
-                "transverse_fields_" + f"{f:.3f}".replace(".", "p"),
+                "transverse_fields_" + f"{f:.3f}".replace(".", "p") + suffix,
                 f"Electric field magnitude · {f:.3f} GHz",
                 caption,
             )
@@ -1044,13 +1050,14 @@ def field_map_figures(
             entries.append(
                 entry(
                     fig,
-                    "transverse_fields_" + f"{f:.3f}".replace(".", "p"),
+                    "transverse_fields_" + f"{f:.3f}".replace(".", "p") + suffix,
                     f"Illustrative midpoint planes · {f:.3f} GHz",
                     "These are horizontal model cross-sections at each saved endpoint-pair midpoint z. "
                     + SCOPE_DESCRIPTION
                     + " "
-                    "White dotted lines show only projected x/y footprints; most points on a sloped chord lie outside this displayed plane. "
-                    "The proxy includes the saved common amplitude √|c|. Blank pixels fail the physical-air/bead-clearance support mask. Dashed circles show the 150 mm aperture. Both frequencies share one colour scale.",
+                    + ("White dotted lines show only projected x/y footprints; most points on a sloped chord lie outside this displayed plane. "
+                       if show_threads else "")
+                    + "The proxy includes the saved common amplitude √|c|. Blank pixels fail the physical-air/bead-clearance support mask. Dashed circles show the 150 mm aperture. Both frequencies share one colour scale.",
                 )
             )
     return entries
@@ -1116,22 +1123,35 @@ def reference_figure(
 def scale_factor_figure(
     a,
     *,
-    title="Scale factor applied to the boost",
+    title="{case_title} · fitted scale factor",
     x_label="Frequency [GHz]",
     y_label=r"Boost multiplier $|c_\nu|$",
+    scale_label="Common scale, T0–T3",
+    fit_bins_label_template="{fit_bin_count} quality-selected bins",
 ):
     """Plot the dimensionless multiplier used in beta_scaled² = abs(c) beta_geometry²."""
     scale = abs(a["quadratic_scale"])
+    frequency = a["frequency_hz"] / 1e9
+    use = a["eligible"].astype(bool)
     fig, ax = plt.subplots(figsize=(6.5, 3.6), layout="constrained")
-    ax.plot(a["frequency_hz"] / 1e9, scale, color=COLOR, lw=1.7)
-    ax.set(xlim=(20, 22), ylim=(0, 1.08 * scale.max()),
-           xlabel=render_text(x_label), ylabel=render_text(y_label), title=render_text(title))
+    ax.plot(frequency, scale, color=COLOR, label=render_text(scale_label))
+    ax.plot(
+        frequency[use], scale[use], "o", color="#E69F00", ms=5,
+        markeredgecolor="white", markeredgewidth=0.6, zorder=3,
+        label=render_text(fit_bins_label_template, fit_bin_count=int(use.sum())),
+    )
+    ax.set(xlim=(20, 22), ylim=(0, 1.18 * scale.max()),
+           xlabel=render_text(x_label), ylabel=render_text(y_label),
+           title=render_text(title, case_title=TITLE))
     ax.grid(alpha=0.15)
+    ax.legend(fontsize=7.8, ncol=2)
     return entry(
         fig, "boost_scale_factor", "Boost scale factor",
         "Magnitude of the saved common complex reflection-response coefficient. "
         "This dimensionless factor multiplies the geometry-only boost: beta_scaled² = |c| beta_geometry². "
-        "The corresponding field-amplitude multiplier is sqrt(|c|). No additional fit or normalization is applied.",
+        "The corresponding field-amplitude multiplier is sqrt(|c|). "
+        f"Dots mark the same {int(use.sum())} quality-selected bins as in the combined residual plot. "
+        "No additional fit or normalization is applied.",
     )
 
 

@@ -8,10 +8,10 @@ from pathlib import Path
 import hashlib
 import tomllib
 import numpy as np
-from scipy.interpolate import make_interp_spline
 from .bead_response import bead_factors
 from .analysis_band import require_analysis_band
 from .analysis_3d_inputs import load_beam
+from .julia_physics import context_for, request
 
 C = 299792458.0
 Z0 = 376.730313668
@@ -19,11 +19,13 @@ NOM_DISKS_MM = np.array([7.803, 17.656, 27.511])
 NOM_THREADS_MM = np.array([23.0835, 13.2295, 3.9015])
 
 
-def read_bank(path, verify=True):
+def read_bank(path, verify=True, exclude=()):
     path = Path(path)
     metadata = tomllib.loads((path / "manifest.toml").read_text())
     arrays = {}
     for name, spec in metadata["arrays"].items():
+        if name in exclude:
+            continue
         file = path / spec["file"]
         if verify:
             assert hashlib.sha256(file.read_bytes()).hexdigest() == spec["sha256"], name
@@ -35,7 +37,7 @@ def read_bank(path, verify=True):
 
 class ReceiveModel:
     def __init__(self, bank_path, beam_path, verify=True):
-        self.meta, self.arr = read_bank(bank_path, verify)
+        self.meta, self.arr = read_bank(bank_path, verify, exclude=("air_P",))
         a = self.arr
         self.f = a["frequencies_hz"]
         require_analysis_band(self.f, "3D propagation bank")
@@ -51,37 +53,13 @@ class ReceiveModel:
         self.B = a["basis_fields"].reshape((-1, self.n), order="F")
         self.X, self.Y = np.meshgrid(self.x, self.y, indexing="ij")
         self.aperture = (self.X**2 + self.Y**2 <= self.radius**2).ravel(order="F")
-        self.Binside = self.B[self.aperture]
-        self.inside_x = self.X.ravel(order="F")[self.aperture]
-        self.inside_y = self.Y.ravel(order="F")[self.aperture]
-        self.uniform = np.zeros(len(self.aperture))
-        self.uniform[self.aperture] = 1 / np.sqrt(sum(self.aperture))
-        self.axion_initial = self.B.conj().T @ self.uniform
         self.aperture_area_ratio = (
             sum(self.aperture) * self.area / (np.pi * self.radius**2)
         )
         self.scale = np.sqrt(2 * Z0 / self.area)
-        # Cubic interpolation is checked separately against direct Julia values.
-        self.interpolation_degree = min(3, len(self.ds) - 1)
-        if self.interpolation_degree < 1:
-            raise ValueError("A propagation bank needs at least two distances")
-        self.Pspline = make_interp_spline(
-            self.ds, np.moveaxis(a["air_P"], -1, 0), k=self.interpolation_degree, axis=0
-        )
+        context_for(self)
         self.de, self.dc = bead_factors(self.f)
         self.beam = None if beam_path is None else load_beam(beam_path)
-        self.last = None
-        self._illumination_cache = None
-
-    def air(self, distance_m):
-        if np.any(
-            (np.asarray(distance_m) < self.ds[0] - 1e-13)
-            | (np.asarray(distance_m) > self.ds[-1] + 1e-13)
-        ):
-            raise ValueError(f"Distance {distance_m} outside propagation bank")
-        out = self.Pspline(distance_m)
-        # Scalar distance: (mode,mode,f) -> (f,mode,mode).
-        return np.moveaxis(out, -1, -3)
 
     def beam_field(
         self,
@@ -109,9 +87,12 @@ class ReceiveModel:
         by = np.zeros(len(self.f))
         if source == "omc":
             indices = np.searchsorted(self.beam["frequencies_hz"], self.f)
-            if (np.any(indices >= len(self.beam["frequencies_hz"]))
-                    or not np.allclose(self.beam["frequencies_hz"][indices], self.f, rtol=0, atol=1)):
-                raise ValueError("The prepared incident beam must cover every model frequency.")
+            if np.any(indices >= len(self.beam["frequencies_hz"])) or not np.allclose(
+                self.beam["frequencies_hz"][indices], self.f, rtol=0, atol=1
+            ):
+                raise ValueError(
+                    "The prepared incident beam must cover every model frequency."
+                )
             p = self.beam["gaussian_parameters"][indices].copy()
             p[:, 1] *= width_scale
             p[:, 2:] *= center_scale
@@ -120,9 +101,9 @@ class ReceiveModel:
             if np.any(width <= 0):
                 raise ValueError("The incident Gaussian radius must be positive.")
             # A cancels in whole-plane power normalization; no aperture renormalization.
-            field = np.sqrt(2 * self.area / (np.pi * width[:, None]**2)) * np.exp(
-                -((x[None, :]-bx[:, None])**2 + (y[None, :]-by[:, None])**2)
-                / width[:, None]**2
+            field = np.sqrt(2 * self.area / (np.pi * width[:, None] ** 2)) * np.exp(
+                -((x[None, :] - bx[:, None]) ** 2 + (y[None, :] - by[:, None]) ** 2)
+                / width[:, None] ** 2
             )
         elif source == "gaussian":
             w = 0.08 * width_scale
@@ -156,24 +137,15 @@ class ReceiveModel:
             ],
             complex,
         )
-        kt = self.arr["kt_per_m"]
-        kz = np.sqrt((2 * np.pi * self.f[:, None] / C) ** 2 * eps[2] - kt[None, :] ** 2)
-        solid = np.exp(-1j * kz * 0.001)[:, :, None] * self.gram[None, :, :]
-        pzero = self.air(0.0)
-        matrices = np.stack(
-            [
-                pzero,
-                self.air(gaps[0]),
-                solid,
-                self.air(gaps[1]),
-                solid,
-                self.air(gaps[2]),
-                solid,
-                pzero,
-            ],
-            axis=1,
+        distances = [0, gaps[0], 0.001, gaps[1], 0.001, gaps[2], 0.001, 0]
+        result = request(
+            "matrices",
+            context=context_for(self),
+            epsilon=eps,
+            distances=distances,
+            relative=np.zeros((8, len(self.x), len(self.y))),
         )
-        return matrices, eps, gaps
+        return result["P"], eps, gaps
 
     def finite_bead_field(self, waves, frequency_index=None):
         # Convert BF exp(-ikd) phasor into the existing validated outgoing-h1
@@ -184,10 +156,13 @@ class ReceiveModel:
         if frequency_index is not None:
             de = de[frequency_index : frequency_index + 1]
             dc = dc[frequency_index : frequency_index + 1]
-        shape = (len(de),) + (1,) * (ep.ndim - 1)
-        squared = (
-            de.reshape(shape) * (ep * ep + em * em) + 2 * dc.reshape(shape) * ep * em
-        )
+        squared = request(
+            "bead_q",
+            inward=em.reshape((len(de), -1)),
+            outward=ep.reshape((len(de), -1)),
+            delta_e=de,
+            delta_c=dc,
+        )["squared"].reshape(ep.shape)
         total = ep + em
         root = np.sqrt(squared)
         # Choose the square-root branch locally nearest the unperturbed total

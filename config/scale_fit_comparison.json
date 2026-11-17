@@ -1,0 +1,882 @@
+{
+  "scope": "Matched nominal-derived geometry searches, both scale policies; historical search and data-policy controls.",
+  "default_scale_fit_stage": "after_geometry",
+  "fit_frequency_count": 23,
+  "evaluated_frequency_count": 401,
+  "retained_measurement_points": 330,
+  "input_fingerprints": {
+    "data/3d/measurement_inputs.npz": "78491818cc14b17c42c89fb2ba3b34c45fb043fe75274ca4dd27f6327532a841",
+    "data/3d/beam_prior.npz": "0e338cad98cd1b722a54a2273f4e6d4a4fb4a79bcfd4c8d2e4122d075af92f77",
+    "data/3d/bank_fit/manifest.toml": "647820ec7bba788a9a5030c45ec79eb16624b4a459319fcbb82d00c12c2a4ad5",
+    "data/3d/bank_full401/manifest.toml": "0c61743c7e39e672b9071f9468c47fd0715e504559b2c1de24d10aaa4c16f726",
+    "config/disk_surfaces/manifest.json": "fc3875d3b6e5f0d77f7393547e1ea0ed96395d0611ab769e509de3469dc2bafa"
+  },
+  "matched_measurements_background_beam_basis_mask_and_nominal_starts": true,
+  "results": {
+    "profiled": {
+      "geometry_fit_relative_rms": 0.29765836906755677,
+      "unscaled_relative_rms": 1.008581197431815,
+      "scaled_relative_rms": 0.29765836906755677,
+      "peak_beta2": 616.9732722793448,
+      "peak_frequency_GHz": 20.825,
+      "beta2_20p825": 616.9732722793448,
+      "unscaled_beta2_20p825": 25.699777289279773,
+      "iterations": 314,
+      "starts": 3,
+      "search": {
+        "policy": "Nominal first, deterministic nominal-derived proposals, lowest converged residual",
+        "seed": 20261116,
+        "samples": 64,
+        "restarts": 2,
+        "selected_start": 2,
+        "loss_tie_tolerance": 1e-08,
+        "minimum_converged_loss": 0.08860050467595784,
+        "nominal_parameters": [
+          0.0,
+          0.0,
+          0.0,
+          0.0018324466666666665,
+          -0.0007977094709321282,
+          -0.0010753444444444435,
+          0.00939364668878879,
+          0.01515427777777778,
+          0.022055615516433133,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "coarse_evaluations": 81,
+        "candidate_pool_sha256": "a079de262ddbea88fd47912338976cf793f49ebaa2ff470b44f89aa70183453c",
+        "starts": [
+          {
+            "initial_parameters": [
+              0.0,
+              0.0,
+              0.0,
+              0.0018324466666666665,
+              -0.0007977094709321282,
+              -0.0010753444444444435,
+              0.00939364668878879,
+              0.01515427777777778,
+              0.022055615516433133,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "success": true,
+            "message": "Optimization terminated successfully",
+            "loss": 0.12489550935413184,
+            "parameters": [
+              -0.4462854685242483,
+              1.5537145314757494,
+              1.941009332635932,
+              -1.4632584334204188,
+              0.1572947560520988,
+              -5.0,
+              5.0,
+              5.0,
+              -1.9232797884977049,
+              -0.01458264857002282,
+              -0.03373632894089267,
+              0.4730725525911729,
+              0.41179811963402346,
+              2.0,
+              2.0,
+              1.9999999999999998,
+              0.42437879630777675
+            ],
+            "iterations": 106,
+            "evaluations": 1930
+          },
+          {
+            "initial_parameters": [
+              0.35436926130205393,
+              -0.25975534692406654,
+              0.5978083172813058,
+              2.185049145134398,
+              -3.869602961486523,
+              -1.8256997860085276,
+              2.8300982781961856,
+              0.4510149786831008,
+              -2.4512132584731487,
+              -0.9536259412765503,
+              -0.9536259412765503,
+              1.5349404372274875,
+              1.5349404372274875,
+              -1.4402693018317223,
+              -1.4402693018317223,
+              1.4358084093779326,
+              1.4358084093779326
+            ],
+            "success": true,
+            "message": "Optimization terminated successfully",
+            "loss": 0.12203072977825014,
+            "parameters": [
+              -0.007400418302394192,
+              0.12967583546660744,
+              -0.45569277439613826,
+              0.9394183006385037,
+              -1.7522655964874556,
+              -5.0,
+              4.999999999999999,
+              -4.999999999999998,
+              5.0,
+              -2.0,
+              -2.0,
+              1.4636043989702467,
+              2.0,
+              -1.9114656140062833,
+              -0.844649817284968,
+              2.0,
+              -1.03608273338741
+            ],
+            "iterations": 112,
+            "evaluations": 2021
+          },
+          {
+            "initial_parameters": [
+              0.0,
+              0.0,
+              0.0,
+              0.0018324466666666665,
+              -0.0007977094709321282,
+              -0.0010753444444444435,
+              0.00939364668878879,
+              0.01515427777777778,
+              0.022055615516433133,
+              1.8,
+              1.8,
+              -1.8,
+              -1.8,
+              -1.8,
+              -1.8,
+              -1.8,
+              -1.8
+            ],
+            "success": true,
+            "message": "Optimization terminated successfully",
+            "loss": 0.08860050467595784,
+            "parameters": [
+              0.1571007493179975,
+              0.20349718206370174,
+              -0.6209902354699375,
+              1.8954517470600445,
+              -3.1683377063372693,
+              -1.1986429185308167,
+              5.0,
+              -5.0,
+              4.167533050784926,
+              2.0,
+              2.0,
+              -2.0,
+              -2.0,
+              -2.0,
+              -2.0,
+              -2.0,
+              0.22799953438589365
+            ],
+            "iterations": 96,
+            "evaluations": 1731
+          }
+        ]
+      },
+      "fit_seconds": 2964.726695147925,
+      "fit_timing": "Sum of recorded local-fit and screening times; refinements ran on independent nodes",
+      "start": "Nominal geometry with deterministic nominal-derived exploration",
+      "gaps_mm": [
+        7.960100749317998,
+        8.899396432745704,
+        8.030512582466361
+      ],
+      "disk_slopes_mrad": [
+        [
+          1.8954517470600445,
+          -3.1683377063372693
+        ],
+        [
+          -1.1986429185308167,
+          5.0
+        ],
+        [
+          -5.0,
+          4.167533050784926
+        ]
+      ],
+      "thread_endpoint_z_mm": [
+        [
+          34.011,
+          34.011
+        ],
+        [
+          21.0835,
+          21.0835
+        ],
+        [
+          11.2295,
+          11.2295
+        ],
+        [
+          1.9015,
+          4.129499534385894
+        ]
+      ],
+      "feasible": true,
+      "minimum_bead_surface_clearance_mm": 0.00020919581788914066
+    },
+    "after_geometry": {
+      "geometry_fit_relative_rms": 0.9802430768307232,
+      "unscaled_relative_rms": 0.9802430768307232,
+      "scaled_relative_rms": 0.5570974182452407,
+      "peak_beta2": 69.75308217654838,
+      "peak_frequency_GHz": 20.905,
+      "beta2_20p825": 59.694190521949814,
+      "unscaled_beta2_20p825": 1.927794466417597,
+      "iterations": 315,
+      "starts": 3,
+      "search": {
+        "policy": "Nominal first, deterministic nominal-derived proposals, lowest converged residual",
+        "seed": 20261116,
+        "samples": 64,
+        "restarts": 2,
+        "selected_start": 1,
+        "loss_tie_tolerance": 1e-08,
+        "minimum_converged_loss": 0.9608764896745631,
+        "nominal_parameters": [
+          0.0,
+          0.0,
+          0.0,
+          0.0018324466666666665,
+          -0.0007977094709321282,
+          -0.0010753444444444435,
+          0.00939364668878879,
+          0.01515427777777778,
+          0.022055615516433133,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "coarse_evaluations": 81,
+        "candidate_pool_sha256": "a079de262ddbea88fd47912338976cf793f49ebaa2ff470b44f89aa70183453c",
+        "starts": [
+          {
+            "initial_parameters": [
+              0.0,
+              0.0,
+              0.0,
+              0.0018324466666666665,
+              -0.0007977094709321282,
+              -0.0010753444444444435,
+              0.00939364668878879,
+              0.01515427777777778,
+              0.022055615516433133,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "success": true,
+            "message": "Optimization terminated successfully",
+            "loss": 0.9608945502587372,
+            "parameters": [
+              -0.5107222987250113,
+              1.4892777012749892,
+              1.2729305091458658,
+              -0.3887226338491072,
+              1.0256982683820925,
+              0.0014206317536057812,
+              0.31570584649078537,
+              -5.0,
+              5.0,
+              -0.038156432660323376,
+              -1.3401224289189708,
+              -0.015242858084975348,
+              -0.005453539879315163,
+              2.0,
+              1.8542400835808728,
+              -0.18768612094367249,
+              -0.4096189960506212
+            ],
+            "iterations": 99,
+            "evaluations": 1801
+          },
+          {
+            "initial_parameters": [
+              0.08464429553985381,
+              -0.261257712082827,
+              -0.3170779437706028,
+              3.112467812790038,
+              -1.6143210452454295,
+              -1.0970870814227138,
+              1.1629846949781157,
+              3.721484858383409,
+              2.705823078624252,
+              -1.7697467102982922,
+              -1.7697467102982922,
+              0.006887039658311991,
+              0.006887039658311991,
+              1.6928794061736059,
+              1.6928794061736059,
+              -1.2718084998049148,
+              -1.2718084998049148
+            ],
+            "success": true,
+            "message": "Optimization terminated successfully",
+            "loss": 0.9608764896745631,
+            "parameters": [
+              -0.5109349624839886,
+              1.4890650375160113,
+              1.3144478910306663,
+              -0.45500026794880505,
+              0.7518997156645608,
+              0.5980560407826224,
+              2.674188790944939,
+              -4.999999999999966,
+              5.0,
+              0.0033790696392745076,
+              -1.2986209303607232,
+              -0.01722712898440006,
+              -0.011142922279287211,
+              2.0,
+              2.0,
+              -0.5363859922325849,
+              -0.15943788006951468
+            ],
+            "iterations": 126,
+            "evaluations": 2272
+          },
+          {
+            "initial_parameters": [
+              -0.21759754683379634,
+              -1.005663101004371,
+              -1.9853691513562959,
+              1.9451223270601712,
+              1.6584765726842579,
+              -1.1614227353385722,
+              -0.22054496974671767,
+              -1.697657520887675,
+              -0.1321297487872347,
+              -0.2324022027267506,
+              -0.2324022027267506,
+              0.8953098725804353,
+              0.8953098725804353,
+              0.6964214095360063,
+              0.6964214095360063,
+              -0.022727084154039647,
+              -0.022727084154039647
+            ],
+            "success": true,
+            "message": "Optimization terminated successfully",
+            "loss": 0.9612801507362393,
+            "parameters": [
+              -0.5108111745702643,
+              1.4891888254297352,
+              1.2950898953758603,
+              -0.17007450907153412,
+              1.0182263096155064,
+              -1.8435121823030851,
+              0.3776313023161703,
+              -4.999999999999995,
+              4.999999999999991,
+              -0.48335974558683853,
+              0.785301879612649,
+              0.6343195678730392,
+              0.852249700129984,
+              1.5240697794876656,
+              1.999999999999999,
+              -0.2363158581779133,
+              -0.41043957094423383
+            ],
+            "iterations": 90,
+            "evaluations": 1642
+          }
+        ]
+      },
+      "fit_seconds": 2718.588415453094,
+      "fit_timing": "Sum of recorded local-fit and screening times; refinements ran on independent nodes",
+      "start": "Nominal geometry with deterministic nominal-derived exploration",
+      "gaps_mm": [
+        7.292065037516012,
+        10.852999999999998,
+        8.680382853514658
+      ],
+      "disk_slopes_mrad": [
+        [
+          -0.45500026794880505,
+          0.7518997156645608
+        ],
+        [
+          0.5980560407826224,
+          2.674188790944939
+        ],
+        [
+          -4.999999999999966,
+          5.0
+        ]
+      ],
+      "thread_endpoint_z_mm": [
+        [
+          32.014379069639276,
+          30.71237906963928
+        ],
+        [
+          23.066272871015602,
+          23.072357077720714
+        ],
+        [
+          15.2295,
+          15.2295
+        ],
+        [
+          3.3651140077674153,
+          3.7420621199304853
+        ]
+      ],
+      "feasible": true,
+      "minimum_bead_surface_clearance_mm": -2.220446049250313e-16
+    }
+  },
+  "fixed_geometry_cases": [
+    {
+      "case": "01_legacy_reproduction",
+      "raw_rms_35": 1.0091333560680964,
+      "post_rms_35": 0.3585023036038021,
+      "raw_rms_23": 1.0110217316908003,
+      "post_rms_23": 0.2971390455248619,
+      "phase_only_rms_23": 0.913913858099442,
+      "beta_geometry_20p825": 22.415095195759108,
+      "beta_scaled_20p825": 508.00734675745207,
+      "c_20p825": [
+        -9.711945795418117,
+        -20.477257569908318
+      ],
+      "median_abs_c_23": 11.335950714843623,
+      "seconds": 31.27586866694037,
+      "description": "Historical model and beam; reproduced saved result"
+    },
+    {
+      "case": "02_legacy_new_beam",
+      "raw_rms_35": 1.0091302619081983,
+      "post_rms_35": 0.35855810100519103,
+      "raw_rms_23": 1.0110392462975444,
+      "post_rms_23": 0.29700472553939244,
+      "phase_only_rms_23": 0.9137438696701711,
+      "beta_geometry_20p825": 22.418014128786215,
+      "beta_scaled_20p825": 506.8807726331157,
+      "c_20p825": [
+        -9.690320045340062,
+        -20.42862957261014
+      ],
+      "median_abs_c_23": 11.346981089513253,
+      "seconds": 36.57412956596818,
+      "description": "Historical model, current single-plane beam"
+    },
+    {
+      "case": "03_native_stack_legacy_readout",
+      "raw_rms_35": 1.01179943476429,
+      "post_rms_35": 0.36473024008335136,
+      "raw_rms_23": 1.0118377574968185,
+      "post_rms_23": 0.3076358072391192,
+      "phase_only_rms_23": 0.9140871381412302,
+      "beta_geometry_20p825": 22.411908144450347,
+      "beta_scaled_20p825": 506.4814927460324,
+      "c_20p825": [
+        -8.860574616302427,
+        -20.78928792817054
+      ],
+      "median_abs_c_23": 11.230569954885386,
+      "seconds": 256.99785265291575,
+      "description": "Native stack with historical field readout"
+    },
+    {
+      "case": "04_native_direct_old_policy",
+      "raw_rms_35": 1.0091128028845158,
+      "post_rms_35": 0.3589461452860863,
+      "raw_rms_23": 1.011016814528646,
+      "post_rms_23": 0.29739020152244877,
+      "phase_only_rms_23": 0.9140170271733219,
+      "beta_geometry_20p825": 22.411908144450347,
+      "beta_scaled_20p825": 508.1826921648999,
+      "c_20p825": [
+        -9.661738732944835,
+        -20.513205692102773
+      ],
+      "median_abs_c_23": 11.37776004495057,
+      "seconds": 270.693944296916,
+      "description": "Current native direct fields, historical 324-point policy"
+    },
+    {
+      "case": "05_native_old_beam",
+      "raw_rms_35": 1.0091159895055497,
+      "post_rms_35": 0.3588937810694042,
+      "raw_rms_23": 1.0109994676207368,
+      "post_rms_23": 0.2975281727999617,
+      "phase_only_rms_23": 0.9141864953994431,
+      "beta_geometry_20p825": 22.408997798227624,
+      "beta_scaled_20p825": 509.31029664194944,
+      "c_20p825": [
+        -9.683136770272458,
+        -20.562003687607245
+      ],
+      "median_abs_c_23": 11.366707673569021,
+      "seconds": 271.82680231600534,
+      "description": "Current physics with historical beam"
+    },
+    {
+      "case": "06_native_all_points_old_geometry",
+      "raw_rms_35": 1.0090745755179453,
+      "post_rms_35": 0.3671369018513732,
+      "raw_rms_23": 1.0109917878217862,
+      "post_rms_23": 0.30077473571167873,
+      "phase_only_rms_23": 0.9142159959407007,
+      "beta_geometry_20p825": 22.411908144450347,
+      "beta_scaled_20p825": 508.35080596195144,
+      "c_20p825": [
+        -9.653919188583698,
+        -20.52517657221137
+      ],
+      "median_abs_c_23": 11.357092003853268,
+      "seconds": 273.55810567794833,
+      "description": "Current pipeline at historical geometry, all 330 points"
+    },
+    {
+      "case": "07_native_all_points_current_geometry",
+      "raw_rms_35": 2.2747587215826566,
+      "post_rms_35": 0.6197792371878524,
+      "raw_rms_23": 0.9802522890862018,
+      "post_rms_23": 0.579456081863273,
+      "phase_only_rms_23": 0.9332651594948281,
+      "beta_geometry_20p825": 1.9868492427137199,
+      "beta_scaled_20p825": 59.02249829460584,
+      "c_20p825": [
+        -29.28822570601439,
+        -4.9679774159438415
+      ],
+      "median_abs_c_23": 16.55767628034517,
+      "seconds": 274.43412556895055,
+      "description": "Current pipeline at previous nominal-only unit-scale geometry, all 330 points"
+    }
+  ],
+  "historical_geometry_source": "outputs/3d_fixed_endpoints/export/disk_tilts_threads.npz; source revision f909222 reproduced before ablation.",
+  "conclusions": [
+    "Historical best-of-three versus current single nominal start was an unequal search comparison; both production modes now use the same nominal-derived three-start budget.",
+    "Keeping the six flagged samples changes the accepted set from 35 to 23 frequencies and can move the optimized boost even though fixed-geometry boost hardly changes.",
+    "Current physics reproduces historical boost at fixed geometry; restoring historical data policy in a diagnostic refinement gives peak 507.66.",
+    "Production candidates are selected only by their response residual; historical fitted geometry and target boost are excluded from candidate generation.",
+    "Both modes remain local constrained fits; pointwise bands exclude geometry/model uncertainty."
+  ],
+  "optimizer": {
+    "method": "SLSQP",
+    "eps": 0.0001,
+    "ftol": 1e-08,
+    "maxiter": 180,
+    "starts": 3,
+    "initial": "Nominal reference; two screened nominal-derived restarts",
+    "search_seed": 20261116,
+    "sobol_samples": 64,
+    "thread_sign_proposals": 16,
+    "candidate_pool_sha256": "a079de262ddbea88fd47912338976cf793f49ebaa2ff470b44f89aa70183453c"
+  },
+  "validation": {
+    "legacy_saved_templates": "Reproduced to relative tolerance 2e-8",
+    "objective_decomposition": "Verified numerically",
+    "both_nominal_starts": "identical",
+    "after_geometry_dense_checks": "passed",
+    "profiled_dense_checks": "passed",
+    "cpu_tests_passed": 43,
+    "cpu_gpu_only_skips": 1,
+    "strict_documentation_build": "passed",
+    "rendered_comparison_figures": 13,
+    "matched_nominal_derived_candidate_pool": true
+  },
+  "historical_geometry_current_physics_full_spectrum": {
+    "peak_beta2": 508.35080596195,
+    "peak_frequency_GHz": 20.825
+  },
+  "result_files": {
+    "data/3d/scale_comparison/after_geometry/conditional_bands.npz": "4e5ddce596346e4c614d8c183f65cce22272535689ec6e345f9c3acc13dfb96d",
+    "data/3d/scale_comparison/after_geometry/longitudinal_field_integrals.npz": "72ae3e9a7b166991cb2e91a5507a9c4dfa1ec63f06548e24c12e6ea8c832a74a",
+    "data/3d/scale_comparison/after_geometry/field_maps.npz": "af0fd57ce0e26940fa65cb6d186f9aed8abcf59111d56ef0b800cffb3a94dc9e",
+    "data/3d/scale_comparison/after_geometry/disk_tilts_threads.npz": "de82e79bbc6dea138f83705b03ba05898498f36b2e682f63d90b61921ab218bf",
+    "data/3d/scale_comparison/after_geometry/disk_tilts_threads.json": "e816d1c67158b62c2d7af75109a44ed1d8b20b24ecb0b22a32d2428082b35284",
+    "data/3d/scale_comparison/after_geometry/field_maps.json": "5f4f264228096eb0507434d00d5e12aebd76f704ce6fefa438254662d020fc02",
+    "data/3d/scale_comparison/after_geometry/run_manifest.json": "dde2b80bf023a8f3b1eec66887bbac6d9541aa3ad9824a3e3d0525166854e0e9",
+    "data/3d/scale_comparison/profiled/conditional_bands.npz": "784262f1dcfd953cd13ccecc5a02b93f979d23f1ce66cd74dc610417cd2d783d",
+    "data/3d/scale_comparison/profiled/longitudinal_field_integrals.npz": "1e36f92f47a19a9effaac6e300b0728833392ae6bbb1be921266b1d57e6ea114",
+    "data/3d/scale_comparison/profiled/field_maps.npz": "9291b23918b2c976a64bb971322dc3f6207d6d120df17010251fbe8a279481ad",
+    "data/3d/scale_comparison/profiled/disk_tilts_threads.npz": "9ae63a1d3006291c31ceebe34af98a9e7e64f61b354b1bd857608d705333abfb",
+    "data/3d/scale_comparison/profiled/disk_tilts_threads.json": "2432d061a61d88bf4ed6ee5f857373e23bc52b9eaddc4a9cae3469cc9d5b6eb3",
+    "data/3d/scale_comparison/profiled/field_maps.json": "9e667c3be2ea23c320e5f4f33d7094dcb35db39fbf058b0ef3f34f839c9b2867",
+    "data/3d/scale_comparison/profiled/run_manifest.json": "b99d7585770825bc15b6922fecc8d708b61d6d7918eb2c2966dcc7c04593cac9",
+    "data/3d/scale_comparison/nominal_only_profiled/disk_tilts_threads.npz": "ebc7ad52d2a6989505c4732e78380641d4f016b6a8664d0c90297d79d3682034",
+    "data/3d/scale_comparison/nominal_only_profiled/disk_tilts_threads.json": "628812ed042b24f08441ba8f654bd541410d0e5732bbce35205d7d0b3bd37f34",
+    "data/3d/scale_comparison/nominal_only_profiled/run_manifest.json": "0abcd76f8e2657cc1ece19d8d8ba09b586a1438e94ab903addf7b341ebb23893",
+    "data/3d/scale_comparison/historical_geometry_current_physics/disk_tilts_threads.npz": "9fee745d738be8198a0c69ab132f816f0e9500a9db0aded9ed55ee7a79555fe1",
+    "data/3d/scale_comparison/historical_geometry_current_physics/disk_tilts_threads.json": "219c47d8d573ef406d4ea0be51f36f70c587a5735bd8535d54c2c7f969bc66f9"
+  },
+  "optimizer_history": {
+    "historical_converged_starts": 3,
+    "historical_selected_start": "start_2",
+    "current_production_starts_per_mode": 3,
+    "current_production_start": "Nominal reference with two nominal-derived restarts",
+    "historical_geometry_current_profiled_loss": 0.09046544164243019,
+    "nominal_start_profiled_final_loss": 0.12489550935413184,
+    "implication": "The previous nominal-only profiled fit was trapped in a worse basin. Broader nominal-derived search recovers the historical resonance frequency with current physics and data.",
+    "improved_profiled_final_loss": 0.08860050467595784
+  },
+  "previous_nominal_only_results": {
+    "profiled": {
+      "geometry_fit_relative_rms": 0.35340558761022983,
+      "unscaled_relative_rms": 1.0492898856533208,
+      "scaled_relative_rms": 0.35340558761022983,
+      "peak_beta2": 335.3960827335805,
+      "peak_frequency_GHz": 20.76,
+      "beta2_20p825": 137.41217620778983,
+      "unscaled_beta2_20p825": 13.969687438529787,
+      "iterations": 106,
+      "fit_seconds": 988.4752835260006,
+      "start": "Nominal geometry",
+      "gaps_mm": [
+        7.356714531475752,
+        10.852999999999994,
+        9.242294801160185
+      ],
+      "disk_slopes_mrad": [
+        [
+          -1.4632584334204188,
+          0.1572947560520988
+        ],
+        [
+          -5.0,
+          5.0
+        ],
+        [
+          5.0,
+          -1.9232797884977049
+        ]
+      ],
+      "thread_endpoint_z_mm": [
+        [
+          31.99641735142998,
+          31.97726367105911
+        ],
+        [
+          23.556572552591174,
+          23.495298119634025
+        ],
+        [
+          15.2295,
+          15.2295
+        ],
+        [
+          5.9014999999999995,
+          4.3258787963077765
+        ]
+      ],
+      "feasible": true,
+      "minimum_bead_surface_clearance_mm": 0.00019050676127618793
+    },
+    "after_geometry": {
+      "geometry_fit_relative_rms": 0.9802522890862011,
+      "unscaled_relative_rms": 0.9802522890862011,
+      "scaled_relative_rms": 0.5794560818632729,
+      "peak_beta2": 70.73859220149,
+      "peak_frequency_GHz": 20.905,
+      "beta2_20p825": 59.02249829460587,
+      "unscaled_beta2_20p825": 1.9868492427137279,
+      "iterations": 99,
+      "fit_seconds": 818.2978151639691,
+      "start": "Measured nominal central positions and nominal disk slopes",
+      "gaps_mm": [
+        7.292277701274989,
+        10.853,
+        8.638652807870876
+      ],
+      "disk_slopes_mrad": [
+        [
+          -0.3887226338491072,
+          1.0256982683820925
+        ],
+        [
+          0.0014206317536057812,
+          0.31570584649078537
+        ],
+        [
+          -5.0,
+          5.0
+        ]
+      ],
+      "thread_endpoint_z_mm": [
+        [
+          31.97284356733968,
+          30.670877571081032
+        ],
+        [
+          23.068257141915026,
+          23.078046460120685
+        ],
+        [
+          15.2295,
+          15.083740083580873
+        ],
+        [
+          3.7138138790563273,
+          3.491881003949379
+        ]
+      ],
+      "feasible": true,
+      "minimum_bead_surface_clearance_mm": 6.661338147750939e-16
+    }
+  },
+  "historical_controls": {
+    "historical_seed_control": {
+      "success": true,
+      "message": "Optimization terminated successfully",
+      "iterations": 58,
+      "initial_loss": 0.09046544164243019,
+      "final_loss": 0.08819095094458121,
+      "parameters": [
+        0.1433481088779361,
+        0.21479549997274996,
+        -0.607641526643936,
+        1.803998954207447,
+        -3.0194341041348878,
+        -0.9828707681349008,
+        5.0,
+        -5.0,
+        4.139427790146211,
+        2.0,
+        2.0,
+        -2.0,
+        -2.0,
+        -2.0,
+        -2.0,
+        2.0,
+        -1.035812708193275
+      ],
+      "scale_fit_stage": "profiled",
+      "start_name": "Historical fitted geometry; diagnostic only",
+      "seconds": 532.6342731500044,
+      "backend": {
+        "backend": "cuda",
+        "device": "NVIDIA A100 80GB PCIe",
+        "threads": 16
+      },
+      "peak_frequency_GHz": 20.825,
+      "peak_beta2": 625.7301220346463,
+      "post_rms": 0.29696961283030493
+    },
+    "historical_policy_control": {
+      "success": true,
+      "message": "Optimization terminated successfully",
+      "iterations": 12,
+      "initial_loss": 0.12884233521574023,
+      "final_loss": 0.12883518191536533,
+      "parameters": [
+        0.11900468310164881,
+        0.2544133212711823,
+        -0.6176465768911863,
+        2.560350932330123,
+        -2.33266570135558,
+        0.4311591546704532,
+        5.0,
+        -5.0,
+        4.871339089379638,
+        2.0,
+        2.0,
+        -2.0,
+        -2.0,
+        -2.0,
+        -1.8871343378908711,
+        2.0,
+        -1.0225819427045808
+      ],
+      "scale_fit_stage": "profiled",
+      "start_name": "Historical fitted geometry; historical 324-point/35-frequency policy; diagnostic only",
+      "seconds": 184.2137962540146,
+      "backend": {
+        "backend": "cuda",
+        "device": "NVIDIA A100 80GB PCIe",
+        "threads": 16
+      },
+      "peak_frequency_GHz": 20.825,
+      "peak_beta2": 507.6600842451082,
+      "post_rms": 0.35893618083910867
+    },
+    "forward_model_multiple_geometries": [
+      {
+        "geometry": "historical_best",
+        "template_relative_L2": 0.007260741501049193,
+        "median_aligned_template_error": 0.006166676921103776,
+        "maximum_aligned_template_error": 0.006377063329458861,
+        "old_scaled_boost_20p825": 508.0073467574508,
+        "new_scaled_boost_20p825": 509.31029664194864,
+        "old_pooled": 0.35850230360380186,
+        "new_pooled": 0.35889378106940434
+      },
+      {
+        "geometry": "historical_nominal_only",
+        "template_relative_L2": 0.02713742917224551,
+        "median_aligned_template_error": 0.017021117462454535,
+        "maximum_aligned_template_error": 0.06063923914843519,
+        "old_scaled_boost_20p825": 141.83262883759596,
+        "new_scaled_boost_20p825": 141.2151559685749,
+        "old_pooled": 0.38433716090111836,
+        "new_pooled": 0.3877296887579452
+      },
+      {
+        "geometry": "current_nominal_only",
+        "template_relative_L2": 0.01956421622362431,
+        "median_aligned_template_error": 0.004500599278388536,
+        "maximum_aligned_template_error": 0.05622709040065315,
+        "old_scaled_boost_20p825": 138.3276977088266,
+        "new_scaled_boost_20p825": 137.72364324971565,
+        "old_pooled": 0.40469281132267715,
+        "new_pooled": 0.40434577484083895
+      },
+      {
+        "geometry": "nominal",
+        "template_relative_L2": 0.004218764824259364,
+        "median_aligned_template_error": 0.0017024042067174169,
+        "maximum_aligned_template_error": 0.007959339026646726,
+        "old_scaled_boost_20p825": 405.8576803048079,
+        "new_scaled_boost_20p825": 406.3861855790438,
+        "old_pooled": 0.6689970653858988,
+        "new_pooled": 0.6686935192411383
+      }
+    ],
+    "historical_nominal_only_beta2_20p825": 141.83262883759596,
+    "current_nominal_only_beta2_20p825": 137.41217620778983,
+    "historical_nominal_only_geometry_current_evaluation_peak": 140.84669655961318,
+    "data_policy": {
+      "historical": {
+        "retained_samples": 324,
+        "fit_frequencies": 35,
+        "exclude_transients": true
+      },
+      "current": {
+        "retained_samples": 330,
+        "fit_frequencies": 23,
+        "exclude_transients": false
+      }
+    }
+  }
+}

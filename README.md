@@ -15,8 +15,9 @@ Open [sbp_verification.ipynb](sbp_verification.ipynb) and run it from top to bot
 Measurement analysis notebooks:
 
 - [sbp_1d_analysis.ipynb](sbp_1d_analysis.ipynb): original measurement and 1D plot sequence.
-- [sbp_3d_analysis.ipynb](sbp_3d_analysis.ipynb): disk and thread full-tilt analysis,
-  using the original full-tilt report figures.
+- [sbp_3d_analysis_historical.ipynb](sbp_3d_analysis_historical.ipynb): archived historical 3D analysis.
+- [sbp_3d_analysis_scale_during.ipynb](sbp_3d_analysis_scale_during.ipynb): current 3D analysis with the scale fitted during geometry optimization.
+- [sbp_3d_analysis_scale_after.ipynb](sbp_3d_analysis_scale_after.ipynb): current 3D analysis with the scale fitted after geometry optimization.
 
 For measurement preparation and acquisition:
 
@@ -254,7 +255,9 @@ plots/
     both/{fits,fields}/                   # selected GEOMETRY
     geometry_comparison/{fits,geometry,boost,history,residuals}/
     full_bead_comparison/both/
-  3d/full_tilt/
+  3d/analysis_historical/
+  3d/analysis_scale_during/
+  3d/analysis_scale_after/
     measurement/{raw,incident_beam}/
     boost/
     profiles/
@@ -321,7 +324,7 @@ raw 20–22 GHz data and 100 Monte Carlo draws per retained frequency. The exist
 1D analysis pipeline runs after our transverse reconstruction and shared geometry
 fit. The optional recompute cell remains disabled so that reopening the notebook
 does not launch another fit. The updated loader rejects results from the earlier
-backend. The 3D analysis and its saved figures were not rerun.
+backend. The 3D rerun is described below.
 
 The measurement rerun was performed on a compute node, with four geometry cases
 in parallel and eight Julia threads per case. Its local run manifest is
@@ -330,11 +333,34 @@ in parallel and eight Julia threads per case. Its local run manifest is
 
 ## 3D analysis with disk and thread tilts
 
-Open [sbp_3d_analysis.ipynb](sbp_3d_analysis.ipynb). Its **29 rendered plots** include
+The full 3D reports use the same plot sequence with separate saved datasets:
+
+| Notebook | Dataset |
+|---|---|
+| [Historical](sbp_3d_analysis_historical.ipynb) | Archived best-of-three fit, 324 samples, 35 selected frequencies, historical six-profile beam and physics. |
+| [Scale during](sbp_3d_analysis_scale_during.ipynb) | Current three-start geometry search with the complex scale fitted at every trial geometry. |
+| [Scale after](sbp_3d_analysis_scale_after.ipynb) | Current three-start geometry search with unit scale during fitting and the complex scale fitted afterwards. |
+
+Both current cases retain 330 samples and select 23 frequencies. The original
+`sbp_3d_analysis.ipynb` has been renamed to the historical report. All three
+embed their rendered plots and read their own input/geometry/field snapshots;
+opening them does not refit the beam or geometry. Raw measurement views are
+shared because the underlying acquisition is the same. Each report exports to
+its own `plots/3d/analysis_CASE/` directory. Dataset paths and provenance are in
+`config/analysis_3d_notebooks.json`.
+
+[The scale-fit comparison notebook](sbp_3d_scale_comparison.ipynb) overlays both
+current procedures, with matching input checks, boost curves, complex residuals,
+scales, fitted geometry, field maps and an advantages/disadvantages table.
+Its two fits use the **same nominal reference and search budget**: a nominal
+local fit followed by two refinements of screened, nominal-derived proposals.
+Each policy selects by its own residual, without using a target boost or saved
+historical geometry. The full reports'
+rendered plots include
 boost curves, raw measurement spectra and dB traces, the actual incident-beam profile,
 frequency-selection diagnostics, complex chord fits and backgrounds, field
 spectra/maps, nominal/fitted geometry, spatial residuals and the full-pull
-comparison. Each plot cell exports PNG/PDF under `plots/3d/full_tilt/`, with
+comparison. Each plot cell exports PNG/PDF under its case-specific folder, with
 editable labels in the notebook. Embedded PNG outputs also work during headless
 execution; large measurements, banks and plot exports remain excluded from Git.
 
@@ -342,23 +368,28 @@ The likelihood uses measured **complex S22 samples directly**, at their actual
 recorded x/y and fitted z. It fits three disk shifts, two slopes per disk and two
 endpoint heights per straight thread: **17 shared geometry parameters**. Each
 thread's complex linear background is fitted only to its first and last
-five valid points and held fixed. Per frequency the geometry fit solves only
-for one common complex response coefficient. The original Gaussian quality
-diagnostic and 35-bin frequency selection remain unchanged; their nuisance
-offset/slope are never used as the physical background. Boost follows from the model's receive
-coupling multiplied by the magnitude of that coefficient. It is not fitted as
+five valid points and held fixed. By default the geometry fit uses **cν = 1** throughout;
+only after all geometry parameters are fixed does a separate least-squares
+step fit one complex coefficient per frequency. The explicit alternative
+`profiled` recalculates that coefficient analytically at every trial geometry.
+Both options report the final scale and scaled boost; they generally select
+different geometries because their optimization objectives differ. The Gaussian quality diagnostic currently selects
+23 frequencies with all 330 raw points retained; its nuisance offset/slope are
+never used as the physical background. Boost follows from the model's receive
+coupling multiplied by the magnitude of the post-fit coefficient. It is not fitted as
 an independent spectral curve.
 
 - `src/analysis_3d_inputs.py`: raw run → unchanged measured S22, profile diagnostics,
   selected-frequency mask; raw S31 scan → single-plane Gaussian incident beam.
-- `src/receive_field.py`, `src/tilted_disks.py`: native BoostFractor scalar
-  phase-screen propagation, B† mode projection and transfer-matrix assembly.
+- `src/receive_field.py`, `src/tilted_disks.py`: geometry/beam adapters that call
+  the original BoostFractor propagation and stack routines in `src/julia_physics/`.
 - `src/disk_surfaces.py`: measured face geometry and continuous curved-face
   clearance bounds.
-- `src/exterior_field.py`: variable-height full-grid fields for all four bead paths, sampled before destination mode projection.
-- `src/bead_response.py`: the original finite-sphere Mie response.
-- `src/analysis_3d.py`: physical scan chords, fit constraints, variable projection,
-  SLSQP fitting and saved result arrays.
+- `src/exterior_field.py`: direct Fourier propagation to every bead's current z on all four paths, sampled before destination mode projection.
+- `src/bead_response.py`: calls to the original MADBead finite-sphere Mie routines.
+- `src/analysis_3d.py`: physical scan chords, fit constraints, unit-scale
+  SLSQP fitting and post-geometry scale fitting and saved result arrays.
+- `src/run_3d.py`: full geometry fit, post-geometry scale fit and dense exports.
 - `src/analysis_3d_exports.py`: conditional residual-bootstrap bands and physical
   electric-field maps at horizontal thread midpoint sections.
 - `src/analysis_3d_plots.py`: the full-tilt report figures.
@@ -390,14 +421,14 @@ phase screens, continuous bead-clearance constraints, field masks and geometry p
 all use those measured faces. `config/disk_surfaces/manifest.json` records
 the source, coordinate convention and hashes of the unchanged measurements.
 
-The stored geometry, boost curves and field maps currently precede both the
-single-plane beam, native-Julia phase-screen model and full-grid bead-response changes. Updating them
-requires rerunning the geometry fit and exports; that reanalysis has not been run. Local data in `data/3d/` comprise `measurement_inputs.npz`, `beam_prior.npz`,
-`disk_tilts_threads.npz`, `conditional_bands.npz`, `field_maps.npz` and `bank/`.
+The current geometry, boost curves and field maps use the single-plane beam,
+native Julia phase-screen model and full-grid bead response. Local data in
+`data/3d/` comprise `measurement_inputs.npz`, `beam_prior.npz`,
+`disk_tilts_threads.npz`, `conditional_bands.npz`, `field_maps.npz` and `bank_fit/`.
 Their source history and current SHA-256 hashes are recorded in
 [config/analysis_3d_provenance.json](config/analysis_3d_provenance.json).
 [config/full_tilt_geometry.json](config/full_tilt_geometry.json) keeps the fitted
-17-vector, units, corrected nominal positions and measured relative slopes.
+17-vector, units, nominal positions and measured relative slopes.
 The notebook prepares the incident beam from the raw scan in its beam section.
 It has optional cells to reprocess the bead measurements, run a new single-start
 fit, and export results. Those switches default to off; loading a notebook does not
@@ -407,27 +438,56 @@ Old corrected inputs are rejected by the measurement loader.
 All four threads use the native propagated FFT-grid fields at every measured
 x/y and fitted z, including beyond the 150 mm disk radius. Interior fields
 are sampled before destination mode projection, so diffracted tails are
-retained. The finite bead response is calculated from those local fields
+retained. Every geometry evaluation recalculates the disk-stack solution and
+propagates both directional fields directly to each bead's current z.
+The former 33-node interior and 25-node exterior field caches and their
+interpolation in z have been removed, together with fit-result reuse.
+Sampling on the transverse FFT grid remains bilinear in x/y.
+The finite bead response is calculated from those local fields
 throughout the scan; no radial zero-response rule is imposed. Finite disk
 apertures still enter source and stack propagation. Field maps exclude actual
 material and apply physical bead clearance separately. Transverse integrals
 still use radius 150 mm as their integration domain.
 
-Saved results and plots retain their previous aperture-limited values until
-the next geometry fit and exports. Historical products remain viewable, but
-are not used as newly calculated full-grid results.
+Both production options start from the same nominal geometry, explore the same
+deterministic proposal pool with two additional local fits, fit the 17
+parameters at 23 quality-selected frequencies and evaluate all 401 bins.
+Conditional bands use 1,000 residual block-bootstrap draws with geometry fixed.
+The comparison keeps measurement, beam, disk faces, bounds and optimizer
+settings identical. The default remains `after_geometry`; both current
+procedures save separately for their respective report notebooks.
+[The investigation and tradeoffs](notes/3d_scale_fit_comparison.md) explain why
+moving the scale can change both geometry and boost. Numerical results and
+input hashes are recorded in `config/scale_fit_comparison.json`.
 
-The local spectra, backgrounds, conditional bands and field maps use a fresh
-fit of all 17 geometry parameters to measured S22, without additive template
-correction. The 35-bin raw-data quality mask determines geometry; all 401 bins
-are evaluated for the dense spectrum. The fit remains conditional on the fixed
-incident-beam and material assumptions. Runtime, convergence and validation
-records are saved locally under `outputs/3d_rerun/`.
+On a GPU compute node, reproduce both full analyses with:
 
-The 120-mode local fitting bank contains all 35 quality-selected frequencies.
-`data/3d/bank_full401/` contains all 401 bins for the dense spectrum. The banks
-reuse verified propagation operators at the same model revision, transverse
-basis and grid. The current forward solver follows Julia’s native relative
+```bash
+MADMAX_SBP_BACKEND=cuda MADMAX_SBP_JULIA_THREADS=16 OPENBLAS_NUM_THREADS=1 \
+  python -m src.run_3d --both --prepare
+```
+
+For one mode use `--scale-fit-stage after_geometry` or
+`--scale-fit-stage profiled`. Results, bands, horizontal maps and field integrals
+are saved under `data/3d/scale_comparison/MODE/`, with run logs under
+`outputs/scale_comparison/`. Use `--activate` explicitly on a single-mode run to
+also select it for the legacy root `data/3d/` products and configuration. The comparison notebook
+reads both saved folders without launching another optimization.
+
+The default search screens 16 common thread-offset sign combinations and 64
+Sobol proposals, projects them onto the feasible region along segments from
+nominal geometry, and refines two distinct low-loss proposals. Use `--restarts 0`
+to reproduce the original single nominal-start procedure. Search settings,
+every local result and the selected start are recorded in each run manifest.
+
+The current input preparation keeps all 330 raw measurement points
+(`EXCLUDE_TRANSIENTS=False`); the previous six-point exclusion can be selected
+explicitly in the optional notebook reprocessing cell. The `bank_fit/` manifest
+selects the accepted frequencies from `bank_full401/` without generating
+propagation operators. The runtime recalculates the matrices directly from
+the verified 120-mode basis and 128 × 128 grid for every geometry.
+
+It follows the native relative
 region-thickness screens: it propagates the full grid field, applies its endpoint
 phase, and then projects with B†. It uses the same transfer blocks G diag(P, P⁻¹)
 and uniform axion sources. The previous projected interface-scattering solver
@@ -446,9 +506,10 @@ julia --project=julia src/build_bank.jl config/3d_bank.toml
 For GPU construction, add CUDA to that environment with
 `julia --project=julia -e 'using Pkg; Pkg.add("CUDA")'`, then change `backend` to
 `"cuda"` in the configuration and run on a GPU node. The config writes banks
-under `data/3d/`; edit its frequency list for a dense export. Python optimization
-uses the resulting small modal matrices on CPU. The builder preserves the
-original matrix calculation; it was not rerun during this migration.
+under `data/3d/`; edit its frequency list for a dense export. Python runs the
+geometry optimizer; the copied Julia CUDA/CPU routines calculate its field model
+directly. The builder preserves the original matrix calculation; it was not
+rerun during this migration.
 
 Historical migration check, before removing the template correction: at all
 33 geometry-fit frequencies, this port reproduced
@@ -461,3 +522,19 @@ S22 and regenerated local outputs.
 This migration does not establish a better physical fit: fitted bounds remain
 active, weak-thread residuals remain large, and the shaded bootstrap interval
 keeps geometry, beam and calibration fixed.
+
+The forward physics now calls the copied Julia sources in
+[`src/julia_physics/`](src/julia_physics/README.md). This replaces the Python
+propagation, stack/trace and Mie-series ports, as well as the 1D plotting field
+and integral traversal. The CUDA backend batches propagation and bead readout
+on the GPU, with frequency-parallel CPU stack solves. The source audit lists exactly which library functions
+are used and which measurement/geometry/statistical adapters remain specific
+to SBP. Instantiate `julia/physics` before using the Python physics interface.
+The existing optional Julia bank builder retains its full-package CUDA path.
+Set `MADMAX_SBP_BACKEND=cuda` before starting Python to require GPU execution
+(or use the default `auto`); `MADMAX_SBP_JULIA_THREADS` controls CPU frequency
+parallelism. The CUDA source and scalar-index-free bead adapters are described
+in the source audit. For cluster validation, create `outputs/cuda_runtime` and
+submit `tests/cuda_runtime.sbatch` from the repository root. The optional
+`tests/benchmark_cuda.py` compares CPU and CUDA at fixed geometry without
+refitting measurements or replacing saved analysis results.

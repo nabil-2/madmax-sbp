@@ -526,6 +526,48 @@ def plot_raw_traces(
     return figure
 
 
+def _raw_magnitude_curve(data, thread, frequency_index):
+    """All raw samples of one thread: centred position [mm] and 20 log10 |Γ| [dB], sorted by position."""
+    line = data.lines[thread]
+    position = (line.position_m-_line_midpoint_m(line))*1000
+    magnitude = 20*np.log10(abs(line.traces[:, frequency_index]))
+    if not np.all(np.isfinite(magnitude)):
+        raise ValueError("Raw reflection magnitudes must be positive and finite.")
+    order = np.argsort(position)
+    return position[order], magnitude[order]
+
+
+def _raw_magnitude_limits(data, frequency_index):
+    """Shared (x, y) limits of the ``plot_raw_magnitude`` panels."""
+    curves = [_raw_magnitude_curve(data, thread, frequency_index) for thread in _thread_indices(data)]
+    lower = min(magnitude.min() for _, magnitude in curves)
+    upper = max(magnitude.max() for _, magnitude in curves)
+    extent = max(np.max(abs(position)) for position, _ in curves)
+    margin = max(0.25, (upper-lower)*0.05)
+    limit = max(10, np.ceil(extent/10)*10)
+    return (-limit, limit), (np.floor(lower-margin), np.ceil(upper+margin))
+
+
+def plot_raw_magnitude_curve(data, frequency_GHz=20.825, thread=3, *, figsize=(4.2, 2.6)):
+    """One panel of ``plot_raw_magnitude`` reduced to its bare curve: no axes, text or background.
+
+    The default thread 3 is the bottom-right panel. The panel's shared axis limits are kept, so the
+    curve has the same proportions and position as in the panel when the whole figure is saved
+    (use ``transparent=True`` and no tight bounding box).
+    """
+    k = data.frequency_index(frequency_GHz)
+    position, magnitude = _raw_magnitude_curve(data, thread, k)
+    figure, axis = plt.subplots(figsize=figsize)
+    axis.plot(position, magnitude, "-o", lw=1.25, ms=3, color=_THREAD_COLORS[thread], clip_on=False)
+    xlim, ylim = _raw_magnitude_limits(data, k)
+    axis.set(xlim=xlim, ylim=ylim)
+    axis.set_axis_off()
+    figure.patch.set_alpha(0)
+    axis.patch.set_alpha(0)
+    figure.subplots_adjust(left=0.01, right=0.99, bottom=0.01, top=0.99)
+    return figure
+
+
 def plot_raw_magnitude(
     data, frequency_GHz=20.825, *,
     title="Raw reflection magnitude · {frequency_GHz:.3f} GHz",
@@ -537,18 +579,10 @@ def plot_raw_magnitude(
     k = data.frequency_index(frequency_GHz)
     figure, axes = plt.subplots(2, 2, figsize=(9, 6.2), layout="constrained",
                                sharex=True, sharey=True)
-    lower, upper, extent = np.inf, -np.inf, 0.0
     for axis, thread in zip(axes.flat, _thread_indices(data)):
         color = _THREAD_COLORS[thread]
-        line = data.lines[thread]
-        position = (line.position_m-_line_midpoint_m(line))*1000
-        magnitude = 20*np.log10(abs(line.traces[:, k]))
-        if not np.all(np.isfinite(magnitude)):
-            raise ValueError("Raw reflection magnitudes must be positive and finite.")
-        order = np.argsort(position)
-        axis.plot(position[order], magnitude[order], "-o", lw=1.25, ms=3, color=color)
-        lower, upper = min(lower, magnitude.min()), max(upper, magnitude.max())
-        extent = max(extent, np.max(abs(position)))
+        position, magnitude = _raw_magnitude_curve(data, thread, k)
+        axis.plot(position, magnitude, "-o", lw=1.25, ms=3, color=color)
         centre, trace = _midpoint_trace(data, thread)
         centre_magnitude = 20 * np.log10(max(abs(trace[k]), 1e-12))
         axis.plot(1000 * centre, centre_magnitude, "o", ms=6, color="black",
@@ -558,10 +592,9 @@ def plot_raw_magnitude(
         axis.tick_params(axis="y", labelleft=True)
         axis.ticklabel_format(axis="y", style="plain", useOffset=False)
         axis.grid(alpha=0.18)
-    margin = max(0.25, (upper-lower)*0.05)
-    limit = max(10, np.ceil(extent/10)*10)
+    xlim, ylim = _raw_magnitude_limits(data, k)
     for axis in axes.flat:
-        axis.set(ylim=(np.floor(lower-margin), np.ceil(upper+margin)), xlim=(-limit, limit))
+        axis.set(ylim=ylim, xlim=xlim)
     figure.suptitle(render_text(title, frequency_GHz=data.frequencies_Hz[k]/1e9), fontsize=15)
     return figure
 
@@ -569,24 +602,28 @@ def plot_raw_magnitude(
 def plot_background_subtraction(
     data, frequency_GHz=20.825, thread=3, *,
     points_per_end=5,
-    title="Endpoint background fit · T{thread_index} · {frequency_GHz:.3f} GHz",
-    subtracted_title="Background subtraction · T{thread_index} · {frequency_GHz:.3f} GHz",
-    fit_title_template="1. Fit background · {component}",
-    subtracted_title_template="2. Subtract background · {component}",
-    x_label="Bead position along thread [mm]",
-    real_y_label=r"Re $\Gamma$", imaginary_y_label=r"Im $\Gamma$",
-    delta_real_y_label=r"Re $\Delta\Gamma$", delta_imaginary_y_label=r"Im $\Delta\Gamma$",
+    zoom_background=False,
+    title=r"$\nu = {frequency_GHz:.3f}\,\mathrm{GHz}$",
+    subtracted_title=r"$\nu = {frequency_GHz:.3f}\,\mathrm{GHz}$",
+    fit_title_template="",
+    subtracted_title_template="",
+    x_label=r"$x\,[\mathrm{mm}]$",
+    real_y_label=r"$\operatorname{Re}\Gamma$", imaginary_y_label=r"$\operatorname{Im}\Gamma$",
+    delta_real_y_label=r"$\operatorname{Re}\Delta\Gamma$", delta_imaginary_y_label=r"$\operatorname{Im}\Delta\Gamma$",
     real_component_label="Real", imaginary_component_label="Imaginary",
-    measured_label=r"Measured $\Gamma$",
-    background_label=r"Endpoint background $\Gamma^{\mathrm{bg}}$",
-    reference_label="First/last {points_per_end} points",
-    subtracted_label=r"$\Delta\Gamma=\Gamma-\Gamma^{\mathrm{bg}}$",
+    measured_label=r"$\Gamma_B$",
+    background_label=r"$\Gamma_0$ (Fit)",
+    reference_label=r"$\Gamma_0$",
+    subtracted_label=r"$\Delta\Gamma$",
+    zero_label=r"$0$",
 ):
     """Return separate fit/subtraction figures, each with real above imaginary.
 
     Use the same centred bead coordinate as plot_raw_magnitude. A complex line
     is fitted only to the first/last five measurements; illuminated samples do
     not enter its fit. Subtract that line without forcing endpoint noise to zero.
+    The background zoom uses matching vertical spans for each component before
+    and after subtraction, centred on the baseline and zero respectively.
     """
     from .analysis_3d_inputs import endpoint_background
 
@@ -600,50 +637,74 @@ def plot_background_subtraction(
     x = position * 1000
     context = dict(thread_index=thread, frequency_GHz=data.frequencies_Hz[k] / 1e9,
                    points_per_end=points_per_end)
-    figures = [plt.subplots(2, 1, figsize=(6.5, 7.0), sharex=True,
-                            layout="constrained")[0] for _ in range(2)]
+    with plt.rc_context({"mathtext.fontset": "cm"}):
+        figures = [plt.subplots(2, 1, figsize=(8.1, 5.5), sharex=True)[0]
+                   for _ in range(2)]
     axes = np.array([figure.axes for figure in figures])
-    for axis in axes.flat:
-        if axis is not axes[0, 0]:
-            axis.sharey(axes[0, 0])
-    color = _THREAD_COLORS[thread]
+    measured_color, reference_color = "#E57245", "#C875D8"
+    marker_style = dict(marker="h", ls="none", ms=8, color=measured_color,
+                        markeredgecolor="black", markeredgewidth=0.65, zorder=3)
+    baseline_style = dict(color=reference_color, lw=0.95, ls=(0, (9, 5)))
     components = (np.real, np.imag)
     names = (real_component_label, imaginary_component_label)
     for column, (component, name) in enumerate(zip(components, names)):
         axis = axes[0, column]
-        axis.plot(x, component(measured), "o-", ms=3, lw=0.8, color=color,
+        axis.plot(x, component(measured), **marker_style,
                   label=render_text(measured_label))
-        axis.plot(x, component(background), "--", color="#D55E00", lw=1.7,
-                  label=render_text(background_label))
-        axis.plot(x[reference], component(measured[reference]), "s", ms=6,
-                  markerfacecolor="none", markeredgecolor="#18804A", mew=1.3,
+        axis.plot(x[reference], component(measured[reference]), "o", ms=5.8,
+                  markerfacecolor=reference_color, markeredgecolor="black", mew=0.7,
+                  zorder=4,
                   label=render_text(reference_label, **context))
+        axis.plot(x, component(background), **baseline_style,
+                  label=render_text(background_label))
         axis.set(title=render_text(fit_title_template, component=name, **context),
                  ylabel=render_text((real_y_label, imaginary_y_label)[column]),
                  xlabel=render_text(x_label) if column == 1 else "")
-        axis.legend(fontsize=7.5, loc="best")
         axis = axes[1, column]
-        axis.axhline(0, color="0.55", lw=0.8)
-        axis.plot(x, component(delta), "o-", ms=3, lw=0.8, color=color,
+        axis.plot(x, component(delta), **marker_style,
                   label=render_text(subtracted_label))
+        axis.axhline(0, **baseline_style, label=render_text(zero_label))
         axis.set(title=render_text(subtracted_title_template, component=name, **context),
                  ylabel=render_text((delta_real_y_label, delta_imaginary_y_label)[column]),
                  xlabel=render_text(x_label) if column == 1 else "")
-        axis.legend(fontsize=8, loc="best")
-    values = np.r_[measured.real, measured.imag, background.real, background.imag,
-                   delta.real, delta.imag, 0.0]
-    low, high = values.min(), values.max()
-    margin = 0.06 * max(high - low, 1e-12)
+        if zoom_background:
+            centre = (component(background).min() + component(background).max()) / 2
+            offsets = np.r_[component(background) - centre,
+                            component(measured[reference]) - centre,
+                            component(delta[reference]), 0.0]
+            half_span = 1.25 * max(np.max(abs(offsets)), 1e-12)
+            axes[0, column].set_ylim(centre - half_span, centre + half_span)
+            axes[1, column].set_ylim(-half_span, half_span)
+        else:
+            for axis, values in zip(axes[:, column],
+                                    (np.r_[component(measured), component(background)],
+                                     np.r_[component(delta), 0.0])):
+                low, high = values.min(), values.max()
+                margin = 0.09 * max(high - low, 1e-12)
+                axis.set_ylim(low - margin, high + margin)
     for axis in axes.flat:
-        axis.axvspan(x[0], x[points_per_end-1], color="#18804A", alpha=0.09, lw=0)
-        axis.axvspan(x[-points_per_end], x[-1], color="#18804A", alpha=0.09, lw=0)
-        axis.grid(alpha=0.18)
+        axis.grid(alpha=0.18, color="#B0B0B0", linewidth=0.7)
         axis.ticklabel_format(axis="y", style="plain", useOffset=False)
-        axis.margins(x=0.02)
-        axis.set_ylim(low - margin, high + margin)
-        axis.tick_params(axis="y", labelleft=True)
+        axis.margins(x=0.03)
+        axis.tick_params(direction="in", length=6, width=0.9, labelsize=12,
+                         labelleft=True)
+        for spine in axis.spines.values():
+            spine.set_linewidth(0.9)
+        axis.spines["top"].set_visible(False)
+        axis.spines["right"].set_visible(False)
+        for label in (axis.xaxis.label, axis.yaxis.label):
+            label.set_fontsize(17)
+            label.set_math_fontfamily("cm")
+        with plt.rc_context({"mathtext.fontset": "cm"}):
+            legend = axis.legend(loc="best", fancybox=False,
+                                 framealpha=1, edgecolor="black", facecolor="white",
+                                 prop={"family": "serif", "size": 13},
+                                 labelspacing=0.15, borderpad=0.4, handlelength=2.8)
+            legend.get_frame().set_linewidth(0.9)
     for figure, text in zip(figures, (title, subtracted_title)):
-        figure.suptitle(render_text(text, **context), fontsize=13)
+        figure.subplots_adjust(left=0.14, right=0.99, bottom=0.11, top=0.89, hspace=0.13)
+        figure.suptitle(render_text(text, **context), fontsize=22, y=0.97,
+                       math_fontfamily="cm")
     return tuple(figures)
 
 
@@ -1266,8 +1327,12 @@ def plot_setup(
                          "Saved input-power normalization: {input_power_W:g} W"),
     footnote=("Surface-to-surface gaps; +z points towards the antenna. Antenna offset is not drawn to scale. "
               "R int. is the radial integration limit."),
+    show_threads=True,
 ):
-    """Nominal physical setup, calibrated scan lengths, and integration radii."""
+    """Nominal physical setup, calibrated scan lengths, and integration radii.
+
+    ``show_threads=False`` draws only mirror, disks and gaps, without thread markers or the thread table.
+    """
     # This is the measured setup, not the geometry of a previously saved fit.
     source = data.fields
     config = _fitplot_config(source, nominal=True)
@@ -1285,7 +1350,7 @@ def plot_setup(
         axis.text((start+end)*500, 0.94, render_text(disk_label_template, disk_index=i+1),
                   ha="center", fontsize=9, color="#48535f")
     axis.annotate("", xy=(xmax, 0), xytext=(0, 0), arrowprops={"arrowstyle": "->", "color": "#52616f", "lw": 1.5})
-    for row, (index, position) in enumerate(zip(ids, z)):
+    for row, (index, position) in enumerate(zip(ids, z) if show_threads else ()):
         color = _FIT_THREAD_COLORS.get(int(index), "#566779")
         axis.vlines(position*1e3, -0.47, 0.47, color=color, linewidth=2.5)
         axis.scatter([position*1e3], [0], s=38, color=color, edgecolors="white", zorder=4)
@@ -1321,18 +1386,19 @@ def plot_setup(
             render_text(table_length_template, length_cm=length*100, thread_index=int(index)) if np.isfinite(length) else render_text(missing_value_label),
             render_text(table_radius_template, radius_cm=radius*100, thread_index=int(index)) if np.isfinite(radius) else render_text(missing_value_label),
         ])
-    table = details.table(cellText=rows, colLabels=[render_text(header) for header in table_headers],
-                          cellLoc="center", bbox=[0.0, 0.36, 1, 0.52])
-    table.auto_set_font_size(False)
-    table.set_fontsize(9)
-    for (row, column), cell in table.get_celld().items():
-        cell.set_edgecolor("#e2e7ed")
-        if row == 0:
-            cell.set_facecolor("#eef2f6")
-            cell.set_text_props(weight="bold", color="#394957")
-        elif column == 0:
-            cell.set_text_props(color=_FIT_THREAD_COLORS.get(int(ids[row-1]), "#566779"), weight="bold")
-    details.text(0, 0.23, render_text(
+    if show_threads:
+        table = details.table(cellText=rows, colLabels=[render_text(header) for header in table_headers],
+                              cellLoc="center", bbox=[0.0, 0.36, 1, 0.52])
+        table.auto_set_font_size(False)
+        table.set_fontsize(9)
+        for (row, column), cell in table.get_celld().items():
+            cell.set_edgecolor("#e2e7ed")
+            if row == 0:
+                cell.set_facecolor("#eef2f6")
+                cell.set_text_props(weight="bold", color="#394957")
+            elif column == 0:
+                cell.set_text_props(color=_FIT_THREAD_COLORS.get(int(ids[row-1]), "#566779"), weight="bold")
+    details.text(0, 0.23 if show_threads else 0.8, render_text(
                  properties_template, disk_count=len(disks), disk_thickness_mm=config.disk_thickness_m*1e3,
                  disk_eps_r=config.disk_eps_r, disk_radius_cm=config.disk_radius_m*100,
                  bead_diameter_mm=config.bead_diameter_m*1e3, bead_eps_r=config.bead_eps_r,

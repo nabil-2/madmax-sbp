@@ -1,0 +1,4 @@
+# Preserve byte-for-byte copies of the upstream Julia sources, including their whitespace.
+src/julia_physics/boostfractor/** whitespace=-blank-at-eol,-blank-at-eof
+src/julia_physics/madbead/bead_finite_size.jl whitespace=-blank-at-eol,-blank-at-eof
+src/julia_physics/madbead/field_1D_physics.jl whitespace=-blank-at-eol,-blank-at-eof

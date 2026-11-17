@@ -20,28 +20,28 @@
     "T3_B_dz_mm"
   ],
   "parameters": [
-    0.11850378229637844,
-    0.25501546436441064,
-    -0.6166384728213649,
-    2.56498833909415,
-    -2.3123935094648735,
-    0.42917678324592606,
-    5.0,
+    -0.5107222987250113,
+    1.4892777012749892,
+    1.2729305091458658,
+    -0.3887226338491072,
+    1.0256982683820925,
+    0.0014206317536057812,
+    0.31570584649078537,
     -5.0,
-    4.849508090818657,
+    5.0,
+    -0.038156432660323376,
+    -1.3401224289189708,
+    -0.015242858084975348,
+    -0.005453539879315163,
     2.0,
-    2.0,
-    -2.0,
-    -2.0,
-    -2.0,
-    -1.8806810148366897,
-    2.0,
-    -1.0286545182666404
+    1.8542400835808728,
+    -0.18768612094367249,
+    -0.4096189960506212
   ],
   "fit_observable": "Measured complex S22 on each fitted physical scan chord, with pointwise z along the straight thread.",
   "reflection_preprocessing": "none",
-  "aperture_treatment": "all_threads_disk_aperture",
-  "aperture_description": "All retained samples enter the fit. The physical bead-induced signal is zero for x\u00b2+y\u00b2 > R\u00b2 on every thread; fixed endpoint-derived affine backgrounds remain active there.",
+  "aperture_treatment": "full_grid_bead_response",
+  "aperture_description": "All retained samples use the native propagated grid fields and the same finite-bead response, inside and outside the disk radius. The finite disk aperture remains in stack propagation and source construction.",
   "background_method": "fixed_first_last_five",
   "reference_points_per_end": 5,
   "background_reference_trace_indices_by_thread": {
@@ -103,16 +103,16 @@
     3
   ],
   "held_out_threads": [],
-  "geometry_frequency_count": 35,
+  "geometry_frequency_count": 23,
   "disk_nearface_z_mm": [
-    7.921503782296378,
-    17.91101546436441,
-    26.894361527178635
+    7.292277701274989,
+    19.14527770127499,
+    28.783930509145865
   ],
   "disk_reference_nearface_z_mm": [
-    7.921503782296378,
-    17.91101546436441,
-    26.894361527178635
+    7.292277701274989,
+    19.14527770127499,
+    28.783930509145865
   ],
   "disk_measured_surface_order": [
     2,
@@ -122,68 +122,68 @@
   "disk_surface_sha256": "e3dcbdde83ae2d222d8b8ebae23ffb5feeaa4b428f8ddc1de43ad626baf26db0",
   "measured_disk_surfaces": true,
   "disk_shifts_mm": [
-    0.11850378229637844,
-    0.25501546436441064,
-    -0.6166384728213649
+    -0.5107222987250113,
+    1.4892777012749892,
+    1.2729305091458658
   ],
   "disk_slopes_mrad": [
     [
-      2.56498833909415,
-      -2.3123935094648735
+      -0.3887226338491072,
+      1.0256982683820925
     ],
     [
-      0.42917678324592606,
-      5.0
+      0.0014206317536057812,
+      0.31570584649078537
     ],
     [
       -5.0,
-      4.849508090818657
+      5.0
     ]
   ],
   "disk_tilt_magnitude_mrad": [
-    3.4534380113577,
-    5.018343341223217,
-    6.965354224154956
+    1.096887076577747,
+    0.3157090323066662,
+    7.070949964270685
   ],
   "gaps_mm": [
-    7.921503782296378,
-    8.989511682068033,
-    7.983346062814224
+    7.292277701274989,
+    10.853,
+    8.638652807870876
   ],
   "thread_endpoint_z_mm": [
     [
-      34.011,
-      34.011
+      31.97284356733968,
+      30.670877571081032
     ],
     [
-      21.0835,
-      21.0835
+      23.068257141915026,
+      23.078046460120685
     ],
     [
-      11.2295,
-      11.34881898516331
+      15.2295,
+      15.083740083580873
     ],
     [
-      5.9015,
-      2.8728454817333597
+      3.7138138790563273,
+      3.491881003949379
     ]
   ],
   "thread_endpoint_shifts_mm": [
     [
-      2.0,
-      2.0
+      -0.038156432660323376,
+      -1.3401224289189708
     ],
     [
-      -2.0,
-      -2.0
-    ],
-    [
-      -2.0,
-      -1.8806810148366897
+      -0.015242858084975348,
+      -0.005453539879315163
     ],
     [
       2.0,
-      -1.0286545182666404
+      1.8542400835808728
+    ],
+    [
+      -0.18768612094367249,
+      -0.4096189960506212
     ]
   ],
   "thread_endpoint_xy_m": [
@@ -229,180 +229,188 @@
     ]
   ],
   "thread_midpoint_z_mm": [
-    34.011,
-    21.0835,
-    11.289159492581655,
-    4.38717274086668
+    31.321860569210358,
+    23.073151801017858,
+    15.156620041790436,
+    3.602847441502853
   ],
   "thread_end_to_end_delta_z_mm": [
-    0.0,
-    0.0,
-    0.11931898516331074,
-    -3.0286545182666407
+    -1.301965996258648,
+    0.009789318205658759,
+    -0.14575991641912722,
+    -0.22193287510694848
   ],
   "thread_slope_mrad": [
-    0.0,
-    0.0,
-    0.29206625540423203,
-    -7.478729264296168
+    -3.1869222879363654,
+    0.024172998306874523,
+    -0.3567877561001801,
+    -0.548024173031675
   ],
   "endpoint_definition": "A=min and B=max retained signed scan coordinate; actual recorded XY endpoints, not measured mechanical supports.",
   "thread_shape": "Straight linear interpolation between two independently fitted endpoint z positions; no sag or xy motion.",
-  "pooled_relative_rms": 0.3585023036038018,
-  "pooled_all_thread_residual": 0.3585023036038018,
-  "pooled_interior_shared_scale_residual": 0.28288522926376486,
-  "pooled_interior_reprofiled_scale_residual": 0.28254915703763456,
+  "pooled_relative_rms": 0.9802522890862011,
+  "geometry_fit_scale": "fixed_unity",
+  "scale_fit_stage": "after_geometry",
+  "postfit_scaled_pooled_relative_rms": 0.5794560818632729,
+  "pooled_all_thread_residual": 0.5794560818632729,
+  "pooled_interior_shared_scale_residual": 0.5555716496496366,
+  "pooled_interior_reprofiled_scale_residual": 0.5550594881320607,
+  "geometry_objective": "Measured complex bead response compared to the absolute simulated response with c_nu=1. Fit c_nu only after the 17 geometry parameters are fixed.",
   "residual_weighting": "Equal weight per selected frequency after normalizing by the combined endpoint-background-subtracted measured signal norm; within each frequency raw complex samples have equal absolute weight, so strong threads dominate. Per-thread relative residuals and measured energy fractions are also provided.",
-  "minimum_continuous_bead_center_to_surface_distance_mm": 1.498920059612069,
-  "minimum_continuous_bead_surface_clearance_mm": 0.03392005961206901,
-  "minimum_conservative_plane_clearance_margin_mm": 0.03392005961206901,
+  "minimum_continuous_bead_center_to_surface_distance_mm": 1.4650000000000007,
+  "minimum_continuous_bead_surface_clearance_mm": 6.661338147750939e-16,
+  "minimum_conservative_plane_clearance_margin_mm": 6.661338147750939e-16,
   "clearance_definition": "Conservative distance lower bound to measured bilinear disk faces plus fitted rigid tilts, over the full continuous chord clipped at R+bead_radius. Per-cell quadratic Bernstein bounds and face-gradient bounds guarantee bead clearance between samples. The finite rim is conservatively extended; mirror distance is exact.",
   "disk_position_definition": "disk_nearface_z_mm gives reference-plane positions; actual near/far faces add the signed measured departures -A/+B and the fitted rigid slopes to reference planes separated by 1 mm.",
   "required_bead_surface_clearance_margin_mm": 0.0,
-  "surface_RMS_displacement_mm": 0.5600529581811304,
+  "surface_RMS_displacement_mm": 1.2093684112897656,
   "fit_details": {
     "geometry_refitted": true,
-    "reflection_preprocessing": "none",
-    "incident_beam_alignment": "each_gaussian_centered_on_disk_axis",
-    "background_method": "fixed_first_last_five",
-    "aperture_treatment": "all_threads_disk_aperture",
     "success": true,
     "message": "Optimization terminated successfully",
     "status": 0,
-    "iterations": 42,
-    "function_evaluations": 53,
-    "gradient_evaluations": 42,
-    "initial_loss": 0.13068476337695,
-    "final_loss": 0.1285239016892325,
-    "start_index": 2,
-    "start_name": "checkpoint from the superseded 48-bin attempt; fully reoptimized at the original 35 bins",
-    "node": "max-wn048.desy.de",
-    "elapsed_seconds": 569.2934032678604,
-    "derivative": "Parallel two-point disk derivatives and cached serial thread derivatives; absolute step 1e-4.",
-    "median_gradient_seconds": 9.0934704169631,
-    "independent_start_count": 3,
-    "converged_start_count": 3,
-    "selected_start": "start_2",
-    "export_node": "max-wn055.desy.de",
-    "fit_frequency_count": 35,
+    "iterations": 99,
+    "function_evaluations": 1801,
+    "gradient_evaluations": 99,
+    "initial_loss": 1.3441873814270817,
+    "final_loss": 0.9608945502587372,
+    "starts": 1,
+    "start_name": "Measured nominal central positions and nominal disk slopes",
+    "node": "max-wng067.desy.de",
+    "slurm_job": "25813809",
+    "backend": {
+      "backend": "cuda",
+      "device": "NVIDIA A100 80GB PCIe",
+      "threads": 16
+    },
+    "geometry_fit_scale": "fixed_unity",
+    "scale_fit_stage": "after_geometry",
+    "fit_seconds": 818.2978151639691,
+    "seconds_per_evaluation": 0.5136343321064487,
+    "fit_frequency_count": 23,
     "export_frequency_count": 401
   },
   "local": {
     "20.795": {
       "frequency_hz": 20795000000.0,
-      "beta2_conditional": 446.2265068812314,
-      "relative_raw_residual": 0.22998432994840026,
-      "all_thread_residual": 0.22998432994840032,
-      "interior_shared_scale_residual": 0.20112126395609958,
-      "interior_reprofiled_scale_residual": 0.20103319961649713,
+      "beta2_conditional": 41.03568390903065,
+      "relative_raw_residual": 0.5034955807118158,
+      "all_thread_residual": 0.5034955807118157,
+      "interior_shared_scale_residual": 0.4718970100039508,
+      "interior_reprofiled_scale_residual": 0.47118050879152196,
       "relative_residual_by_thread": [
-        1.7070182941081662,
-        0.7259100602646897,
-        0.37666671380184336,
-        0.1747217782928933
+        2.684736923577858,
+        0.871230007688696,
+        0.7070536049248043,
+        0.44380381491360665
       ],
       "projected_signal_energy_fraction_by_thread": [
-        0.004330327157034846,
-        0.0030437551501586555,
-        0.07515145684431786,
-        0.9174744608484887
+        0.004412377626932004,
+        0.003031045540409991,
+        0.07891315421703864,
+        0.9136434226156194
       ],
       "quadratic_scale_complex": [
-        -21.804254245517253,
-        8.386977512633448
+        -11.688256471119548,
+        34.61309787020447
       ],
-      "incident_power_scale": 23.361654372081105,
-      "beta2_received_geometry_only": 19.100809376518505,
-      "beta2_total_geometry_only": 23.60330410981476
+      "incident_power_scale": 36.533298283990476,
+      "beta2_received_geometry_only": 1.123240600671777,
+      "beta2_total_geometry_only": 1.7968882145871112
     },
     "20.820": {
       "frequency_hz": 20820000000.0,
-      "beta2_conditional": 303.0484508549754,
-      "relative_raw_residual": 0.24548706094845887,
-      "all_thread_residual": 0.24548706094845887,
-      "interior_shared_scale_residual": 0.2437399033697633,
-      "interior_reprofiled_scale_residual": 0.2437385073121064,
+      "beta2_conditional": 31.568329254527562,
+      "relative_raw_residual": 0.6414127199543332,
+      "all_thread_residual": 0.6414127199543332,
+      "interior_shared_scale_residual": 0.6381583685441703,
+      "interior_reprofiled_scale_residual": 0.6381058352942676,
       "relative_residual_by_thread": [
-        0.7170497148451406,
-        1.292785632400785,
-        0.27018941269240077,
-        0.23443069869794603
+        1.6065843685128447,
+        1.0129859371161254,
+        0.6588552682543314,
+        0.636032988482136
       ],
       "projected_signal_energy_fraction_by_thread": [
-        0.001879613922142152,
-        0.0022838015323563055,
-        0.04165399844609803,
-        0.9541825860994035
+        0.0019155603981522071,
+        0.0022792564836080316,
+        0.043521538895848505,
+        0.9522836442223913
       ],
       "quadratic_scale_complex": [
-        7.917056691951345,
-        -11.419790452332014
+        -6.037208871557519,
+        -16.42458085352195
       ],
-      "incident_power_scale": 13.895733181043202,
-      "beta2_received_geometry_only": 21.808741352949934,
-      "beta2_total_geometry_only": 27.081108438698823
+      "incident_power_scale": 17.49899274737528,
+      "beta2_received_geometry_only": 1.8040083626677643,
+      "beta2_total_geometry_only": 2.599429016166807
     },
     "20.825": {
       "frequency_hz": 20825000000.0,
-      "beta2_conditional": 508.0073467574527,
-      "relative_raw_residual": 0.19989255182554236,
-      "all_thread_residual": 0.19989255182554239,
-      "interior_shared_scale_residual": 0.18749206546727126,
-      "interior_reprofiled_scale_residual": 0.18746474504550725,
+      "beta2_conditional": 59.02249829460587,
+      "relative_raw_residual": 0.5577255086824424,
+      "all_thread_residual": 0.5577255086824424,
+      "interior_shared_scale_residual": 0.5462663309639736,
+      "interior_reprofiled_scale_residual": 0.5460961275531729,
       "relative_residual_by_thread": [
-        1.890721004676687,
-        1.0368358806392386,
-        0.2707631454517173,
-        0.17120326938040464
+        3.0740920556894724,
+        0.8344389943581345,
+        0.6702052677277509,
+        0.5361898419030939
       ],
       "projected_signal_energy_fraction_by_thread": [
-        0.0013571191877763853,
-        0.0031945639996220805,
-        0.056683007017092085,
-        0.9387653097955095
+        0.0013823583003298038,
+        0.0031855464187170836,
+        0.0593167221068064,
+        0.9361153731741467
       ],
       "quadratic_scale_complex": [
-        -9.71194579541808,
-        -20.477257569908318
+        -29.28822570601434,
+        -4.967977415943498
       ],
-      "incident_power_scale": 22.663626557051863,
-      "beta2_received_geometry_only": 22.41509519575915,
-      "beta2_total_geometry_only": 27.866584790854002
+      "incident_power_scale": 29.706581166666822,
+      "beta2_received_geometry_only": 1.9868492427137279,
+      "beta2_total_geometry_only": 2.8096913946301316
     },
     "21.000": {
       "frequency_hz": 21000000000.0,
-      "beta2_conditional": 109.79090834120682,
-      "relative_raw_residual": 0.734912451407222,
-      "all_thread_residual": 0.7349124514072221,
-      "interior_shared_scale_residual": 0.7210320198697129,
-      "interior_reprofiled_scale_residual": 0.7210264366517436,
+      "beta2_conditional": 20.800621251045662,
+      "relative_raw_residual": 0.83602297332377,
+      "all_thread_residual": 0.83602297332377,
+      "interior_shared_scale_residual": 0.8288220396888124,
+      "interior_reprofiled_scale_residual": 0.8288219633159698,
       "relative_residual_by_thread": [
-        1.0318603301410676,
-        1.160995726460571,
-        1.0585147076543162,
-        0.6925225675754773
+        1.001436631270245,
+        0.9682141062357887,
+        0.987071833678599,
+        0.8173480582363005
       ],
       "projected_signal_energy_fraction_by_thread": [
-        0.03709129246368991,
-        0.01476206174689229,
-        0.04054928652046538,
-        0.9075973592689525
+        0.037946579949808094,
+        0.014654016396262246,
+        0.046444861397564104,
+        0.9009545422563655
       ],
       "quadratic_scale_complex": [
-        1.7867429240554986,
-        -0.29308076294449026
+        0.06002168976120094,
+        -0.052528524851172174
       ],
-      "incident_power_scale": 1.8106205042113375,
-      "beta2_received_geometry_only": 60.63717277355648,
-      "beta2_total_geometry_only": 89.55784252685356
+      "incident_power_scale": 0.07976120087379619,
+      "beta2_received_geometry_only": 260.7862096253776,
+      "beta2_total_geometry_only": 401.3424759092101
     }
   },
-  "interface_projection_scheme": "scattering",
-  "fixed_beam": "Measured OMC six-profile mixture; each fitted Gaussian centred on the disk axis (x=y=0), measured amplitudes and widths, flat phase; whole-plane incident power 1 W.",
+  "forward_model": "native_julia_sources_direct_beads_v4",
+  "interface_projection_scheme": "native_julia_transfer",
+  "compute_backend": "cuda",
+  "compute_threads": 16,
+  "fixed_beam": "Gaussian fitted directly to raw S31 at scan z=100 mm; centred on the disk axis (x=y=0), fitted width, flat phase; whole-plane incident power 1 W.",
+  "incident_beam_source": "raw_S31_single_plane_gaussian",
+  "incident_beam_scan_z_m": 0.1,
   "incident_beam_alignment": "each_gaussian_centered_on_disk_axis",
   "uncertainty_scope": "Conditional residual block bootstrap with geometry and beam fixed; endpoint backgrounds are re-estimated only from the same ten reference points per draw. Excludes geometry, beam, calibration and model uncertainty.",
-  "interior_propagation": "Exact contraction and evaluation of the original cubic matrix-bank spline at each bead z.",
-  "exterior_propagation": "Angular spectrum of the prescribed incident beam and outgoing modal field, sampled only inside the disk aperture for T0; zero bead-induced signal outside, as for T1\u2013T3. Positive heights; incident evanescent components removed.",
+  "interior_propagation": "Native Julia partial-gap grid fields recalculated at each bead's current z on every evaluation, before destination mode projection; bilinear xy sampling, no saved z-node fields or interpolation in z, and no bead-response radius cutoff.",
+  "exterior_propagation": "Angular spectrum of the prescribed incident beam and outgoing modal field recalculated at each T0 bead's current z on every evaluation; bilinear xy sampling, no saved z-node fields or interpolation in z, and no bead-response radius cutoff. Positive z distances; incident evanescent components removed.",
   "feasibility": true,
   "source_file": "src/analysis_3d.py",
   "nominal_disk_nearface_z_mm": [
@@ -430,7 +438,5 @@
       0.022055615516433133
     ]
   ],
-  "scope": "Fresh all-17-parameter geometry fit with fixed first/last-five backgrounds and the same disk-radius signal cutoff for T0\u2013T3.",
-  "profile_quality_frequency_count": 35,
   "nominal_geometry_source": "Corrected mirror\u2013D1 gap 7.803 mm."
 }

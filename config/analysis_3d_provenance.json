@@ -1,136 +1,195 @@
 {
-  "origin_repository": "https://github.com/nabil-2/spider-bead-pull-ai",
-  "scope": "Fresh all-17-parameter geometry fit with fixed first/last-five backgrounds and the same disk-radius signal cutoff for T0\u2013T3.",
+  "scope": "Fresh 17-parameter geometry optimization with c_nu=1, followed by an independent complex scale fit at fixed geometry; native Julia CUDA physics and full-grid direct bead fields.",
+  "date": "2026-11-16",
   "files": {
-    "data/3d/measurement_inputs.npz": {
-      "bytes": 3466695,
-      "historical_origin_sha256": "3411b3a05d0feb29528e6f26108dcc8cd98449c152ee20d82acd2b2b40a641c2",
-      "historical_origin_path": "src-ai/three_d/inputs/measurement_inputs.npz",
-      "generated_by": "Current code; outputs/3d_fixed_endpoints/prepare.py, fit.py and export.py",
-      "sha256": "d7d225bb958918c7a1092dfb08b01632eca84028a1daa4bc85e6a57bc49443dc"
+    "data/3d/beam_prior.npz": {
+      "bytes": 26362,
+      "sha256": "0e338cad98cd1b722a54a2273f4e6d4a4fb4a79bcfd4c8d2e4122d075af92f77"
     },
     "data/3d/conditional_bands.npz": {
-      "bytes": 18982,
-      "historical_origin_sha256": "ab9f9eae1ba5822ba6bb453451d399ee123cf008ffd2c0e0030c73b754962da6",
-      "historical_origin_path": "src-ai/refit_7p803/tilted_threads/results/conditional_bands.npz",
-      "generated_by": "Current code; outputs/3d_fixed_endpoints/prepare.py, fit.py and export.py",
-      "sha256": "fb4629c5de3b89ac893f66d2b3fd75d6fb1534bee09ee6fda92439c4940bf034"
+      "bytes": 17577,
+      "sha256": "3bc6b4a841ba924e39aa397b820ec0a731cfbe1bf81bf655bfa797448fc0cdea"
     },
-    "data/3d/field_maps.npz": {
-      "bytes": 1618817,
-      "historical_origin_sha256": "db6a6722fb9d9108842b3e1333ecd25c33cb685f550d0c752ce23b2908db752a",
-      "historical_origin_path": "src-ai/refit_7p803/tilted_threads/results/field_maps.npz",
-      "generated_by": "src.analysis_3d_exports.midpoint_maps; full-air illustrative response with separate physical bead support",
-      "sha256": "e5c1bb4ab3366d1ba6c20c418519ba2bee5ba65a3b99a6b272a57b50c24b43a7"
+    "data/3d/disk_tilts_threads.json": {
+      "bytes": 12538,
+      "sha256": "f50f6c83ac217974a36076ed3b3727398983bc88044828b68432015309c5fc84"
     },
     "data/3d/disk_tilts_threads.npz": {
-      "bytes": 9080544,
-      "historical_origin_sha256": "a56d5efd386a42c013db92fc580ed20415e964466d5d0678e8032124061ac4d0",
-      "historical_origin_path": "src-ai/refit_7p803/tilted_threads/results/full401/disk_tilts_threads.npz",
-      "generated_by": "Current code; outputs/3d_fixed_endpoints/prepare.py, fit.py and export.py",
-      "sha256": "a6d2943eeea5f1343bd6147d748b022e2edce5244d3e59a0a3d28868a1a9a7cf"
+      "bytes": 10952980,
+      "sha256": "55ff657f7f2c73b2bf01ffe02de62d93baa5d843fce68f7026c8a1f81031962f"
     },
-    "data/3d/beam_prior.npz": {
-      "sha256": "21fee666cda18b68697abc00270f3264195630ffd0926eafef342ec70a0d0e23",
-      "bytes": 26362,
-      "generated_by": "src.analysis_3d_inputs.prepare_beam: Gaussian fits to raw S31 at z=100 mm; frequency interpolation only",
-      "historical_origin_path": "src-ai/three_d/measurements/omc/beam_prior.npz",
-      "measurement_file": "data/reference_data/beam_measurements/measurement_2026_08_11_13_00.hdf5",
-      "scan_z_m": 0.1,
-      "acquired_in_band_frequency_count": 201,
-      "model_frequency_count": 401
+    "data/3d/field_maps.json": {
+      "bytes": 1350,
+      "sha256": "1b148f072245d670387c5af2595708fb91a403a3348961428197d77e9f9ee84e"
     },
-    "data/3d/nominal_geometry/field_maps.npz": {
-      "sha256": "344589e1d20756c032bfe8864add4696f685255bdc259ef34a2eba01548f1b70",
-      "bytes": 1511481,
-      "generated_by": "src.analysis_3d_exports.midpoint_maps; full-air illustrative response with separate physical bead support"
+    "data/3d/field_maps.npz": {
+      "bytes": 4976518,
+      "sha256": "133e48de87aee255f4b97ed0b8551de93c57b23cd7fbf8501b268171b83d9f58"
     },
-    "data/3d/nominal_geometry/disk_tilts_threads.npz": {
-      "sha256": "553fe3f783501c207a3ef3610a352e2625a874c00edbc0e5ec51e99bd23a3b48",
-      "bytes": 9089818,
-      "generated_by": "Current code; outputs/3d_fixed_endpoints/export.py"
+    "data/3d/longitudinal_field_integrals.npz": {
+      "bytes": 31754,
+      "sha256": "7a20ae8b3115a286bc79ba3b85b642246358dffeceb7d08be1527e70477e31af"
+    },
+    "data/3d/measurement_inputs.npz": {
+      "bytes": 3466980,
+      "sha256": "78491818cc14b17c42c89fb2ba3b34c45fb043fe75274ca4dd27f6327532a841"
     },
     "data/3d/nominal_geometry/disk_tilts_threads.json": {
-      "sha256": "276c98366a9647ad4596ff7825cfaf5a01d0257f97abe46e52480cd2a5fcfd8c",
-      "bytes": 10553,
-      "generated_by": "Current code; outputs/3d_fixed_endpoints/export.py"
+      "bytes": 11296,
+      "sha256": "e76c65760cc68b131695c0c2f8f3a0cb2f4716d3c198ef35ccd4558bc9668fbe"
+    },
+    "data/3d/nominal_geometry/disk_tilts_threads.npz": {
+      "bytes": 10954145,
+      "sha256": "59d1bb0840502aabaaf44676b0bcdc5464c33bc0f3216bdbb81bbe5cad5a05dd"
     },
     "data/3d/nominal_geometry/field_maps.json": {
-      "sha256": "ae330ec7b1f1a42bd751b460e74b0bd420325d2c36c37c6957cb6082e82437ed",
-      "bytes": 1485,
-      "generated_by": "src.analysis_3d_exports.midpoint_maps; full-air illustrative response with separate physical bead support"
+      "bytes": 1306,
+      "sha256": "891168334c8bc71c7c8ec961d98098d083f71fe88365acfcd89de89ce5548bf5"
+    },
+    "data/3d/nominal_geometry/field_maps.npz": {
+      "bytes": 5113858,
+      "sha256": "cc829cd21995cde35d0628b18f10d83ce1fb25923bfddc39f21b69177688c50a"
     }
   },
-  "bank": {
-    "origin_path": "src-ai/three_d/tilted_threads/results/bank_full401_l7",
-    "local_path": "data/3d/bank",
-    "manifest_sha256": "5682d6a4772fa24773790af075afbe489fd641dcdf1fd071a65141dd0f95f839",
-    "BoostFractor_commit": "acf4f491fe633ab05c3b8abbafe6d6288e42aba0",
-    "frequency_count": 35,
-    "source_full_bank": "data/3d/bank_full401",
-    "derivation": "Select endpoint-background profile-quality frequencies from the unchanged verified 401-bin operator bank."
-  },
-  "reflection_preprocessing": "none",
   "geometry_refitted": true,
-  "profile_quality_frequency_count": 35,
-  "historical_geometry_fit_frequency_count": 33,
-  "historical_corrected_products": "data/3d/history/additive_template_correction",
-  "migration_check_before_template_removal": {
-    "frequency_count": 33,
-    "relative_L2_errors": {
-      "beta2_conditional": 4.385659861163269e-15,
-      "relative_residual": 5.975676735646292e-15,
-      "quadratic_scale": 1.574386067877126e-14,
-      "beta2_received_geometry_only": 1.7948670799273665e-14,
-      "predicted_S22": 1.8298290451386978e-16,
-      "template_S22": 1.7550560507766397e-14,
-      "directional_waves_V_per_m": 9.112538052164517e-15,
-      "z_m": 0.0
-    },
-    "raw_preprocessing_all_arrays_reproduced": true,
-    "beam_slice_parameters_bit_identical": true
+  "geometry_fit_scale": "fixed_unity",
+  "scale_fit_stage": "after_geometry",
+  "reflection_preprocessing": "none",
+  "background_method": "fixed_first_last_five",
+  "aperture_treatment": "full_grid_bead_response",
+  "frequency_selection": {
+    "method": "Unchanged Gaussian profile-quality diagnostic, shared acceptance on T1\u2013T3; all T0\u2013T3 fit.",
+    "count": 23,
+    "frequency_hz": [
+      20750000000.0,
+      20755000000.0,
+      20760000000.0,
+      20770000000.0,
+      20775000000.0,
+      20780000000.0,
+      20785000000.0,
+      20790000000.0,
+      20795000000.0,
+      20800000000.0,
+      20815000000.0,
+      20820000000.0,
+      20825000000.0,
+      20830000000.0,
+      20835000000.0,
+      20855000000.0,
+      20860000000.0,
+      20865000000.0,
+      20870000000.0,
+      20875000000.0,
+      20880000000.0,
+      20945000000.0,
+      20950000000.0
+    ],
+    "retained_samples": 330,
+    "transients_excluded": false
   },
   "fit_details": {
     "geometry_refitted": true,
-    "reflection_preprocessing": "none",
-    "incident_beam_alignment": "each_gaussian_centered_on_disk_axis",
-    "background_method": "fixed_first_last_five",
-    "aperture_treatment": "all_threads_disk_aperture",
     "success": true,
     "message": "Optimization terminated successfully",
     "status": 0,
-    "iterations": 42,
-    "function_evaluations": 53,
-    "gradient_evaluations": 42,
-    "initial_loss": 0.13068476337695,
-    "final_loss": 0.1285239016892325,
-    "start_index": 2,
-    "start_name": "checkpoint from the superseded 48-bin attempt; fully reoptimized at the original 35 bins",
-    "node": "max-wn048.desy.de",
-    "elapsed_seconds": 569.2934032678604,
-    "derivative": "Parallel two-point disk derivatives and cached serial thread derivatives; absolute step 1e-4.",
-    "median_gradient_seconds": 9.0934704169631,
-    "independent_start_count": 3,
-    "converged_start_count": 3,
-    "selected_start": "start_2",
-    "export_node": "max-wn055.desy.de",
-    "fit_frequency_count": 35,
+    "iterations": 99,
+    "function_evaluations": 1801,
+    "gradient_evaluations": 99,
+    "initial_loss": 1.3441873814270817,
+    "final_loss": 0.9608945502587372,
+    "starts": 1,
+    "start_name": "Measured nominal central positions and nominal disk slopes",
+    "node": "max-wng067.desy.de",
+    "slurm_job": "25813809",
+    "backend": {
+      "backend": "cuda",
+      "device": "NVIDIA A100 80GB PCIe",
+      "threads": 16
+    },
+    "geometry_fit_scale": "fixed_unity",
+    "scale_fit_stage": "after_geometry",
+    "fit_seconds": 818.2978151639691,
+    "seconds_per_evaluation": 0.5136343321064487,
+    "fit_frequency_count": 23,
     "export_frequency_count": 401
   },
-  "bank_full401": {
-    "local_path": "data/3d/bank_full401",
-    "frequency_count": 401,
-    "manifest_sha256": "0c61743c7e39e672b9071f9468c47fd0715e504559b2c1de24d10aaa4c16f726",
-    "scope": "Reused unchanged propagation operators; geometry is solved anew."
-  },
-  "incident_beam_alignment": "each_gaussian_centered_on_disk_axis",
-  "beam_alignment": {
-    "per_profile_center_m": [
-      0.0,
-      0.0
+  "validation": {
+    "geometry_refitted": true,
+    "success": true,
+    "message": "Optimization terminated successfully",
+    "status": 0,
+    "iterations": 99,
+    "function_evaluations": 1801,
+    "gradient_evaluations": 99,
+    "initial_loss": 1.3441873814270817,
+    "final_loss": 0.9608945502587372,
+    "starts": 1,
+    "start_name": "Measured nominal central positions and nominal disk slopes",
+    "node": "max-wng067.desy.de",
+    "slurm_job": "25813809",
+    "backend": {
+      "backend": "cuda",
+      "device": "NVIDIA A100 80GB PCIe",
+      "threads": 16
+    },
+    "geometry_fit_scale": "fixed_unity",
+    "scale_fit_stage": "after_geometry",
+    "fit_seconds": 818.2978151639691,
+    "seconds_per_evaluation": 0.5136343321064487,
+    "fit_frequency_count": 23,
+    "export_frequency_count": 401,
+    "stage": "complete",
+    "elapsed_seconds": 947.1394964030478,
+    "parameters": [
+      -0.5107222987250113,
+      1.4892777012749892,
+      1.2729305091458658,
+      -0.3887226338491072,
+      1.0256982683820925,
+      0.0014206317536057812,
+      0.31570584649078537,
+      -5.0,
+      5.0,
+      -0.038156432660323376,
+      -1.3401224289189708,
+      -0.015242858084975348,
+      -0.005453539879315163,
+      2.0,
+      1.8542400835808728,
+      -0.18768612094367249,
+      -0.4096189960506212
     ],
-    "amplitudes_and_widths": "Measured, unchanged",
-    "phase": "Flat",
+    "geometry_pooled_relative_rms": 0.9802522890862011,
+    "postfit_scaled_pooled_relative_rms": 0.5794560818632729,
+    "minimum_bead_surface_clearance_mm": 6.661338147750939e-16,
+    "peak_frequency_GHz": 20.905,
+    "peak_beta2": 70.73859220149,
+    "max_quadratic_scale": 36.53329828399047,
+    "maximum_mirror_termination_residual": 3.1186165051088096e-15,
+    "maximum_reflected_power_fraction": 0.9843941945775426,
+    "dense_selected_comparison": "passed: prediction, scale, boost, residuals and directional fields",
+    "raw_data_identity": "passed",
+    "transients_excluded": false
+  },
+  "banks": {
+    "bank_fit": {
+      "local_path": "data/3d/bank_fit",
+      "manifest_sha256": "647820ec7bba788a9a5030c45ec79eb16624b4a459319fcbb82d00c12c2a4ad5"
+    },
+    "bank_full401": {
+      "local_path": "data/3d/bank_full401",
+      "manifest_sha256": "0c61743c7e39e672b9071f9468c47fd0715e504559b2c1de24d10aaa4c16f726"
+    }
+  },
+  "beam": {
+    "source": "data/reference_data/beam_measurements/measurement_2026_08_11_13_00.hdf5",
+    "sha256": "7c7f8f49b0df40ec13f286b3d493a9895f502b3f00150417538180bf16d2dd0d",
+    "scan_z_m": 0.1,
+    "averaging_over_z": false,
+    "uses_fitted_profile_csv": false,
+    "alignment": "Gaussian centered on x=y=0",
+    "phase": "flat",
     "incident_power_W": 1.0
   },
   "disk_surfaces": {
@@ -143,16 +202,6 @@
     ],
     "height_departures": "near=-A, far=+B",
     "coordinate_registration": "Confirmed by user"
-  },
-  "background_method": "fixed_first_last_five",
-  "aperture_treatment": "all_threads_disk_aperture",
-  "uncertainty": "1000 residual block bootstrap draws; endpoint-only background re-estimated per draw; geometry and illumination fixed.",
-  "native_library_equivalence": "Saved measurement results still use the previous custom interface solver. Current code follows native Julia mode matching, validated separately on the synthetic reference fixture.",
-  "frequency_selection": {
-    "unchanged": true,
-    "count": 35,
-    "method": "Original raw-reflection Gaussian quality diagnostic; its nuisance affine terms are not the physical background.",
-    "validation": "Original mask, quality decisions, Gaussian parameters/coefficient diagnostics and ET diagnostics reproduced before refitting."
   },
   "background_reference_trace_indices_by_thread": {
     "0": [
@@ -204,72 +253,141 @@
       329
     ]
   },
-  "incident_beam_update": {
-    "beam_source": "raw_S31_single_plane_gaussian",
-    "scan_z_m": 0.1,
-    "averaging_over_z": false,
-    "uses_fitted_profile_csv": false,
-    "saved_geometry_boost_and_field_maps_use_previous_beam": true
-  },
-  "forward_model_update": {
-    "code_forward_model": "boostfractor_native_phase_screen_full_grid_v2",
-    "previous_scattering_implementation_removed": true,
-    "saved_measurement_results_use_previous_model": true,
-    "regression_fixture": "tests/fixtures/native_boostfractor.npz",
-    "reference_generator": "tests/reference/native_boostfractor.jl",
+  "uncertainty": "1000 circular residual block bootstrap draws (block length 8), fixed geometry/beam/calibration; only endpoint background and post-geometry complex scale re-estimated.",
+  "julia_source_reuse": {
+    "source_directory": "src/julia_physics",
+    "source_manifest": "src/julia_physics/SOURCES.json",
+    "boostfractor_commit": "acf4f491fe633ab05c3b8abbafe6d6288e42aba0",
+    "madbead_origin": "/data/dust/user/salamana/madmax/MADBead (source snapshot; SHA-256 in source manifest)",
+    "runtime": "Copied native Julia CUDA propagation and direct bead fields, with frequency-parallel CPU transfer/trace calculations.",
+    "replaced_python_calculations": [
+      "air/dielectric propagation matrices",
+      "stack transfer, axion emission and reflection",
+      "boundary field trace",
+      "interior and exterior Fourier field propagation",
+      "Mie series in 3D and 1D",
+      "finite-bead quadratic response",
+      "1D plotting field and longitudinal integral"
+    ],
+    "saved_z_node_fields": false,
+    "z_interpolation": false,
+    "geometry_result_cache": false,
+    "full_measurement_analysis_rerun": true,
+    "overview": "src/julia_physics/README.md",
     "validation": {
-      "boostfractor_commit": "acf4f491fe633ab05c3b8abbafe6d6288e42aba0",
-      "grid_shape": [
-        64,
-        64
-      ],
-      "mode_count": 6,
-      "frequency_hz": [
-        20100000000.0,
-        20825000000.0,
-        21600000000.0
-      ],
-      "geometry_cases": [
-        "flat",
-        "tilted_with_curved_faces"
-      ],
-      "evanescent_grid_bins_by_frequency": [
-        113,
-        61,
-        13
-      ],
-      "max_relative_L2_error": {
-        "propagation_matrices": 9.466939943068016e-16,
-        "emitted_modes": 3.140994038257292e-14,
-        "reflected_modes": 1.3281233799859692e-14,
-        "internal_trace": 2.3317754948735725e-14,
-        "partial_gap_vectors": 2.96552840258527e-14,
-        "axial_interpolation": 2.9535526653309305e-14
+      "reference": "Frozen outputs generated by unmodified pinned BoostFractor legacy API; analytical exterior plane waves; frozen pre-refactor 1D evaluator",
+      "boostfractor_relative_tolerance": 2e-10,
+      "madbead_1d_maximum_field_difference": 1.651e-12,
+      "madbead_1d_maximum_integral_difference": 6.416e-17,
+      "library_source_hashes_checked": true,
+      "command": "python -m unittest discover -s tests -v",
+      "tests_passed": 31,
+      "madbead_field_integral_syntax_trees_match_previous_copy": true,
+      "legacy_1d_driver_include": "Passed with Julia 1.13.3, precompiled modules disabled; no fit run"
+    }
+  },
+  "cuda_runtime": {
+    "source": "src/julia_physics/boostfractor/BoostFractorCUDAExt.jl",
+    "boostfractor_commit": "acf4f491fe633ab05c3b8abbafe6d6288e42aba0",
+    "upstream_source_changes": "Only relative imports for the copied nested module; algorithms unchanged",
+    "adapter": "src/julia_physics/CUDAAdapter.jl",
+    "backend_selection": "MADMAX_SBP_BACKEND=auto|cuda|cpu; auto selects a functional GPU, explicit cuda fails if unavailable",
+    "cuda_work": [
+      "mode/frequency-batched propagation matrices",
+      "cuFFT field propagation at each actual bead z",
+      "GPU mode reconstruction and bilinear x/y bead sampling"
+    ],
+    "cpu_work": "Original threaded transformer_sweep, threaded boundary trace and reference field propagation; measurement fitting and statistics",
+    "precision": "Float64/ComplexF64; CUDA scalar indexing disabled",
+    "result_reuse": false,
+    "z_interpolation": false,
+    "buffer_and_fft_plan_reuse": true,
+    "validation": {
+      "node": "max-cmsg011.desy.de",
+      "gpu": "NVIDIA A100-PCIE-40GB",
+      "slurm_job": "25812941",
+      "cuda_tests_passed": 34,
+      "cpu_tests_passed": 33,
+      "cpu_only_skip": "CUDA-specific chunk regression",
+      "cuda_chunk_test_bead_count": 567,
+      "threaded_error_category_check": "passed",
+      "cpu_geometry_update_test": "passed (independent follow-up test)",
+      "cuda_geometry_update_job": "25813201",
+      "cuda_geometry_update_test": "passed (independent follow-up test)",
+      "total_unique_cuda_tests_verified": 36,
+      "total_unique_cpu_tests_verified": 35,
+      "post_geometry_scale_cuda_test": "Passed on A100 80GB PCIe; job 25813809",
+      "cpu_suite": "36 tests: 35 passed, 1 GPU-only skip",
+      "docs": "Sphinx strict build passed",
+      "standard_two_depot_cuda_smoke": "Passed after rebuilding local package compilation cache"
+    },
+    "benchmark": {
+      "cpu": {
+        "backend": {
+          "backend": "cpu",
+          "device": "CPU",
+          "threads": 16
+        },
+        "seconds": [
+          7.391013822052628,
+          7.24679907807149,
+          7.276371140033007
+        ],
+        "median_seconds": 7.276371140033007,
+        "grid": [
+          128,
+          128
+        ],
+        "modes": 120,
+        "frequencies": 35,
+        "beads_per_thread": 81
       },
-      "measurement_analysis_rerun": false
-    }
+      "cuda": {
+        "backend": {
+          "backend": "cuda",
+          "device": "NVIDIA A100-PCIE-40GB",
+          "threads": 16
+        },
+        "seconds": [
+          0.9780287779867649,
+          0.8163732200628147,
+          0.9124570459825918
+        ],
+        "median_seconds": 0.9124570459825918,
+        "grid": [
+          128,
+          128
+        ],
+        "modes": 120,
+        "frequencies": 35,
+        "beads_per_thread": 81
+      },
+      "speedup": 7.974480740841173,
+      "relative_l2_errors": {
+        "P": 2.2097047607764974e-15,
+        "waves": 4.6124692191863686e-14,
+        "Q": 9.758892813032182e-14,
+        "beta": 7.148626380325385e-14
+      },
+      "scope": "Fixed synthetic incident Gaussian and geometry on production bank grid/modes/frequencies with measured disk faces. Stack plus direct bead fields, no optimizer or measurement refit."
+    },
+    "full_measurement_analysis_rerun": true,
+    "reproduce": "tests/cuda_runtime.sbatch and tests/benchmark_cuda.py"
   },
-  "field_readout_update": {
-    "code_forward_model": "boostfractor_native_phase_screen_full_grid_v2",
-    "aperture_treatment": "full_grid_bead_response",
-    "disk_radius_used_for_sources_and_stack": true,
-    "bead_response_radius_cutoff": false,
-    "readout": "Native propagated grid fields before destination mode projection, sampled at every bead xy and fitted z; same finite-bead formula on all four paths.",
-    "previous_cutoff_basis": "A signal/readout restriction tied to the aperture-limited modal representation, not evidence of zero physical field outside the disk.",
-    "saved_measurement_results_use_previous_cutoff": true,
-    "validation": {
-      "reference": "Unmodified Julia propagator before destination mode projection",
-      "boostfractor_commit": "acf4f491fe633ab05c3b8abbafe6d6288e42aba0",
-      "geometry_case_count": 2,
-      "frequency_count": 3,
-      "grid_shape": [
-        64,
-        64
-      ],
-      "mode_count": 6,
-      "maximum_relative_L2_error": 2.6151706771854825e-14,
-      "maximum_outside_disk_relative_L2_error": 4.866275267684446e-14,
-      "measurement_analysis_rerun": false
-    }
+  "notebook_render": {
+    "elapsed_seconds": 128.55203232401982,
+    "working_cells": 96,
+    "published_cells": 88,
+    "slurm_job": "25813888"
+  },
+  "scale_fit_comparison": {
+    "summary": "config/scale_fit_comparison.json",
+    "notebook": "sbp_3d_scale_comparison.ipynb",
+    "supported_modes": [
+      "after_geometry",
+      "profiled"
+    ],
+    "default": "after_geometry",
+    "single_case_view_unchanged": true
   }
 }

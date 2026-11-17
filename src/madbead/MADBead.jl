@@ -8,6 +8,7 @@ using LinearAlgebra, Statistics, Random, DataFrames, Measurements, LsqFit, Speci
 const c_const = 299792458
 const ϵ0 = 8.85418782e-12
 const Z0 = 376.730313667
-include("bead_finite_size.jl")
+include("../julia_physics/madbead/bead_finite_size.jl")
+include("../julia_physics/madbead/field_1D_physics.jl")
 include("field_1D_fit.jl")
 end

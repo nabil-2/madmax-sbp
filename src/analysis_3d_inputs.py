@@ -17,6 +17,10 @@ from .measured_beam import BEAM_SCAN_Z_M, BEAM_SOURCE, fit_beam_scan
 
 EPS0 = 8.8541878128e-12
 TRANSIENT_IDS = [73, 74, 192, 193, 194, 195]
+# Switch for the transition-sample outliers above (a step on T0, a glitch on T2).
+# False keeps every recorded sample in profile fits, backgrounds and the 3D likelihood;
+# True restores the previous exclusion of TRANSIENT_IDS.
+EXCLUDE_TRANSIENTS = False
 BACKGROUND_METHOD = "fixed_first_last_five"
 REFERENCE_POINTS_PER_END = 5
 
@@ -123,12 +127,14 @@ def transverse_integral(
     return np.sqrt(amplitude / kappa) * area_integral
 
 
-def prepare_measurement(run_dir, output_file):
+def prepare_measurement(run_dir, output_file, exclude_transients=None):
     """Read measured S22 and calculate profile diagnostics and frequency quality.
 
     Only 20–22 GHz enters any calculation. No additive template is subtracted
-    from the measured reflection. Six recorded transition samples are omitted
-    from profile fitting and the later 3D likelihood. Complex affine backgrounds
+    from the measured reflection. With ``exclude_transients`` (default:
+    ``EXCLUDE_TRANSIENTS``) the six recorded transition samples in
+    ``TRANSIENT_IDS`` are omitted from profile fitting, backgrounds and the
+    later 3D likelihood; otherwise every sample is kept. Complex affine backgrounds
     use exactly five valid points at each end and stay fixed in the geometry fit.
     The original Gaussian quality diagnostic retains its own nuisance terms;
     these never supply the physical background or background subtraction.
@@ -145,7 +151,9 @@ def prepare_measurement(run_dir, output_file):
     for t in range(4):
         q = np.flatnonzero(thread == t)
         coord[q] -= 0.5 * (coord[q[0]] + coord[q[-1]])
-    transient = np.isin(log.trace_index, TRANSIENT_IDS)
+    if exclude_transients is None:
+        exclude_transients = EXCLUDE_TRANSIENTS
+    transient = np.isin(log.trace_index, TRANSIENT_IDS) & bool(exclude_transients)
     nf = len(frequency)
     params = np.empty((4, nf, 3))
     fits = np.empty((4, nf, 3), complex)
@@ -188,6 +196,7 @@ def prepare_measurement(run_dir, output_file):
         transverse_xyz_log_m=xyz,
         signed_line_m=coord,
         transient_trace_mask=transient,
+        transients_excluded=bool(exclude_transients),
         fixed_background_S22=background,
         background_reference_mask=reference_mask,
         background_coefficients=background_coefficients,

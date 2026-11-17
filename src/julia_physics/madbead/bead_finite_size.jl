@@ -10,7 +10,7 @@ function calc_δ_e_mie(ϵ,R;f=22e9,N=3)
     c_const = 299792458
     k = 2π*f/c_const
     x = k*R
-    m = sqrt(ϵ)
+    m = sqrt(ϵ)         
     δ_e = 0.0 + 0.0im
     for n in 1:1:N
        δ_e += (-1)^n * (Kn(n,x,m)*cn(n,x,m) - Ln(n,x,m)*dn(n,x,m))
@@ -25,7 +25,7 @@ function calc_δ_c_mie(ϵ,R;f=22e9,N=3)
     c_const = 299792458
     k = 2π*f/c_const
     x = k*R
-    m = sqrt(ϵ)
+    m = sqrt(ϵ)         
     δ_c = 0.0 + 0.0im
     for n in 1:1:N
        δ_c += (Kn(n,x,m)*cn(n,x,m) + Ln(n,x,m)*dn(n,x,m))
@@ -34,7 +34,7 @@ function calc_δ_c_mie(ϵ,R;f=22e9,N=3)
 end
 
 
-"""
+"""	
 Spherical Bessel function of the first kind of order n at x
 """
 function jn(n,x)
@@ -45,14 +45,14 @@ end
 Spherical Hankel functions of order n at x
 """
 function hn(n,x)
-    return sphericalbesselj(n,x) + 1im*sphericalbessely(n,x)
+    return sphericalbesselj(n,x) + 1im*sphericalbessely(n,x)    
 end
 
 
 """
 Mie factor cn (Eq.14.5 in J.Egge's Thesis)
 """
-function cn(n,x,m)
+function cn(n,x,m) 
         num = (hn(n,x)*(-jn(n-1,x)+jn(n+1,x))+jn(n,x)*(hn(n-1,x)-hn(n+1,x)))
         denom = (m*(-jn(n-1,m*x)+jn(n+1,m*x))*hn(n,x)+jn(n, m*x)*(hn(n-1,x)-hn(n+1,x)))
         return num/denom
@@ -87,4 +87,7 @@ function Ln(n,x,m)
     E = m*jn(n+1,x)*jn(n,m*x)
     value = A*((n+1)*(B-C)+n*(D-E))
     return value
-end
+end 
+
+
+

@@ -1,0 +1,403 @@
+"""Matched comparisons of the two complex-scale geometry objectives."""
+
+from pathlib import Path
+import json
+import numpy as np
+import matplotlib.pyplot as plt
+
+from .analysis_3d_plots import load, entry
+
+STYLES = {
+    "profiled": ("Scale fitted during geometry", "#0072B2"),
+    "after_geometry": ("Scale fitted after geometry", "#D55E00"),
+}
+
+
+def validate_comparison(cases):
+    """Reject comparisons that change the measured samples or frequency mask."""
+    reference = cases["after_geometry"]["result"]
+    other = cases["profiled"]["result"]
+    for key in (
+        "frequency_hz",
+        "observed_S22",
+        "fitted_background",
+        "trace_index",
+        "thread_index",
+        "xy_m",
+        "signed_line_m",
+        "eligible",
+    ):
+        if not np.array_equal(reference[key], other[key]):
+            raise ValueError(f"Scale-fit comparison has different {key}")
+    for stage in STYLES:
+        if str(cases[stage]["result"]["scale_fit_stage"]) != stage:
+            raise ValueError(f"Wrong scale-fit stage in {stage} result")
+    fingerprints = [cases[stage]["manifest"]["input_fingerprints"] for stage in STYLES]
+    if fingerprints[0] != fingerprints[1]:
+        raise ValueError("Scale-fit comparison has different input fingerprints")
+    searches = [cases[stage]["manifest"].get("search") for stage in STYLES]
+    if (searches[0] is None) != (searches[1] is None):
+        raise ValueError("Scale-fit comparison uses different geometry search policies")
+    if searches[0] is not None:
+        for key in (
+            "seed",
+            "samples",
+            "restarts",
+            "candidate_pool_sha256",
+            "loss_tie_tolerance",
+        ):
+            if searches[0].get(key) != searches[1].get(key):
+                raise ValueError(f"Scale-fit comparison has different search {key}")
+    starts = [cases[stage]["manifest"]["initial_parameters"] for stage in STYLES]
+    if not np.array_equal(*starts):
+        raise ValueError("Scale-fit comparison has different nominal starts")
+    return cases
+
+
+def load_comparison(root="data/3d/scale_comparison"):
+    root = Path(root)
+    cases = {}
+    for stage in STYLES:
+        folder = root / stage
+        cases[stage] = dict(
+            result=load(folder / "disk_tilts_threads.npz"),
+            bands=load(folder / "conditional_bands.npz"),
+            geometry=json.loads((folder / "disk_tilts_threads.json").read_text()),
+            manifest=json.loads((folder / "run_manifest.json").read_text()),
+        )
+    return validate_comparison(cases)
+
+
+def search_history_figure(cases, nominal_only, historical):
+    """Distinguish search changes from changes to the forward calculation."""
+    current = cases["profiled"]["result"]
+    fig, ax = plt.subplots(figsize=(10, 4.8))
+    for a, label, color, style in (
+        (historical, "Historical: best of 3 starts, 35 bins", "#777777", "--"),
+        (nominal_only, "Current: nominal start only, 23 bins", "#CC79A7", ":"),
+        (current, "Current: nominal + 2 restarts, 23 bins", "#0072B2", "-"),
+    ):
+        ax.plot(a["frequency_hz"] / 1e9, a["beta2_conditional"],
+                label=label, color=color, ls=style)
+    ax.set(xlabel="Frequency [GHz]", ylabel=r"Scaled boost factor $\beta^2$",
+           title="Scale fitted during geometry: effect of geometry search",
+           xlim=(20.65, 21.10), ylim=(0, None))
+    ax.legend()
+    fig.tight_layout()
+    return entry(
+        fig, "geometry_search_history", "Geometry search and historical boost",
+        "The two current curves share physics, raw samples and selected frequencies; "
+        "only the search differs. Historical inputs used 324 samples and 35 selected "
+        "frequencies. All candidate selection minimizes the response residual, not boost.",
+    )
+
+
+def summary_markdown(cases):
+    validate_comparison(cases)
+    metrics = {}
+    for stage, case in cases.items():
+        a, g, m = case["result"], case["geometry"], case["manifest"]
+        use = a["eligible"]
+        peak = int(np.argmax(a["beta2_conditional"]))
+        k = int(np.flatnonzero(a["frequency_hz"] == 20.825e9)[0])
+        clearance = g["minimum_continuous_bead_surface_clearance_mm"]
+        if abs(clearance) < 0.00005:
+            clearance = 0.0  # Avoid displaying signed round-off as -0.0000.
+        metrics[stage] = [
+            f"{np.sqrt(np.mean(a['geometry_relative_residual'][use]**2))*100:.2f}%",
+            f"{np.sqrt(np.mean(a['relative_residual'][use]**2))*100:.2f}%",
+            f"{a['beta2_conditional'][peak]:.2f}",
+            f"{a['frequency_hz'][peak]/1e9:.3f} GHz",
+            f"{a['beta2_conditional'][k]:.2f}",
+            f"{a['beta2_received_geometry_only'][k]:.2f}",
+            f"{np.median(abs(a['quadratic_scale'][use])):.2f}",
+            str(m.get("starts", 1)),
+            str(m["iterations"]),
+            f"{clearance:.4f} mm",
+        ]
+    labels = [
+        "Unscaled complex RMS, selected bins",
+        "Post-scale complex RMS, selected bins",
+        "Peak scaled boost",
+        "Frequency of peak scaled boost",
+        "Scaled boost at 20.825 GHz",
+        "Unscaled boost at 20.825 GHz",
+        "Median magnitude of cν, selected bins",
+        "Local optimizer runs",
+        "Iterations over all runs",
+        "Minimum conservative bead clearance",
+    ]
+    lines = [
+        "| Quantity | Scale during geometry | Scale after geometry |",
+        "|---|---:|---:|",
+    ]
+    lines += [
+        f'| {label} | {metrics["profiled"][i]} | {metrics["after_geometry"][i]} |'
+        for i, label in enumerate(labels)
+    ]
+    return "\n".join(lines)
+
+
+def comparison_figures(cases, *, legacy=None, frequency_GHz=20.825):
+    validate_comparison(cases)
+    entries = []
+    f = cases["after_geometry"]["result"]["frequency_hz"] / 1e9
+    selected = cases["after_geometry"]["result"]["eligible"]
+    for zoom in (False, True):
+        fig, ax = plt.subplots(figsize=(10, 4.8))
+        for stage, (label, color) in STYLES.items():
+            a, b = cases[stage]["result"], cases[stage]["bands"]
+            ax.plot(f, a["beta2_conditional"], color=color, label=label)
+            ax.fill_between(
+                f,
+                b["quantiles"][:, 1],
+                b["quantiles"][:, 3],
+                color=color,
+                alpha=0.14,
+                lw=0,
+            )
+        if legacy is not None:
+            ax.plot(
+                legacy["frequency_hz"] / 1e9,
+                legacy["beta2_conditional"],
+                color="#777777",
+                ls="--",
+                lw=1.1,
+                label="Historical: best of 3 starts (35 bins)",
+            )
+        ax.set(
+            xlabel="Frequency [GHz]",
+            ylabel=r"Scaled boost factor $\beta^2$",
+            title="Scale-fit policy comparison" + (" · resonance" if zoom else ""),
+            xlim=(20.65, 21.10) if zoom else (20, 22),
+            ylim=(0, None),
+        )
+        ax.legend()
+        fig.tight_layout()
+        entries.append(
+            entry(
+                fig,
+                "scaled_boost" + ("_zoom" if zoom else ""),
+                "Scaled boost comparison",
+                "Both current analyses use identical inputs and nominal-derived search budgets. Shading is the conditional 16–84% scale-bootstrap interval at fixed geometry; geometry uncertainty is excluded. Historical: best of three starts, with a different sample/frequency policy.",
+            )
+        )
+    fig, ax = plt.subplots(figsize=(10, 4.8))
+    for stage, (label, color) in STYLES.items():
+        ax.plot(
+            f,
+            cases[stage]["result"]["beta2_received_geometry_only"],
+            color=color,
+            label=label,
+        )
+    ax.set(
+        xlabel="Frequency [GHz]",
+        ylabel=r"Unscaled boost factor $\beta^2$",
+        title="Geometry-only boost, before applying cν",
+        xlim=(20, 22),
+        ylim=(0, None),
+    )
+    ax.legend()
+    fig.tight_layout()
+    entries.append(
+        entry(
+            fig,
+            "unscaled_boost",
+            "Unscaled boost comparison",
+            "Receive-coupled model boost at each fitted geometry, before the common scale is applied.",
+        )
+    )
+    fig, axes = plt.subplots(2, 1, figsize=(10, 7), sharex=True)
+    for stage, (label, color) in STYLES.items():
+        a = cases[stage]["result"]
+        for ax, key in zip(axes, ("geometry_relative_residual", "relative_residual")):
+            ax.plot(f, 100 * a[key], color=color, label=label)
+            ax.scatter(
+                f[selected],
+                100 * a[key][selected],
+                color=color,
+                s=16,
+                edgecolors="white",
+                linewidths=0.4,
+                zorder=3,
+            )
+    axes[0].set(
+        yscale="log",
+        ylabel="Unscaled residual [%]",
+        title="Complex residual with cν = 1",
+    )
+    axes[1].set(
+        xlabel="Frequency [GHz]",
+        ylabel="Post-scale residual [%]",
+        title="Complex residual after applying cν at fixed geometry",
+        ylim=(0, 105),
+        xlim=(20, 22),
+    )
+    axes[0].legend()
+    fig.tight_layout()
+    entries.append(
+        entry(
+            fig,
+            "complex_residuals",
+            "Unscaled and post-scale residuals",
+            "Both residual definitions are evaluated for both geometries. Dots mark the common quality-selected fit frequencies. The upper panel uses a logarithmic y axis. The two optimizers minimize different objectives.",
+        )
+    )
+    fig, axes = plt.subplots(2, 1, figsize=(10, 7), sharex=True)
+    for stage, (label, color) in STYLES.items():
+        c = cases[stage]["result"]["quadratic_scale"]
+        axes[0].plot(f, abs(c), color=color, label=label)
+        axes[1].plot(f, np.rad2deg(np.angle(c)), color=color, lw=0.9)
+        axes[0].scatter(
+            f[selected],
+            abs(c[selected]),
+            color=color,
+            s=16,
+            edgecolors="white",
+            linewidths=0.4,
+            zorder=3,
+        )
+    axes[0].set(
+        yscale="log",
+        ylabel=r"$|c_\nu|$",
+        title="Common complex scale at the final geometry",
+    )
+    axes[0].axhline(1, color="#777777", ls=":", lw=1)
+    axes[0].legend()
+    axes[1].set(
+        xlabel="Frequency [GHz]",
+        ylabel=r"$\arg(c_\nu)$ [degrees]",
+        ylim=(-185, 185),
+        xlim=(20, 22),
+    )
+    fig.tight_layout()
+    entries.append(
+        entry(
+            fig,
+            "complex_scales",
+            "Final complex scales",
+            "The same analytic scale estimate is evaluated at each final geometry. Scale magnitude is the boost multiplier; phase is shown on its principal branch.",
+        )
+    )
+    fig, axes = plt.subplots(3, 1, figsize=(10, 9))
+    for stage, (label, color) in STYLES.items():
+        g = cases[stage]["geometry"]
+        dx = -0.08 if stage == "profiled" else 0.08
+        axes[0].plot(np.arange(3) + dx, g["gaps_mm"], "o-", color=color, label=label)
+        axes[1].plot(
+            np.arange(6) + dx,
+            np.array(g["disk_slopes_mrad"]).ravel(),
+            "o-",
+            color=color,
+        )
+        axes[2].plot(
+            np.arange(8) + dx,
+            np.array(g["thread_endpoint_shifts_mm"]).ravel(),
+            "o-",
+            color=color,
+        )
+    axes[0].set(
+        ylabel="Reference gap [mm]",
+        xticks=np.arange(3),
+        xticklabels=["Mirror–D1", "D1–D2", "D2–D3"],
+        title="Geometry selected by each objective",
+    )
+    axes[0].legend()
+    axes[1].set(
+        ylabel="Disk slope [mrad]",
+        xticks=np.arange(6),
+        xticklabels=[f"D{d} {v}" for d in (1, 2, 3) for v in ("x", "y")],
+    )
+    axes[2].set(
+        ylabel="Endpoint z shift [mm]",
+        xticks=np.arange(8),
+        xticklabels=[f"T{t} {v}" for t in range(4) for v in ("A", "B")],
+    )
+    for ax in axes[1:]:
+        ax.axhline(0, color="#777777", lw=0.7)
+    fig.tight_layout()
+    entries.append(
+        entry(
+            fig,
+            "geometry_comparison",
+            "Geometry comparison",
+            "Both fits start from the same nominal geometry and use identical bounds and continuous bead-clearance constraints.",
+        )
+    )
+    fig, axes = plt.subplots(2, 4, figsize=(15, 6), sharex="col")
+    a = cases["after_geometry"]["result"]
+    k = int(np.flatnonzero(abs(a["frequency_hz"] - frequency_GHz * 1e9) < 1)[0])
+    for t in range(4):
+        take = a["thread_index"] == t
+        s = a["signed_line_m"][take] * 1000
+        data = a["observed_S22"][k, take] - a["fitted_background"][k, take]
+        for row, component in enumerate((np.real, np.imag)):
+            ax = axes[row, t]
+            ax.plot(s, component(data), ".", color="#222222", ms=3, label="Measured ΔΓ")
+            for stage, (label, color) in STYLES.items():
+                b = cases[stage]["result"]
+                pred = b["predicted_S22"][k, take] - b["fitted_background"][k, take]
+                ax.plot(s, component(pred), color=color, label=label, lw=1.3)
+            if row == 0:
+                ax.set_title(f"T{t}")
+            if row == 1:
+                ax.set_xlabel("Bead position [mm]")
+            if t == 0:
+                ax.set_ylabel(("Re" if row == 0 else "Im") + " ΔΓ")
+    handles, labels = axes[0, 0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="upper center", ncol=3, bbox_to_anchor=(0.5, 0.98))
+    fig.suptitle(f"Post-scale complex bead response · {frequency_GHz:.3f} GHz", y=1.02)
+    fig.tight_layout(rect=(0, 0, 1, 0.91))
+    entries.append(
+        entry(
+            fig,
+            "reflection_comparison",
+            "Complex bead-response comparison",
+            "Measured data minus the same endpoint-only background, compared with both final post-scale predictions at the same frequency.",
+        )
+    )
+    return entries
+
+
+def fixed_geometry_figure(historical, current):
+    """Compare the whole resonance curve without changing geometry."""
+    np.testing.assert_array_equal(historical["frequency_hz"], current["frequency_hz"])
+    np.testing.assert_array_equal(historical["parameters"], current["parameters"])
+    f = current["frequency_hz"] / 1e9
+    old, new = historical["beta2_conditional"], current["beta2_conditional"]
+    fig, axes = plt.subplots(
+        2, 1, figsize=(10, 6.3), sharex=True, gridspec_kw={"height_ratios": [2, 1]}
+    )
+    axes[0].plot(
+        f,
+        new,
+        color="#009E73",
+        lw=2,
+        label="Historical geometry, all current physics and inputs",
+    )
+    axes[0].plot(
+        f, old, color="#333333", ls="--", lw=1.3, label="Historical saved pipeline"
+    )
+    axes[0].set(
+        ylabel=r"Scaled boost factor $\beta^2$",
+        title="Fixed-geometry test: the resonance boost is preserved",
+        ylim=(0, None),
+    )
+    axes[0].legend(fontsize=9)
+    use = old > 5
+    difference = np.full(len(old), np.nan)
+    difference[use] = 100 * (new[use] / old[use] - 1)
+    axes[1].plot(f, difference, color="#009E73")
+    axes[1].axhline(0, color="#777777", lw=0.7)
+    axes[1].set(xlabel="Frequency [GHz]", ylabel="Difference [%]", xlim=(20.65, 21.10))
+    visible = use & (f >= 20.65) & (f <= 21.1)
+    if np.any(visible):
+        limit = max(0.1, 1.1 * float(np.max(abs(difference[visible]))))
+        axes[1].set_ylim(-limit, limit)
+    fig.tight_layout()
+    return entry(
+        fig,
+        "fixed_geometry_boost",
+        "Fixed-geometry forward-calculation comparison",
+        "The geometry is identical. The current evaluation uses the raw single-plane beam fit, native Julia propagation, direct full-grid bead fields and all 330 samples. Both determine the final common scale at that fixed geometry. The lower panel shows the relative difference where the historical boost exceeds 5, to avoid division by small off-resonance values.",
+    )

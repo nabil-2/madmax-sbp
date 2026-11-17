@@ -1,8 +1,10 @@
 """Fit disk shifts/tilts and straight thread endpoint heights to complex S22.
 
-Geometry is shared across selected frequencies. One complex response scale per
-frequency is eliminated analytically. Each thread's affine background is fixed
-from five measured points at each end, before the model is evaluated.
+Geometry is fitted across selected frequencies. Choose a unit-scale geometry
+objective (default) or analytically profile a common complex scale per frequency.
+Both modes report the scale at the final fixed geometry.
+Each thread's affine background is fixed from five measured points at each end,
+before the model is evaluated.
 No radial rotation or Gaussian field is fed to the receive-field model.
 """
 
@@ -26,6 +28,23 @@ NAMES = (
 )
 
 
+SCALE_FIT_STAGES = ("after_geometry", "profiled")
+
+
+def validate_scale_fit_stage(stage):
+    if stage not in SCALE_FIT_STAGES:
+        raise ValueError(f"scale_fit_stage must be one of {SCALE_FIT_STAGES}")
+    return stage
+
+
+def fit_complex_scale(template, measured):
+    """Analytic complex least squares; used in-loop only in explicit profiled mode."""
+    denominator = np.sum(abs(template) ** 2, axis=1)
+    if np.any(denominator <= 0):
+        raise ValueError("Zero post-geometry scale denominator")
+    return np.sum(template.conj() * measured, axis=1) / denominator
+
+
 def clipped_segment(xy, radius):
     """Fractions delimiting the entire line inside an expanded disk footprint."""
     a, b = xy
@@ -46,7 +65,6 @@ class EndpointFitProblem:
         fit_threads=(0, 1, 2, 3),
         tilt_bound=5.0,
         endpoint_bound=2.0,
-        exterior_nodes=25,
         clearance_margin_mm=0.0,
     ):
         self.bank = Path(bank)
@@ -95,20 +113,13 @@ class EndpointFitProblem:
             )
         self.alpha = 4 * np.pi * 0.001465**3 * (9.23 - 1) / (9.23 + 2)
         self.kappa = 1j * 2 * np.pi * self.f * 8.8541878128e-12 * self.alpha / 4
-        self.exterior = ExteriorLineEvaluator(
-            m, self.lines[0]["xy"],
-            node_count=exterior_nodes,
-        )
+        self.exterior = ExteriorLineEvaluator(m, self.lines[0]["xy"])
         self.gaps = {
             t: GapLineEvaluator(m, self.lines[t]["xy"], region=7-2*t)
             for t in (1, 2, 3)
         }
         self._geometry_constraints()
         self.calls = 0
-        self.last_q = None
-        self.last_result = None
-        self.disk_q = None
-        self.disk_cache = None
 
     def _geometry_constraints(self):
         rows = []
@@ -165,9 +176,8 @@ class EndpointFitProblem:
         self.clear_rb = np.asarray(required)
         self.gap_A = np.zeros((3, 17))
         self.gap_A[:, :3] = [[1, 0, 0], [-1, 1, 0], [0, -1, 1]]
-        # Interior projected propagation and exterior FFT continuation are only
-        # used at positive distances from their horizontal reference surfaces.
-        # These numerical-domain constraints supplement physical tilted clearance.
+        # Both directional fields propagate positive distances along z from
+        # their horizontal reference planes. No z-interpolation interval is used.
         rows = []
         lo = []
         hi = []
@@ -180,7 +190,7 @@ class EndpointFitProblem:
                     nominal = NOM_Z_MM[0] - NOM_DISKS_MM[2] - 1
                     rows.append(row)
                     lo.append(0.5 - nominal)
-                    hi.append(15.0 - nominal)
+                    hi.append(np.inf)
                 else:
                     j = 3 - t
                     row = np.zeros(17)
@@ -189,7 +199,7 @@ class EndpointFitProblem:
                     nominal = NOM_DISKS_MM[j] - NOM_Z_MM[t]
                     rows.append(row)
                     lo.append(0.05 - nominal)
-                    hi.append(14.95 - nominal)
+                    hi.append(np.inf)
                     row = np.zeros(17)
                     row[9 + 2 * t + endpoint] = 1
                     nominal = NOM_Z_MM[t]
@@ -200,7 +210,7 @@ class EndpointFitProblem:
                     lo.append(
                         (1.465 + self.clearance_margin_mm if t == 3 else 0.05) - nominal
                     )
-                    hi.append(14.95 - nominal)
+                    hi.append(np.inf)
         self.domain_A = np.asarray(rows)
         self.domain_lo = np.asarray(lo)
         self.domain_hi = np.asarray(hi)
@@ -238,26 +248,11 @@ class EndpointFitProblem:
                           for t, j, side, a in self.clear_meta])
         return float(min(np.min(vertical / norms), np.min(NOM_Z_MM[3] + q[15:17])))
 
-    def _disk_solution(self, q):
-        if self.disk_q is not None and np.array_equal(q[:9], self.disk_q):
-            return self.disk_cache
+    def evaluate(self, q, *, fit_scale=False):
+        """Evaluate a geometry with either unit scale or explicit scale profiling."""
+        q = np.asarray(q)
         m = self.model
         sol = m.solve_tilted(NOM_DISKS_MM + q[:3], q[3:9].reshape(3, 2) * 0.001)
-        # Sample the full propagated grid, before the aperture-limited modal
-        # projection. Node fields are sampled on the chord before caching.
-        for evaluator in self.gaps.values():
-            evaluator.prepare(sol)
-        self.exterior.prepare(sol)
-        self.disk_q = q[:9].copy()
-        self.disk_cache = sol
-        return self.disk_cache
-
-    def evaluate(self, q):
-        q = np.asarray(q)
-        if self.last_q is not None and np.array_equal(q, self.last_q):
-            return self.last_result
-        m = self.model
-        sol = self._disk_solution(q)
         endpoints = NOM_Z_MM[:, None] + q[9:].reshape(4, 2)
         waves = []
         templates = []
@@ -284,15 +279,17 @@ class EndpointFitProblem:
         pp = np.concatenate([projected[t] for t in self.fit_threads], axis=1)
         yp = np.concatenate([self.lines[t]["yp"] for t in self.fit_threads], axis=1)
         norm = np.linalg.norm(yp, axis=1)
-        coef = np.sum(pp.conj() * yp, axis=1) / np.sum(abs(pp) ** 2, axis=1)
+        geometry_relative = np.linalg.norm(pp - yp, axis=1) / norm
+        coef = fit_complex_scale(pp, yp) if fit_scale else np.ones(len(self.f), complex)
         residual = (coef[:, None] * pp - yp) / norm[:, None]
         relative = np.linalg.norm(residual, axis=1)
         all_pp = np.concatenate(projected, axis=1)
         all_yp = np.concatenate([l["yp"] for l in self.lines], axis=1)
         interior_pp = np.concatenate(projected[1:], axis=1)
         interior_yp = np.concatenate([l["yp"] for l in self.lines[1:]], axis=1)
-        interior_c = np.sum(interior_pp.conj() * interior_yp, axis=1) / np.sum(
-            abs(interior_pp) ** 2, axis=1
+        interior_c = (
+            fit_complex_scale(interior_pp, interior_yp)
+            if fit_scale else np.ones(len(self.f), complex)
         )
         interior_shared = np.linalg.norm(
             coef[:, None] * interior_pp - interior_yp, axis=1
@@ -321,6 +318,9 @@ class EndpointFitProblem:
         result = dict(
             solution=sol,
             coefficient=coef,
+            scale_fitted=bool(fit_scale),
+            geometry_relative_residual=geometry_relative,
+            geometry_pooled=float(np.sqrt(np.mean(geometry_relative[self.eligible] ** 2))),
             relative_residual=relative,
             pooled=float(np.sqrt(np.mean(relative[self.eligible] ** 2))),
             beta2=abs(coef) * sol["beta_received"],
@@ -338,20 +338,30 @@ class EndpointFitProblem:
             z_m=np.concatenate(zs),
         )
         self.calls += 1
-        self.last_q = q.copy()
-        self.last_result = result
         return result
 
-    def loss(self, q):
+    def loss(self, q, *, scale_fit_stage="after_geometry"):
+        validate_scale_fit_stage(scale_fit_stage)
         try:
-            value = self.evaluate(q)["pooled"] ** 2
+            profiled = scale_fit_stage == "profiled"
+            result = self.evaluate(q, fit_scale=profiled)
+            value = result["pooled" if profiled else "geometry_pooled"] ** 2
             return value if np.isfinite(value) else 1e3
         except (ValueError, np.linalg.LinAlgError, FloatingPointError):
             return 1e3
 
 
 def summarize(p, q, details):
-    r = p.evaluate(q)
+    stage = validate_scale_fit_stage(details.get("scale_fit_stage", "after_geometry"))
+    profiled = stage == "profiled"
+    policy = "profiled_complex" if profiled else "fixed_unity"
+    r = p.evaluate(q, fit_scale=True)
+    fit_rms = r["pooled"] if profiled else r["geometry_pooled"]
+    objective = (
+        "Minimize normalized complex residual after analytically profiling one shared complex c_nu at each trial geometry."
+        if profiled else
+        "Compare measured complex bead response to the absolute simulated response with c_nu=1; fit c_nu after geometry is fixed."
+    )
     s = r["solution"]
     slopes = q[3:9].reshape(3, 2)
     ends = NOM_Z_MM[:, None] + q[9:].reshape(4, 2)
@@ -368,6 +378,8 @@ def summarize(p, q, details):
             frequency_hz=float(p.f[k]),
             beta2_conditional=float(r["beta2"][k]),
             relative_raw_residual=float(r["relative_residual"][k]),
+            relative_residual_after_scale=float(r["relative_residual"][k]),
+            relative_residual_unscaled=float(r["geometry_relative_residual"][k]),
             all_thread_residual=float(r["all_relative"][k]),
             interior_shared_scale_residual=float(r["interior_shared"][k]),
             interior_reprofiled_scale_residual=float(r["interior_reprofiled"][k]),
@@ -422,10 +434,16 @@ def summarize(p, q, details):
         ],
         endpoint_definition="A=min and B=max retained signed scan coordinate; actual recorded XY endpoints, not measured mechanical supports.",
         thread_shape="Straight linear interpolation between two independently fitted endpoint z positions; no sag or xy motion.",
-        pooled_relative_rms=r["pooled"],
+        pooled_relative_rms=fit_rms,
+        unscaled_pooled_relative_rms=r["geometry_pooled"],
+        geometry_fit_relative_rms=fit_rms,
+        geometry_fit_scale=policy,
+        scale_fit_stage=stage,
+        postfit_scaled_pooled_relative_rms=r["pooled"],
         pooled_all_thread_residual=pooled(r["all_relative"]),
         pooled_interior_shared_scale_residual=pooled(r["interior_shared"]),
         pooled_interior_reprofiled_scale_residual=pooled(r["interior_reprofiled"]),
+        geometry_objective=objective,
         residual_weighting="Equal weight per selected frequency after normalizing by the combined endpoint-background-subtracted measured signal norm; within each frequency raw complex samples have equal absolute weight, so strong threads dominate. Per-thread relative residuals and measured energy fractions are also provided.",
         minimum_continuous_bead_center_to_surface_distance_mm=p.clearance(q),
         minimum_continuous_bead_surface_clearance_mm=p.clearance(q) - 1.465,
@@ -440,13 +458,15 @@ def summarize(p, q, details):
         local=local,
         forward_model=FORWARD_MODEL,
         interface_projection_scheme="native_julia_transfer",
+        compute_backend=s["compute_backend"],
+        compute_threads=s["compute_threads"],
         fixed_beam="Gaussian fitted directly to raw S31 at scan z=100 mm; centred on the disk axis (x=y=0), fitted width, flat phase; whole-plane incident power 1 W.",
         incident_beam_source=p.model.beam["beam_source"].item(),
         incident_beam_scan_z_m=float(p.model.beam["scan_z_m"]),
         incident_beam_alignment="each_gaussian_centered_on_disk_axis",
         uncertainty_scope="Conditional residual block bootstrap with geometry and beam fixed; endpoint backgrounds are re-estimated only from the same ten reference points per draw. Excludes geometry, beam, calibration and model uncertainty.",
-        interior_propagation="Native Julia partial-gap grid fields before destination mode projection; bilinear xy sampling and 33-node Chebyshev interpolation at each bead z, without a bead-response radius cutoff.",
-        exterior_propagation="Angular spectrum of the prescribed incident beam and outgoing modal field sampled at all T0 positions on the FFT grid, without a bead-response radius cutoff. Positive heights; incident evanescent components removed.",
+        interior_propagation="Native Julia partial-gap grid fields recalculated at each bead's current z on every evaluation, before destination mode projection; bilinear xy sampling, no saved z-node fields or interpolation in z, and no bead-response radius cutoff.",
+        exterior_propagation="Angular spectrum of the prescribed incident beam and outgoing modal field recalculated at each T0 bead's current z on every evaluation; bilinear xy sampling, no saved z-node fields or interpolation in z, and no bead-response radius cutoff. Positive z distances; incident evanescent components removed.",
         feasibility=p.feasible(q),
         source_file="src/analysis_3d.py",
     )
@@ -455,6 +475,8 @@ def summarize(p, q, details):
         reflection_preprocessing="none",
         aperture_treatment=APERTURE_TREATMENT,
         forward_model=FORWARD_MODEL,
+        compute_backend=s["compute_backend"],
+        compute_threads=s["compute_threads"],
         background_method=BACKGROUND_METHOD,
         incident_beam_alignment="each_gaussian_centered_on_disk_axis",
         incident_beam_source=p.model.beam["beam_source"].item(),
@@ -482,6 +504,10 @@ def summarize(p, q, details):
         template_S22=r["template"],
         relative_residual=r["relative_residual"],
         quadratic_scale=r["coefficient"],
+        geometry_relative_residual=r["geometry_relative_residual"],
+        geometry_fit_relative_residual=(r["relative_residual"] if profiled else r["geometry_relative_residual"]),
+        geometry_fit_scale=policy,
+        scale_fit_stage=stage,
         amplitude=np.sqrt(abs(r["coefficient"])),
         beta2_conditional=r["beta2"],
         beta2_received_geometry_only=s["beta_received"],
@@ -504,12 +530,13 @@ def summarize(p, q, details):
     return rec, arr
 
 
-def fit_full_tilt(problem, initial=None, *, maxiter=180):
+def fit_full_tilt(problem, initial=None, *, maxiter=180, callback=None, scale_fit_stage="after_geometry"):
     """One constrained SLSQP start; use several explicit starts for a search.
 
     The default starts from the nominal parallel geometry. A supplied 17-vector
     uses mm for disk/endpoint shifts and mrad for disk slopes, in NAMES order.
     """
+    validate_scale_fit_stage(scale_fit_stage)
     initial = np.zeros(17) if initial is None else np.asarray(initial, dtype=float)
     if initial.shape != (17,) or not problem.feasible(initial):
         raise ValueError("Initial geometry must be a feasible 17-vector")
@@ -525,11 +552,12 @@ def fit_full_tilt(problem, initial=None, *, maxiter=180):
             "This full-tilt fitting wrapper requires T0–T3; held-out endpoints are unidentifiable"
         )
     return minimize(
-        problem.loss,
+        lambda q: problem.loss(q, scale_fit_stage=scale_fit_stage),
         initial,
         method="SLSQP",
         bounds=problem.bounds(),
         constraints=problem.constraints(),
+        callback=callback,
         options={"ftol": 1e-8, "maxiter": maxiter, "eps": 1e-4},
     )
 

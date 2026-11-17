@@ -5,10 +5,7 @@
 receive-coupled boost → conditional uncertainty.**
 
 For each trial geometry, a scalar wave model supplies the local inward and
-outward electric fields along the measured bead paths. The current forward solver
-uses BoostFractor propagation operators with Python interface and field
-reconstruction code. Equivalence to the native library for the full tilted,
-measured-surface case has not been established.
+outward electric fields at every bead's current :math:`(x,y,z)` position.
 
 1. Select the measurement band
 ------------------------------
@@ -85,7 +82,7 @@ stays at least 0.1 mm from its bounds for the centre and width, or
 Let :math:`\mathcal F_{\mathrm{fit}}` contain the frequencies accepted on
 all three interior threads **T1–T3**. T0 quality does not select frequencies,
 but measurements from **all four threads** enter the geometry fit at every
-selected frequency. The original 35-bin frequency selection is retained.
+selected frequency. With all 330 recorded samples retained, 23 frequencies pass this selection.
 
 4. Supply the independent incident beam
 ---------------------------------------
@@ -233,8 +230,8 @@ approximation, rather than independent phase operators on both ends.
 For a bead at its fitted :math:`z_{ji}`, apply the same partial-gap operators
 to its horizontal observation plane. The upper partial gap has height
 difference :math:`H_{\mathrm{right}}`, the lower one
-:math:`-H_{\mathrm{left}}`. Each bead thus has its own axial propagation
-distances; it need not lie in a common transverse plane.
+:math:`-H_{\mathrm{left}}`. Each bead thus has its own propagation distances
+along :math:`z`; it need not lie in a common transverse plane.
 
 6. Predict the bead response at every measured point
 ----------------------------------------------------
@@ -291,12 +288,15 @@ interior air gap, define
                                   \mathcal F(A_R f)\right].
 
 Apply :math:`\mathcal U` to the incoming and outgoing boundary fields,
-using each bead's partial-gap distances and the height differences from
-Section 5. Sample the resulting fields at :math:`(x_{ji},y_{ji})` directly,
-without projecting them back onto aperture-limited modes. For T0, continue
-the prescribed incident beam and reflected field to each bead position by
-the angular spectrum method. The same finite-bead formula applies to all
-four threads.
+using each bead's differences in :math:`z` from the two reference planes
+and the surface departures from Section 5. Evaluate the Fourier propagation
+at these distances for every trial geometry, without interpolation between
+reference :math:`z` positions. Sample the resulting fields at
+:math:`(x_{ji},y_{ji})` directly, without projecting them back onto
+aperture-limited modes. For T0, continue
+the prescribed incident beam and reflected field directly to each bead's
+current :math:`z` by the angular spectrum method. The same finite-bead formula
+applies to all four threads.
 
 The finite disk radius remains in source generation and stack propagation.
 Diffraction can produce fields outside that radius; it does not impose a
@@ -313,52 +313,45 @@ would touch material is only a formal continuation. Transverse integrals
 over radius :math:`R` retain that integration domain without restricting
 where the field or bead response is evaluated.
 
-7. Fit the geometry and common complex scale
----------------------------------------------
+7. Choose how the common scale enters the geometry fit
+-------------------------------------------------------
 
-At a fixed trial geometry and frequency :math:`\nu`, use the already
-baseline-subtracted measurements :math:`\Delta\Gamma_{j\nu}` from Section 2
-and simulated bead responses :math:`t_{j\nu}` from Section 6. Both are
-complex vectors with one entry per measured point on thread j. All sums over
-j include **T0–T3**.
+Use the baseline-subtracted measurements :math:`\Delta\Gamma_{j\nu}` from
+Section 2 and simulated bead responses :math:`t_{j\nu}(g)` from Section 6.
+Here :math:`g` contains the 17 geometry parameters; each complex vector has
+one entry per measured point on thread :math:`j`. All sums over :math:`j`
+include **T0–T3**.
 
-Fit one common complex scale :math:`c_\nu` by minimizing
-
-.. math::
-
-   S_\nu(c_\nu)=\sum_j\|\Delta\Gamma_{j\nu}-c_\nu t_{j\nu}\|^2.
-
-At the least-squares minimum, the residual is orthogonal to the simulated
-response. This gives the normal equation and its analytical solution:
+Both options define the same nominal geometry as the search reference, use
+the same selected frequencies and impose the same bounds and clearance constraints.
+The loss is nonconvex: a converged local fit need not be the best feasible fit.
+After the nominal local fit, examine feasible perturbations of the nominal
+geometry and refine distinct low-loss candidates. From the converged feasible
+solutions :math:`g^{(k)}`, retain
 
 .. math::
 
-   \sum_j t_{j\nu}^{\dagger}
-      (\Delta\Gamma_{j\nu}-c_\nu t_{j\nu})=0,\qquad
-   c_\nu=\frac{\sum_j t_{j\nu}^{\dagger}\Delta\Gamma_{j\nu}}
-                  {\sum_j\|t_{j\nu}\|^2}.
+   \widehat g=g^{(k_*)},\qquad k_*=\underset{k}{\operatorname{argmin}}\,
+       \mathcal L(g^{(k)}).
 
-Here :math:`\dagger` denotes the conjugate transpose. The fitted bead response
-and corresponding total reflection are
+Use the objective of the chosen scale policy for both candidate ranking and
+final selection. The boost is calculated after this selection.
 
-.. math::
-
-   \widehat{\Delta\Gamma}_{j\nu}=c_\nu t_{j\nu},\qquad
-   \widehat\Gamma_{j\nu}=\Gamma_{\mathrm{bg},j\nu}+c_\nu t_{j\nu}.
-
-For every trial geometry, update :math:`t_{j\nu}` and calculate :math:`c_\nu`
-with the analytical solution. Choose the geometry by minimizing the
-normalized residual averaged over the frequencies selected in Section 3:
+**Scale after geometry.** Hold :math:`c_\nu=1` throughout geometry fitting.
+Minimize the normalized residual:
 
 .. math::
 
-   r_\nu^2=\frac{\sum_j\|c_\nu t_{j\nu}-\Delta\Gamma_{j\nu}\|^2}
-                  {\sum_j\|\Delta\Gamma_{j\nu}\|^2},\qquad
-   \mathcal L=\frac1{|\mathcal F_{\mathrm{fit}}|}
-                     \sum_{\nu\in\mathcal F_{\mathrm{fit}}}r_\nu^2.
+   r_{\nu,g}^2=\frac{\sum_j\|t_{j\nu}(g)-\Delta\Gamma_{j\nu}\|^2}
+                        {\sum_j\|\Delta\Gamma_{j\nu}\|^2},\qquad
+   \widehat g=\underset{g}{\operatorname{argmin}}\,
+   \mathcal L(g),\qquad
+   \mathcal L(g)=\frac1{|\mathcal F_{\mathrm{fit}}|}
+                  \sum_{\nu\in\mathcal F_{\mathrm{fit}}}r_{\nu,g}^2.
 
 Frequencies have equal normalized weight; samples within a frequency have
-equal absolute weight. Individual-thread residuals use the same :math:`c_\nu`.
+equal absolute weight. In this option no amplitude or phase scale is fitted
+during geometry optimization.
 
 Minimize :math:`\mathcal L` subject to the following bounds and clearance
 constraints. Reference-plane gap changes are bounded by ±2 mm, rigid slope
@@ -372,6 +365,66 @@ constraints to the chord clipped to radius :math:`R+r_b`, where
 :math:`R=150\,\mathrm{mm}` is the disk radius and
 :math:`r_b=1.465\,\mathrm{mm}` the bead radius. The finite rim is conservatively
 extended for this check.
+
+At any fixed geometry, the least-squares common scale minimizes
+
+.. math::
+
+   S_\nu(c_\nu;g)=\sum_j\|\Delta\Gamma_{j\nu}-c_\nu t_{j\nu}(g)\|^2.
+
+At the least-squares minimum the residual is orthogonal to the template.
+The resulting normal equation gives
+
+.. math::
+
+   \sum_j t_{j\nu}^{\dagger}
+      (\Delta\Gamma_{j\nu}-c_\nu t_{j\nu})=0,\qquad
+   c_\nu=\frac{\sum_j t_{j\nu}^{\dagger}\Delta\Gamma_{j\nu}}
+                  {\sum_j\|t_{j\nu}\|^2}.
+
+Here :math:`\dagger` is the conjugate transpose. Write the solution as
+:math:`\widehat c_\nu(g)`.
+
+**Scale during geometry.** At every trial geometry use this analytic solution
+and minimize
+
+.. math::
+
+   \mathcal L_{\mathrm{profiled}}(g)=
+   \frac1{|\mathcal F_{\mathrm{fit}}|}\sum_{\nu\in\mathcal F_{\mathrm{fit}}}
+   \frac{\sum_j\|\widehat c_\nu(g)t_{j\nu}(g)-\Delta\Gamma_{j\nu}\|^2}
+        {\sum_j\|\Delta\Gamma_{j\nu}\|^2}.
+
+The two objectives generally select different geometries. Orthogonality of
+the least-squares residual gives the exact identity
+
+.. math::
+
+   r_{\nu,g}^2=r_{\nu,\mathrm{profiled}}^2+
+   |1-\widehat c_\nu(g)|^2
+   \frac{\sum_j\|t_{j\nu}(g)\|^2}{\sum_j\|\Delta\Gamma_{j\nu}\|^2}.
+
+Holding the scale at one therefore adds an amplitude-and-phase constraint.
+This constraint requires a trustworthy absolute model/data reference.
+Profiling the scale removes that constraint, while retaining spatial shapes
+and relative amplitudes between threads; geometry changes equivalent to a
+common complex multiplier become less identifiable.
+
+For either option, after fixing its final geometry :math:`\widehat g`, evaluate
+:math:`c_\nu=\widehat c_\nu(\widehat g)` at every frequency, including those
+outside the geometry-fit selection. At identical geometry and inputs the two
+options give identical scales and boosts. Only the after-geometry option
+prevents this scale from influencing geometry selection.
+
+The final prediction and its diagnostic residual are
+
+.. math::
+
+   \widehat\Gamma_{j\nu}=\Gamma_{\mathrm{bg},j\nu}+c_\nu t_{j\nu},\qquad
+   r_\nu=\sqrt{\frac{\sum_j\|c_\nu t_{j\nu}-\Delta\Gamma_{j\nu}\|^2}
+                         {\sum_j\|\Delta\Gamma_{j\nu}\|^2}}
+         =\sqrt{\frac{\sum_j\|\widehat\Gamma_{j\nu}-\Gamma_{j\nu}\|^2}
+                         {\sum_j\|\Gamma_{j\nu}-\Gamma_{\mathrm{bg},j\nu}\|^2}}.
 
 8. Calculate boost and diagnostic fields
 ----------------------------------------

@@ -185,7 +185,7 @@ def midpoint_maps(p, q, folder, frequencies_hz=(20.795e9, 20.825e9, 21e9)):
     """Horizontal illustrative sections; likelihood uses actual pointwise z."""
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
-    r = p.evaluate(q)
+    r = p.evaluate(q, fit_scale=True)
     m = p.model
     s = r["solution"]
     shape = (len(m.x), len(m.y))
@@ -210,23 +210,10 @@ def midpoint_maps(p, q, folder, frequencies_hz=(20.795e9, 20.825e9, 21e9)):
     for j, k in enumerate(indices):
         for t, z in enumerate(midpoint):
             if t == 0:
-                incoming = s["input_field"][k].reshape(shape, order="F")
-                outgoing = (
-                    m.B @ s["reflected"][k]
-                ).reshape(shape, order="F")
-                kz = p.exterior.kz[k]
-                prop = p.exterior.propagating[k]
                 d = z - disks[2] - 0.001
                 if d < 0:
-                    raise ValueError(
-                        "Exterior midpoint below horizontal front reference"
-                    )
-                incoming = np.fft.ifft2(
-                    np.where(prop, np.fft.fft2(incoming), 0.0)
-                    * np.exp(1j * kz.real * d)
-                )
-                outgoing = np.fft.ifft2(np.fft.fft2(outgoing) * np.exp(-1j * kz * d))
-                waves = m.scale * np.stack([incoming, outgoing], axis=-1)
+                    raise ValueError("Exterior midpoint below horizontal front reference")
+                waves = m.scale * p.exterior.fields(s, [d], [k])[0, 0]
             else:
                 high = 3 - t
                 low = high - 1
@@ -360,18 +347,8 @@ def longitudinal_field_integrals(
     faces = model.surfaces.face_positions(disks, slopes, model.x, model.y)
     bounds = model.surfaces.aperture_bounds(disks, slopes, model.radius)
     bead_clearance = 0.001465 * model.surfaces.normal_factors(slopes)
-    incident = solution["input_field"][k].reshape(aperture.shape, order="F")
-    reflected = (
-        model.B @ solution["reflected"][k]
-    ).reshape(aperture.shape, order="F")
-    kz2 = (
-        (2 * np.pi * model.f[k] / 299792458.0) ** 2
-        - model.arr["kx_fft_per_m"][:, None] ** 2
-        - model.arr["ky_fft_per_m"][None, :] ** 2
-    )
-    kz = np.sqrt(kz2.astype(complex)).conj()
-    incoming_fft = np.where(kz2 >= 0, np.fft.fft2(incident), 0)
-    outgoing_fft = np.fft.fft2(reflected)
+    from .exterior_field import ExteriorLineEvaluator
+    exterior = ExteriorLineEvaluator(model, np.array([[model.x[0], model.y[0]]]))
 
     for gap in range(4):
         low = 0.0 if gap == 0 else bounds[gap - 1, 1, 1]
@@ -401,21 +378,13 @@ def longitudinal_field_integrals(
                 )
             ])
         else:
-            # Same FFT continuation as midpoint_maps, restricted to the aperture.
             inward_fields, outward_fields = [], []
             for position in zz:
                 distance = position - disks[-1] - 0.001
-                inward_fields.append(
-                    np.fft.ifft2(incoming_fft * np.exp(1j * kz.real * distance))[
-                        aperture
-                    ]
-                )
-                outward_fields.append(
-                    np.fft.ifft2(outgoing_fft * np.exp(-1j * kz * distance))[aperture]
-                )
-            inward_fields, outward_fields = np.asarray(inward_fields), np.asarray(
-                outward_fields
-            )
+                fields = exterior.fields(solution, [distance], [k])[0, 0]
+                inward_fields.append(fields[..., 0][aperture])
+                outward_fields.append(fields[..., 1][aperture])
+            inward_fields, outward_fields = np.asarray(inward_fields), np.asarray(outward_fields)
         waves = model.scale * np.stack((inward_fields, outward_fields), axis=-1)
         root, _, field = model.finite_bead_field(waves[None], frequency_index=k)
         integrals[select] = amplitude * field[0].sum(axis=-1) * model.area

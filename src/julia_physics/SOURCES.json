@@ -1,0 +1,91 @@
+{
+  "BoostFractor": {
+    "repository": "https://github.com/nabil-2/BoostFractor.jl",
+    "commit": "acf4f491fe633ab05c3b8abbafe6d6288e42aba0"
+  },
+  "MADBead": {
+    "source_directory": "/data/dust/user/salamana/madmax/MADBead",
+    "git_revision": null,
+    "source_usage": "madmax/spider-bead-pull/5_Analysis_Boostfactor_Determination_Spider_ET.ipynb includes ../MADBead/MADBead.jl"
+  },
+  "files": {
+    "boostfractor/boost_fractor.jl": {
+      "source": "src/boost_fractor.jl",
+      "sha256": "e5f8416ea66c849a965ed7adddfabb3e1d1591e564da74b4cfe09a46bf9fae3a",
+      "copy": "complete unchanged file"
+    },
+    "boostfractor/boost_fractor_transformer.jl": {
+      "source": "src/boost_fractor_transformer.jl",
+      "sha256": "99bdf56267d0fd87d17ace7cdd3ede122c60d00339f280445b142501f77a92d1",
+      "copy": "complete unchanged file"
+    },
+    "boostfractor/types.jl": {
+      "source": "src/types.jl",
+      "sha256": "6c8570db22c70135c99149780131505044e4f035160db8ff4840257d608ca150",
+      "copy": "complete unchanged file"
+    },
+    "boostfractor/modes.jl": {
+      "source": "src/modes.jl",
+      "sha256": "b9c45b39ab51f1cbd458dcc5501e5fe3248f2a2798b69fc9f9b2582c8c0720ba",
+      "copy": "complete unchanged file"
+    },
+    "boostfractor/propagation_cpu.jl": {
+      "source": "src/propagation_cpu.jl",
+      "sha256": "3b7b9b16cf3a1a5f2e400b11b022569a73e39e94b5091d32cb46ab028e8a91f2",
+      "copy": "complete unchanged file"
+    },
+    "boostfractor/transformer_cpu.jl": {
+      "source": "src/transformer_cpu.jl",
+      "sha256": "4d437ad46c3884f42549c5394767488edbc03156a04d5d35e01e8b37f8fb0285",
+      "copy": "complete unchanged file"
+    },
+    "boostfractor/compatibility.jl": {
+      "source": "src/compatibility.jl",
+      "sha256": "0e587c6ba693751eca9175b151a6413b2422b6a6e5baeaf072c83f64b8245f04",
+      "copy": "complete unchanged file"
+    },
+    "boostfractor/beam_coupling.jl": {
+      "source": "src/beam_coupling.jl",
+      "sha256": "0c6761a91caeaad2b216750389bca26a3d691de62c24d8b65977594ff2668183",
+      "copy": "complete unchanged file"
+    },
+    "boostfractor/LICENSE.md": {
+      "source": "LICENSE.md",
+      "sha256": "df4b8ba3b2a19b485acc963fb2af9fba20c622e383af93d3b8cd4195bbf4f280",
+      "copy": "complete unchanged file"
+    },
+    "madbead/bead_finite_size.jl": {
+      "source": "bead_finite_size.jl",
+      "sha256": "1ecc047d8bc831438d292381869fa7fd3d794656ebe7b657f015f22ee39cded4",
+      "source_sha256": "1ecc047d8bc831438d292381869fa7fd3d794656ebe7b657f015f22ee39cded4",
+      "copy": "complete unchanged file"
+    },
+    "madbead/field_1D_physics.jl": {
+      "source": "field_1D_fit.jl",
+      "sha256": "cfbeb214c3529fccaa0405bbfb5368ad9fc0136cf9e811e4c9440ea641698c16",
+      "source_sha256": "723d838b7a872e67d82613a40e640d39ebbd742183e4d9270deab46775fce284",
+      "copy": "unchanged prefix before fit_E_z_MC"
+    },
+    "boostfractor/BoostFractorCUDAExt.jl": {
+      "source": "ext/BoostFractorCUDAExt.jl",
+      "sha256": "3347fbf1780045b4c294c318846ee4c9ae1cc53bb57e0efdd42a4823266a6f25",
+      "source_sha256": "b4e5639e2db42cd7c4c82d4763bafbba0f4d14276db17aff3a430068f46ec803",
+      "copy": "unchanged algorithms; only using/import BoostFractor qualified as ..BoostFractor for the nested source module"
+    }
+  },
+  "adapters": {
+    "madbead/local_response.jl": {
+      "source": "MADBead/field_1D_fit.jl, E_field2_conv_1D_z, E2_sub expression",
+      "status": "verbatim expression wrapped in a new function accepting arbitrary local waves"
+    },
+    "NativePhysics.jl": {
+      "status": "SBP array/geometry/unit/phasor adapters; calls copied Julia routines"
+    },
+    "worker.jl": {
+      "status": "array transport; no field mathematics"
+    },
+    "CUDAAdapter.jl": {
+      "status": "SBP GPU batching, buffer/FFT-plan reuse and x/y readout; calls original CUDA phase operations, original matrix-grid pipeline and cuFFT/cuBLAS; no cached geometry results or z interpolation"
+    }
+  }
+}

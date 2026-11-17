@@ -77,12 +77,15 @@ The reference incident-power convention is 1 W. A finite-bead field proxy is
 distinct from the field without the bead.
 
 The notebooks reproduce all plots and save PNG/PDF files to the ignored
-``plots/1d/`` and ``plots/3d/full_tilt/`` trees. Titles, axes, legends, colorbars
+``plots/1d/`` and case-specific ``plots/3d/analysis_CASE/`` trees. Titles, axes, legends, colorbars
 and annotation templates are editable in their plot cells. The notebooks are
 committed with the rendered figures; the exports and large data are not.
 
 
-The :notebook:`sbp_3d_analysis.ipynb` also shows raw dB traces, the prescribed
+The three full reports, :notebook:`sbp_3d_analysis_historical.ipynb`,
+:notebook:`sbp_3d_analysis_scale_during.ipynb` and
+:notebook:`sbp_3d_analysis_scale_after.ipynb`, use the same plots with their
+own historical, scale-during and scale-after datasets. They also show raw dB traces, the prescribed
 incident-beam profile, profile-quality selection, complex-plane fits, fitted
 backgrounds, field spectra on the sloped paths, and spatial residual maps.
 Each plot cell embeds its PNG in the saved notebook and exports PNG/PDF files;

@@ -17,7 +17,6 @@ from dataclasses import asdict, dataclass, field, fields, replace
 from pathlib import Path
 
 import numpy as np
-from scipy.special import spherical_jn, spherical_yn
 
 if __package__:
     from .analysis_band import require_analysis_band
@@ -106,47 +105,11 @@ def bead_factors(frequencies_Hz, diameter_m=2.93e-3, eps_r=9.23, order=3):
         raise ValueError("The bead diameter must be positive and its permittivity > 1.")
     if not isinstance(order, (int, np.integer)) or order < 1:
         raise ValueError("The multipole order must be a positive integer.")
-    x = np.pi * frequency * diameter_m / C_LIGHT
-    m = np.sqrt(eps_r)
-
-    def j(n, value):
-        return np.cos(value) / value if n == -1 else spherical_jn(n, value)
-
-    def h(n, value):
-        return j(n, value) + 1j * spherical_yn(n, value)
-
-    delta_e = np.zeros(frequency.size, dtype=complex)
-    delta_c = np.zeros_like(delta_e)
-    # Includes the static-polarizability normalization from the thesis listing.
-    prefactor = (m * m + 2) / (2 * x * (m * m - 1))
-    for n in range(1, order + 1):
-        kn = (
-            (2 * n + 1)
-            * prefactor
-            * (j(n - 1, x) * j(n, m * x) - m * j(n, x) * j(n - 1, m * x))
-        )
-        ln = prefactor * (
-            (n + 1)
-            * (j(n - 2, x) * j(n - 1, m * x) - m * j(n - 1, x) * j(n - 2, m * x))
-            + n * (j(n, x) * j(n + 1, m * x) - m * j(n + 1, x) * j(n, m * x))
-        )
-        dj = -j(n - 1, x) + j(n + 1, x)
-        dj_inside = -j(n - 1, m * x) + j(n + 1, m * x)
-        dh = h(n - 1, x) - h(n + 1, x)
-        numerator = dj * h(n, x) + j(n, x) * dh
-        cn = numerator / (m * dj_inside * h(n, x) + j(n, m * x) * dh)
-        dn = (
-            m
-            * x
-            * numerator
-            / (
-                m * x * dj_inside * h(n, x)
-                + j(n, m * x) * (m * m * x * dh + (m * m - 1) * h(n, x))
-            )
-        )
-        delta_e += (-1) ** n * (kn * cn - ln * dn)
-        delta_c += kn * cn + ln * dn
-    return delta_e, delta_c
+    if __package__:
+        from .bead_response import bead_factors as native_factors
+    else:
+        from bead_response import bead_factors as native_factors
+    return native_factors(frequency, radius=diameter_m / 2, eps=eps_r, order=order)
 
 
 @dataclass

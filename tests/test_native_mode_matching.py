@@ -7,6 +7,7 @@ pinned native propagator and transformer, not by the implementation under test.
 from pathlib import Path
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 
@@ -91,8 +92,24 @@ class NativeJuliaTests(unittest.TestCase):
                     rtol=2e-10,
                     atol=2e-11,
                 )
+                # Keep the original receive/power normalization when calling
+                # the native Hermitian-overlap helper through our phasor adapter.
+                emitted_grid = data["emitted"][:, :, case].T @ model.B.T
+                expected_received = (
+                    abs(np.sum(data["input_field"].T * emitted_grid, axis=1)) ** 2
+                    * model.aperture_area_ratio
+                )
+                expected_total = (
+                    np.sum(abs(emitted_grid) ** 2, axis=1) * model.aperture_area_ratio
+                )
+                np.testing.assert_allclose(
+                    result["beta_received"], expected_received, rtol=2e-10, atol=2e-11
+                )
+                np.testing.assert_allclose(
+                    result["beta_total"], expected_total, rtol=2e-10, atol=2e-11
+                )
 
-    def test_partial_gap_fields_and_axial_interpolation_match_native_julia(self):
+    def test_partial_gap_fields_match_native_julia(self):
         data = self.reference
         model = self.model(1)
         solution = model.solve_tilted(data["disk_nearface_mm"], data["slopes"][1])
@@ -102,7 +119,6 @@ class NativeJuliaTests(unittest.TestCase):
                 solution["P"][:, region], solution["trace"][:, region, 1]
             )
             heights = solution["boundary_heights_m"]
-            interpolators = model.gap_interpolators(solution, region)
             for direction, (vectors, height) in enumerate(
                 ((incoming, heights[region]), (outgoing, -heights[region - 1]))
             ):
@@ -113,12 +129,6 @@ class NativeJuliaTests(unittest.TestCase):
                     vectors, data["partial_distances"], height
                 )
                 np.testing.assert_allclose(actual, expected, rtol=2e-10, atol=2e-11)
-                np.testing.assert_allclose(
-                    interpolators[direction](data["partial_distances"]),
-                    expected,
-                    rtol=2e-9,
-                    atol=2e-10,
-                )
 
     def bead_problem(self):
         from src.analysis_3d import EndpointFitProblem, NOM_Z_MM
@@ -135,8 +145,7 @@ class NativeJuliaTests(unittest.TestCase):
         )
         problem = EndpointFitProblem.__new__(EndpointFitProblem)
         problem.model, problem.f = model, model.f
-        problem.disk_q, problem.disk_cache = None, None
-        problem.last_q, problem.last_result, problem.calls = None, None, 0
+        problem.calls = 0
         problem.fit_threads, problem.eligible = (0, 1, 2, 3), np.ones(
             len(model.f), bool
         )
@@ -179,7 +188,7 @@ class NativeJuliaTests(unittest.TestCase):
         q[9:] = np.tile([-0.2, 0.3], 4)
         return problem, q
 
-    def test_geometry_likelihood_uses_each_beads_height_with_native_partial_gaps(self):
+    def test_geometry_likelihood_uses_each_beads_z_with_native_partial_gaps(self):
         problem, q = self.bead_problem()
         model = problem.model
         result = problem.evaluate(q)
@@ -192,7 +201,7 @@ class NativeJuliaTests(unittest.TestCase):
             lower = (
                 0 if thread == 3 else result["solution"]["disks_m"][2 - thread] + 0.001
             )
-            expected = problem.gaps[thread].direct_waves(
+            expected = problem.gaps[thread].waves(
                 result["solution"], upper - z, z - lower
             )
             np.testing.assert_allclose(
@@ -210,7 +219,7 @@ class NativeJuliaTests(unittest.TestCase):
         z0 = result["z_m"][:7] - result["solution"]["disks_m"][2] - 0.001
         np.testing.assert_allclose(
             result["waves"][:, :7],
-            problem.exterior.direct_waves(result["solution"], z0),
+            problem.exterior.waves(result["solution"], z0),
             rtol=2e-9,
             atol=2e-9,
         )
@@ -235,16 +244,89 @@ class NativeJuliaTests(unittest.TestCase):
                 )
                 expected = data["bead_waves"][:, :, case, gap, :].transpose(1, 0, 2)
                 actual = evaluator.waves(solution, upper - z, z - lower, scaled=False)
-                np.testing.assert_allclose(actual, expected, rtol=2e-9, atol=2e-11)
+                np.testing.assert_allclose(actual, expected, rtol=2e-10, atol=2e-11)
                 self.assertGreater(float(np.max(abs(actual[:, outside]))), 1e-7)
+
+    def test_reused_model_updates_disk_positions_tilts_and_surfaces(self):
+        data = self.reference
+        model = self.model(0)
+        disks = data["disk_nearface_mm"]
+        for case in (0, 1, 0):
+            model.surfaces = SimpleNamespace(
+                on_grid=lambda x, y, c=case: data["surfaces"][c]
+            )
+            if case == 1:
+                moved = disks + [0.07, -0.03, 0.11]
+                slopes = data["slopes"][case] + 0.00013
+                changed = model.solve_tilted(moved, slopes)
+                fresh = self.model(case).solve_tilted(moved, slopes)
+                for name in ("P", "trace", "reflected", "emitted"):
+                    np.testing.assert_allclose(
+                        changed[name], fresh[name], rtol=2e-10, atol=2e-11
+                    )
+            actual = model.solve_tilted(disks, data["slopes"][case])
+            np.testing.assert_allclose(
+                actual["P"],
+                data["P"][..., case].transpose(3, 2, 0, 1),
+                rtol=2e-10,
+                atol=2e-11,
+            )
+            np.testing.assert_allclose(
+                actual["trace"],
+                data["trace"][..., case].transpose(3, 0, 1, 2),
+                rtol=2e-10,
+                atol=2e-11,
+            )
+
+    def test_many_bead_positions_match_native_fields_across_cuda_chunks(self):
+        from src.julia_physics import backend_info
+        from src.exterior_field import GapLineEvaluator
+
+        if backend_info()["backend"] != "cuda":
+            self.skipTest("CUDA chunk regression runs on a GPU node")
+        data = self.reference
+        model = self.model(1)
+        solution = model.solve_tilted(data["disk_nearface_mm"], data["slopes"][1])
+        repetitions = 81
+        xy = np.tile(data["bead_xy_m"], (repetitions, 1))
+        z = np.tile(data["bead_z_m"][:, 0], repetitions)
+        evaluator = GapLineEvaluator(model, xy, 1)
+        actual = evaluator.waves(
+            solution, data["disk_nearface_mm"][0] * 1e-3 - z, z, scaled=False
+        )
+        expected = np.tile(
+            data["bead_waves"][:, :, 1, 0, :].transpose(1, 0, 2), (1, repetitions, 1)
+        )
+        np.testing.assert_allclose(actual, expected, rtol=2e-10, atol=2e-11)
+
+    def test_every_geometry_evaluation_recalculates_fields_even_at_the_same_parameters(
+        self,
+    ):
+        problem, q = self.bead_problem()
+        model = problem.model
+        from src.exterior_field import request as native_request
+
+        with patch.object(model, "solve_tilted", wraps=model.solve_tilted) as solve:
+            with patch("src.exterior_field.request", wraps=native_request) as propagate:
+                first = problem.evaluate(q)
+                count = propagate.call_count
+                second = problem.evaluate(q)
+                self.assertEqual(solve.call_count, 2)
+                self.assertGreater(propagate.call_count, count)
+                self.assertIsNot(first, second)
                 np.testing.assert_allclose(
-                    evaluator.direct_waves(
-                        solution, upper - z, z - lower, scaled=False
-                    ),
-                    expected,
-                    rtol=2e-10,
-                    atol=2e-11,
+                    first["waves"], second["waves"], rtol=0, atol=0
                 )
+                changed_q = q.copy()
+                changed_q[11] += 0.137  # T1 endpoint A z, in mm.
+                third = problem.evaluate(changed_q)
+                self.assertEqual(solve.call_count, 3)
+                np.testing.assert_allclose(first["waves"][:, :7], third["waves"][:, :7])
+                self.assertGreater(
+                    np.linalg.norm(first["waves"][:, 7:14] - third["waves"][:, 7:14]),
+                    1e-4,
+                )
+        self.assertEqual(problem.calls, 3)
 
     def test_finite_disk_material_masks_do_not_mask_free_air_outside_the_radius(self):
         from src.analysis_3d_exports import _air_and_bead_support

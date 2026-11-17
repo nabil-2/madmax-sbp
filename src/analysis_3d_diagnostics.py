@@ -52,7 +52,7 @@ def incident_beam_figures(
     figure.colorbar(image, cax=colorbar_axis, label=render_text(colorbar_label))
     profile = entry(
         figure, "incident_beam_profile", "Prescribed incident beam",
-        "Gaussian fitted directly to the raw S31 measurement at scan z=100 mm, centred on the disk axis at the model's outer reference face, normalized to 1 W over the whole plane. Phase is assumed flat; the original scan z origin is not registered to the mirror. The circle marks the 150 mm aperture, not an input-power renormalization.",
+        beam.get("description", "Gaussian fitted directly to the raw S31 measurement at scan z=100 mm, centred on the disk axis at the model's outer reference face, normalized to 1 W over the whole plane. Phase is assumed flat; the original scan z origin is not registered to the mirror. The circle marks the 150 mm aperture, not an input-power renormalization."),
     )
     figure, axis = plt.subplots(figsize=(6.5, 4.2), layout="constrained")
     axis.plot(x - x[i], field[:, j], label=render_text(x_cut_label))
@@ -77,7 +77,19 @@ def incident_beam_width_figure(
     measured_label="Fits at acquired frequencies",
     model_label="Interpolated model input",
 ):
-    """Show only the single-plane fits that supply the incident field."""
+    """Show the saved input widths, including the archived six-profile model."""
+    if "slice_parameters" in beam:
+        figure, axis = plt.subplots(figsize=(7, 4.2), layout="constrained")
+        for j, z in enumerate(beam["scan_z_m"]):
+            axis.plot(beam["frequencies_hz"] / 1e9,
+                      beam["slice_parameters"][:, j, 1] * 1e3,
+                      label=f"Archived Gaussian at scan z = {z*1e3:g} mm")
+        axis.axvline(frequency_GHz, color="0.4", ls=":", lw=1)
+        axis.set(xlabel=render_text(x_label), ylabel=render_text(y_label),
+                 title="Historical incident beam: six Gaussian components", xlim=(20, 22))
+        axis.legend(fontsize=8)
+        return entry(figure, "incident_beam_widths", "Historical incident-beam radii",
+                     "The historical input was the centred, flat-phase sum of these six saved Gaussian profiles, normalized together to 1 W. These are its component radii, not a new fit to the z=100 mm scan.")
     context = dict(z_mm=float(beam["scan_z_m"]) * 1e3)
     figure, axis = plt.subplots(figsize=(7, 4.2), layout="constrained")
     axis.plot(beam["frequencies_hz"] / 1e9, beam["gaussian_parameters"][:, 1] * 1e3,
