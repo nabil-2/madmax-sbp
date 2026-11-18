@@ -7,6 +7,7 @@ from .analysis_3d import NOM_Z_MM, APERTURE_TREATMENT, EndpointFitProblem, save_
 from .receive_field import NOM_DISKS_MM
 from .tilted_disks import FORWARD_MODEL
 from .analysis_3d_inputs import BACKGROUND_METHOD, load_measurement
+from .time_gating import preprocessing_metadata
 
 Q = np.array([0.025, 0.16, 0.5, 0.84, 0.975])
 
@@ -58,9 +59,10 @@ def reprofile_saved_geometry(saved, measurement_path):
     interior_coefficient = np.sum(ip.conj() * iy, axis=1) / np.sum(abs(ip) ** 2, axis=1)
     energy = np.asarray(energy).T
     relative_all = np.linalg.norm(projected_error, axis=1) / np.linalg.norm(projected, axis=1)
-    result = dict(saved)
+    result = {key: value for key, value in saved.items()
+              if not key.startswith("time_gate_") and key != "raw_observed_S22"}
     result.update(
-        reflection_preprocessing="none",
+        reflection_preprocessing=str(measurement["reflection_preprocessing"]),
         geometry_refitted=False,
         geometry_fit_reflection_preprocessing=saved.get(
             "geometry_fit_reflection_preprocessing", "additive_template"
@@ -92,6 +94,9 @@ def reprofile_saved_geometry(saved, measurement_path):
         / np.linalg.norm(iy, axis=1),
         interior_quadratic_scale=interior_coefficient,
     )
+    result.update(preprocessing_metadata(measurement))
+    if result["time_gate_enabled"]:
+        result["raw_observed_S22"] = measurement["raw_observed_S22"][rows][:, indices].T
     return result
 
 

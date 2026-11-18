@@ -12,6 +12,7 @@ from matplotlib.ticker import MaxNLocator
 from .receive_field import NOM_DISKS_MM
 from .analysis_3d import NOM_Z_MM, APERTURE_TREATMENT, LEGACY_APERTURE_TREATMENT
 from .analysis_3d_inputs import BACKGROUND_METHOD
+from .time_gating import PREPROCESSING_MODES, preprocessing_metadata
 from .disk_surfaces import DiskSurfaces
 from .plot_text import render_text, display_figure, save_figure, THREAD_COLORS
 
@@ -35,11 +36,13 @@ def load(path):
         result = dict(archive)
     if "observed_S22" in result and (
         "reflection_preprocessing" not in result
-        or result["reflection_preprocessing"].item() != "none"
+        or result["reflection_preprocessing"].item() not in PREPROCESSING_MODES
     ):
         raise ValueError(
             "Saved 3D results use the removed template correction; regenerate results from measured S22."
         )
+    if "observed_S22" in result:
+        preprocessing_metadata(result)
     if "template_S22" in result and (
         str(result.get("background_method", "")) != BACKGROUND_METHOD
         or str(result.get("aperture_treatment", "")) not in (APERTURE_TREATMENT, LEGACY_APERTURE_TREATMENT)

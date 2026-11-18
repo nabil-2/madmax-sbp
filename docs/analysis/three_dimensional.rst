@@ -11,11 +11,15 @@ outward electric fields at every bead's current :math:`(x,y,z)` position.
 ------------------------------
 
 Let :math:`\Gamma_{ji}(\nu)` denote the measured complex reflection at point
-i on thread j. Retain frequencies in
+i on thread j. The geometry fit and final spectra use frequencies in
 
 .. math::
 
    \mathcal F=\{\nu:20\leq\nu/\mathrm{GHz}\leq22\}.
+
+Without time gating, select this band before further preprocessing. With
+optional time gating, retain the full acquired sweep until the gate has
+been applied, then select the same analysis band.
 
 2. Subtract the measurement baseline
 -------------------------------------
@@ -54,10 +58,56 @@ subtract it:
 Keep this baseline fixed during the geometry fit. Its estimate uses only the
 endpoint measurements; subtraction retains their residual measurement noise.
 
+2.1. Optional first-return time gate
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Apply a fixed delay window to the complex full-sweep response, using the
+same window for every bead position and thread:
+
+.. math::
+
+   \Delta\Gamma^{\mathrm{gate}}_{ji}(\nu)
+      =\mathcal F\!\left[h(\tau)
+          \mathcal F^{-1}\{\Delta\Gamma_{ji}(\nu)\}\right].
+
+Here :math:`\tau` is delay relative to the measurement reference. The current
+raw sweep covers 12–22 GHz at 5 MHz spacing, giving a delay interval of
+200 ns and approximately 0.1 ns sampling. The proposed first-return gate is
+
+.. math::
+
+   h(\tau)=\begin{cases}
+      0,&\tau\leq20\,\mathrm{ns},\\
+      \frac12\left[1-\cos\frac{\pi(\tau-20\,\mathrm{ns})}{2\,\mathrm{ns}}\right],
+          &20\,\mathrm{ns}<\tau<22\,\mathrm{ns},\\
+      1,&22\,\mathrm{ns}\leq\tau\leq43\,\mathrm{ns},\\
+      \frac12\left[1+\cos\frac{\pi(\tau-43\,\mathrm{ns})}{2\,\mathrm{ns}}\right],
+          &43\,\mathrm{ns}<\tau<45\,\mathrm{ns},\\
+      0,&\tau\geq45\,\mathrm{ns}.
+   \end{cases}
+
+The full complex response is filtered; its phase is retained. The fixed
+endpoint fit and gate are linear operations acting on different axes, so
+filtering the reflection first and then fitting its endpoint baseline gives
+the same baseline-subtracted result. Retain the original raw samples for
+comparison and record the gate and source-sweep settings.
+
+After gating, retain 20–22 GHz and repeat frequency selection using the
+prepared reflection. The selected frequency count may change; counts quoted
+for ungated datasets do not describe gated inputs.
+
+This option defines a first-return de-embedding comparison with the
+intrinsic booster model. The model prediction itself is unchanged: the
+comparison assumes that the gate retains its complete intrinsic response
+while removing external returns. A gate that clips intrinsic resonator
+ringdown violates that assumption. Keep an ungated reference and vary the
+gate boundaries when assessing geometry and boost.
+
 3. Select geometry-fit frequencies
 -----------------------------------
 
-For frequency selection, use the raw reflection :math:`\Gamma`, rather than
+For frequency selection, use the prepared reflection :math:`\Gamma`
+(raw unless time gating is enabled), rather than
 the baseline-subtracted :math:`\Delta\Gamma`. Fit each thread profile with
 the complex Gaussian diagnostic
 

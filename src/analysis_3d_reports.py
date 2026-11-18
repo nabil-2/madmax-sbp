@@ -10,6 +10,7 @@ import json
 import numpy as np
 
 from .analysis_3d_plots import load
+from .time_gating import preprocessing_metadata
 
 
 @dataclass
@@ -32,12 +33,18 @@ class AnalysisReport:
 
     def summary(self):
         a = self.result
+        preprocessing = (
+            f"Time gate: {float(a['time_gate_start_ns']):g}–"
+            f"{float(a['time_gate_stop_ns']):g} ns, "
+            f"{float(a['time_gate_taper_ns']):g} ns cosine edges; first-return de-embedding. "
+            if bool(a.get("time_gate_enabled", False)) else "Time gating: off. "
+        )
         y = a["observed_S22"] - a["fitted_background"]
         unscaled = np.linalg.norm(y - a["template_S22"], axis=1) / np.linalg.norm(y, axis=1)
         use = a["eligible"]
         peak = int(np.argmax(a["beta2_conditional"]))
         return (
-            f"**Dataset: {self.label}.** "
+            f"**Dataset: {self.label}.** {preprocessing}"
             f"{len(a['trace_index'])} fitted samples; {use.sum()} selected frequencies; "
             f"{len(a['frequency_hz'])} evaluated frequencies. "
             f"Unscaled RMS: {100*np.sqrt(np.mean(unscaled[use]**2)):.2f}%; "
@@ -59,6 +66,8 @@ def load_report(case, root="."):
     folder = root / meta["data_directory"]
     a = load(folder / "disk_tilts_threads.npz")
     profiles = load(folder / "measurement_inputs.npz")
+    if preprocessing_metadata(a) != preprocessing_metadata(profiles):
+        raise ValueError("Report result and measurement inputs use different time gating")
     frequencies = np.searchsorted(profiles["frequency_hz"], a["frequency_hz"])
     rows = np.searchsorted(profiles["trace_index"], a["trace_index"])
     np.testing.assert_array_equal(profiles["frequency_hz"][frequencies], a["frequency_hz"])

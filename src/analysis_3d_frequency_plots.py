@@ -142,12 +142,12 @@ def gaussian_fit_examples(
     measurement_note = (f"All T{thread} measurements are shown." if excluded == 0
                         else f"{excluded} flagged T{thread} measurements are excluded.")
     figure.text(.5, .075,
-        "Raw measured values and the saved complex Gaussian-profile model, including its offset and slope.\n"
+        "Prepared measured values and the saved complex Gaussian-profile model, including its offset and slope.\n"
         r"$q=\mathrm{RMS}(\Gamma-\widehat\Gamma)/|A|$; the acceptance threshold is 0.20. "
         + measurement_note, ha="center", va="center", fontsize=9)
     return entry(
         figure, "gaussian_accepted_rejected", "Accepted and rejected Gaussian-profile fits",
-        "The same thread is shown at an accepted and a rejected frequency. Real and imaginary raw reflection samples are plotted without baseline subtraction or shape normalization. Curves reconstruct the saved preliminary Gaussian model, including its own affine nuisance terms. The quality metric uses complex residuals. These diagnostic nuisance terms do not determine the physical endpoint background used by the 3D fit.",
+        "The same thread is shown at an accepted and a rejected frequency. Real and imaginary prepared reflection samples (raw unless time gating is enabled) are plotted without baseline subtraction or shape normalization. Curves reconstruct the saved preliminary Gaussian model, including its own affine nuisance terms. The quality metric uses complex residuals. These diagnostic nuisance terms do not determine the physical endpoint background used by the 3D fit.",
     )
 
 

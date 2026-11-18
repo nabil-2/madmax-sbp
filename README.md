@@ -305,7 +305,9 @@ data/full_bead_pull/result_bf_21_0.jld2
 These files are deliberately excluded from Git. They have been copied into the
 local checkout; another checkout needs its own measurement files to rerun the
 notebook. The saved figures remain viewable without them. Both measurement
-pipelines discard raw frequencies outside **20–22 GHz before preprocessing**.
+pipelines normally discard raw frequencies outside **20–22 GHz before preprocessing**.
+The optional 3D time gate is an explicit exception: it filters the full raw
+complex sweep before selecting 20–22 GHz.
 This includes baseline estimation, centre finding, phase unwrapping and fitting;
 the 3D incident beam is fitted directly to raw S31 samples in this band at scan
 z = 100 mm, before frequency interpolation. The beam-fit CSV is used only by
@@ -473,6 +475,40 @@ are saved under `data/3d/scale_comparison/MODE/`, with run logs under
 `outputs/scale_comparison/`. Use `--activate` explicitly on a single-mode run to
 also select it for the legacy root `data/3d/` products and configuration. The comparison notebook
 reads both saved folders without launching another optimization.
+
+Optional first-return time gating is **off by default**. To prepare gated
+inputs without running a geometry fit:
+
+```bash
+python -m src.run_3d --prepare-only --time-gate
+```
+
+The default gate rises over 20–22 ns, stays flat over 22–43 ns and falls over
+43–45 ns. It acts on the full 12–22 GHz complex sweep before cropping; all
+positions use the same gate. Override its outer edges and taper with
+`--gate-start-ns`, `--gate-stop-ns` and `--gate-taper-ns`.
+Original in-band samples are retained as `raw_observed_S22`; `observed_S22`
+contains the prepared data. Gate settings and source-sweep metadata propagate
+into fit results and run manifests. Existing raw files are never overwritten.
+
+With `--time-gate`, the default input directory is `data/3d/time_gated/`,
+including its own frequency selection and per-mode result folders. To run both
+full gated analyses on a compute node:
+
+```bash
+MADMAX_SBP_BACKEND=cuda MADMAX_SBP_JULIA_THREADS=16 OPENBLAS_NUM_THREADS=1 \
+  python -m src.run_3d --both --prepare --time-gate
+```
+
+Use `--data-dir data/3d/time_gated` to reuse those prepared inputs. The
+ungated default remains `data/3d/`. `--prepare-only` implies preparation and
+stops before optimization. Explicit gate flags require preparation, so they
+cannot silently reuse ungated inputs.
+
+This is a de-embedding test: the intrinsic booster model is unchanged, so the
+gate must retain its response. It does not simulate the filter's action on
+intrinsic ringdown. Preserve an ungated comparison and check gate-width
+sensitivity before interpreting a gated result as a full-setup boost.
 
 The default search screens 16 common thread-offset sign combinations and 64
 Sobol proposals, projects them onto the feasible region along segments from

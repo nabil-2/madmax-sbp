@@ -35,20 +35,28 @@ from .analysis_3d_exports import (
 )
 from .analysis_3d_inputs import load_measurement
 from .julia_physics import backend_info
+from .time_gating import TimeGate, preprocessing_metadata
 
 
 def write_json(path, value):
     path.write_text(json.dumps(value, indent=2) + "\n")
 
 
-def prepare_inputs():
+def prepare_inputs(data_dir="data/3d", *, time_gate=None):
     """Refit raw measurement diagnostics/beam and select immutable bank modes."""
     from .analysis_3d_inputs import prepare_measurement, prepare_beam
 
-    data = Path("data/3d")
+    data = Path(data_dir)
+    data.mkdir(parents=True, exist_ok=True)
+    if not (data / "bank_full401").exists():
+        source = Path("data/3d/bank_full401").resolve()
+        if not (source / "manifest.toml").is_file():
+            raise FileNotFoundError(f"Full-frequency modal bank not found: {source}")
+        (data / "bank_full401").symlink_to(source, target_is_directory=True)
     prepare_measurement(
         Path("data/spider_bead_pull_runs/run_20261025_141003"),
         data / "measurement_inputs.npz",
+        time_gate=time_gate,
     )
     measurement = load_measurement(data / "measurement_inputs.npz")
     prepare_beam(
@@ -56,8 +64,17 @@ def prepare_inputs():
         data / "beam_prior.npz",
         measurement["frequency_hz"],
     )
-    source, target = data / "bank_full401", data / "bank_fit"
-    target.mkdir(exist_ok=True)
+    select_fit_bank(data / "measurement_inputs.npz", data / "bank_full401", data / "bank_fit")
+
+
+def select_fit_bank(measurement_path, source, target):
+    """Reuse the fixed modal basis with the selected measurement frequencies."""
+    measurement = load_measurement(measurement_path)
+    source, target = Path(source), Path(target)
+    f = measurement["frequency_hz"][measurement["shared_fit_mask"]]
+    if not len(f):
+        raise ValueError("No frequencies pass the prepared measurement's quality selection")
+    target.mkdir(parents=True, exist_ok=True)
     manifest = tomllib.loads((source / "manifest.toml").read_text())
     manifest["arrays"].pop("air_P", None)  # Never used by the direct runtime solver.
     for name, spec in manifest["arrays"].items():
@@ -66,7 +83,6 @@ def prepare_inputs():
             if destination.exists():
                 destination.unlink()
             destination.hardlink_to(source / spec["file"])
-    f = measurement["frequency_hz"][measurement["shared_fit_mask"]]
     file = target / "frequencies_hz.bin"
     if file.exists():
         file.unlink()
@@ -116,16 +132,17 @@ def nominal_parameters(geometry):
     return q
 
 
-def input_fingerprints():
+def input_fingerprints(data_dir="data/3d"):
+    data = Path(data_dir)
     return {
         str(path): digest(path)
         for path in map(
             Path,
             (
-                "data/3d/measurement_inputs.npz",
-                "data/3d/beam_prior.npz",
-                "data/3d/bank_fit/manifest.toml",
-                "data/3d/bank_full401/manifest.toml",
+                data / "measurement_inputs.npz",
+                data / "beam_prior.npz",
+                data / "bank_fit/manifest.toml",
+                data / "bank_full401/manifest.toml",
                 "config/disk_surfaces/manifest.json",
             ),
         )
@@ -141,6 +158,7 @@ def export_analysis(
     geometry=None,
     selected_problem=None,
     include_nominal=True,
+    data_dir="data/3d",
 ):
     """Complete a successful fit: dense spectrum, bands and field exports.
 
@@ -152,11 +170,11 @@ def export_analysis(
     stage = validate_scale_fit_stage(details["scale_fit_stage"])
     if not details.get("success", False):
         raise ValueError("Only a converged fit can be exported")
-    fingerprints = input_fingerprints()
+    fingerprints = input_fingerprints(data_dir)
     if details.get("input_fingerprints") != fingerprints:
         raise ValueError("Completed fit inputs differ from the current analysis inputs")
     began = time.perf_counter()
-    data, result, output = Path("data/3d"), Path(result_dir), Path(output_dir)
+    data, result, output = Path(data_dir), Path(result_dir), Path(output_dir)
     result.mkdir(parents=True, exist_ok=True)
     output.mkdir(parents=True, exist_ok=True)
     geometry = geometry or json.loads(
@@ -191,6 +209,10 @@ def export_analysis(
     raw = load_measurement(measurement)
     rows = np.searchsorted(raw["trace_index"], arrays["trace_index"])
     np.testing.assert_array_equal(raw["observed_S22"][rows].T, arrays["observed_S22"])
+    np.testing.assert_array_equal(
+        raw.get("raw_observed_S22", raw["observed_S22"])[rows].T,
+        arrays.get("raw_observed_S22", arrays["observed_S22"]),
+    )
     if not np.all(np.isfinite(arrays["beta2_conditional"])) or np.any(
         arrays["beta2_conditional"] < 0
     ):
@@ -237,6 +259,8 @@ def export_analysis(
         ),
         dense_selected_comparison="passed",
         raw_data_identity="passed",
+        prepared_data_identity="passed",
+        preprocessing=preprocessing_metadata(raw),
         transients_excluded=bool(raw.get("transients_excluded", True)),
     )
     write_json(output / "complete.json", report)
@@ -288,14 +312,18 @@ def run(
     restarts=2,
     search_samples=64,
     search_seed=DEFAULT_SEARCH_SEED,
+    data_dir="data/3d",
 ):
+    if activate and Path(data_dir).resolve() != Path("data/3d").resolve():
+        raise ValueError("Isolated inputs must keep isolated results; activation requires the root data/3d inputs")
     stage = validate_scale_fit_stage(scale_fit_stage)
     output = Path(output_dir)
     output.mkdir(parents=True, exist_ok=True)
-    result = Path(result_dir or f"data/3d/scale_comparison/{stage}")
+    data = Path(data_dir)
+    result = Path(result_dir) if result_dir else data / "scale_comparison" / stage
     geometry = json.loads(Path("config/full_tilt_geometry.json").read_text())
     problem = EndpointFitProblem(
-        "data/3d/bank_fit", "data/3d/measurement_inputs.npz", "data/3d/beam_prior.npz"
+        data / "bank_fit", data / "measurement_inputs.npz", data / "beam_prior.npz"
     )
     initial = nominal_parameters(geometry)
     loss = lambda q: problem.loss(q, scale_fit_stage=stage)
@@ -344,7 +372,7 @@ def run(
         starts=len(opt.search["starts"]),
         search=opt.search,
         scale_fit_stage=stage,
-        input_fingerprints=input_fingerprints(),
+        input_fingerprints=input_fingerprints(data),
         backend=backend_info(),
         fit_seconds=time.perf_counter() - began,
         node=socket.gethostname(),
@@ -355,7 +383,7 @@ def run(
     if not opt.success:
         raise RuntimeError("Geometry fit did not converge; see optimization.json")
     report = export_analysis(
-        opt.x, details, result, output, geometry=geometry, selected_problem=problem
+        opt.x, details, result, output, geometry=geometry, selected_problem=problem, data_dir=data
     )
     if activate:
         activate_result(result)
@@ -380,6 +408,7 @@ def main():
         help="Single-mode output directory; default data/3d/scale_comparison/MODE",
     )
     parser.add_argument("--maxiter", type=int, default=180)
+    parser.add_argument("--data-dir", help="Input/modal-bank directory; default data/3d, or data/3d/time_gated with --time-gate")
     parser.add_argument(
         "--restarts",
         type=int,
@@ -403,15 +432,41 @@ def main():
         action="store_true",
         help="Select this completed mode for legacy single-case outputs",
     )
+    parser.add_argument("--prepare-only", action="store_true",
+                        help="Prepare inputs and stop before geometry optimization")
+    parser.add_argument("--time-gate", action="store_true",
+                        help="Prepare first-return data with a full-sweep delay gate; requires --prepare or --prepare-only")
+    parser.add_argument("--gate-start-ns", type=float, default=20.0)
+    parser.add_argument("--gate-stop-ns", type=float, default=45.0)
+    parser.add_argument("--gate-taper-ns", type=float, default=2.0,
+                        help="Cosine rise/fall width inside each gate edge [ns]")
     args = parser.parse_args()
+    if args.time_gate and not (args.prepare or args.prepare_only):
+        parser.error("--time-gate requires --prepare or --prepare-only; existing prepared inputs retain their own gate settings")
+    if not args.time_gate and (args.gate_start_ns, args.gate_stop_ns, args.gate_taper_ns) != (20.0, 45.0, 2.0):
+        parser.error("Gate settings require --time-gate")
+    if args.prepare_only and args.activate:
+        parser.error("--prepare-only cannot activate a fit result")
+    try:
+        gate = TimeGate(args.gate_start_ns, args.gate_stop_ns, args.gate_taper_ns) if args.time_gate else None
+    except ValueError as error:
+        parser.error(str(error))
+    args.data_dir = args.data_dir or ("data/3d/time_gated" if gate else "data/3d")
     if args.restarts < 0 or args.search_samples < 0:
         parser.error("--restarts and --search-samples must be nonnegative")
     if args.both and (args.result_dir or args.activate):
         parser.error(
             "--both uses separate per-mode directories and cannot activate two results"
         )
-    if args.prepare:
-        prepare_inputs()
+    if args.prepare or args.prepare_only:
+        prepare_inputs(args.data_dir, time_gate=gate)
+    if args.prepare_only:
+        return
+    measurement_path = Path(args.data_dir) / "measurement_inputs.npz"
+    gated_inputs = gate is not None
+    if measurement_path.is_file():
+        gated_inputs = preprocessing_metadata(load_measurement(measurement_path))["time_gate_enabled"]
+    default_output = "outputs/time_gated" if gated_inputs else "outputs/scale_comparison"
     if args.both:
         # Separate workers release each mode's large CUDA workspaces before the
         # next run; neither geometry nor field results pass between optimizers.
@@ -423,8 +478,10 @@ def main():
                     "src.run_3d",
                     "--scale-fit-stage",
                     stage,
+                    "--data-dir",
+                    args.data_dir,
                     "--output-dir",
-                    str(Path(args.output_dir or "outputs/scale_comparison") / stage),
+                    str(Path(args.output_dir or default_output) / stage),
                     "--maxiter",
                     str(args.maxiter),
                     "--restarts",
@@ -438,7 +495,7 @@ def main():
             )
     else:
         run(
-            args.output_dir or f"outputs/scale_comparison/{args.scale_fit_stage}",
+            args.output_dir or str(Path(default_output) / args.scale_fit_stage),
             args.maxiter,
             scale_fit_stage=args.scale_fit_stage,
             result_dir=args.result_dir,
@@ -446,6 +503,7 @@ def main():
             restarts=args.restarts,
             search_samples=args.search_samples,
             search_seed=args.search_seed,
+            data_dir=args.data_dir,
         )
 
 

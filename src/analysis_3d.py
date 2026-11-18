@@ -69,6 +69,8 @@ class EndpointFitProblem:
     ):
         self.bank = Path(bank)
         data = load_measurement(measurement_path)
+        from .time_gating import preprocessing_metadata
+        self.preprocessing_metadata = preprocessing_metadata(data)
         self.model = TiltedReceiveModel(bank, beam_path=beam_path)
         self.f = self.model.f
         self.fit_threads = tuple(fit_threads)
@@ -105,6 +107,7 @@ class EndpointFitProblem:
                     endpoint_xy=endpoints,
                     inside_aperture=inside_aperture,
                     y=y,
+                    raw_y=data.get("raw_observed_S22", data["observed_S22"])[take][:, ix].T,
                     yp=y - background,
                     background=background,
                     background_reference_mask=data["background_reference_mask"][take],
@@ -396,7 +399,7 @@ def summarize(p, q, details):
         parameter_order=NAMES,
         parameters=q.tolist(),
         fit_observable="Measured complex S22 on each fitted physical scan chord, with pointwise z along the straight thread.",
-        reflection_preprocessing="none",
+        reflection_preprocessing=p.preprocessing_metadata["reflection_preprocessing"],
         aperture_treatment=APERTURE_TREATMENT,
         aperture_description="All retained samples use the native propagated grid fields and the same finite-bead response, inside and outside the disk radius. The finite disk aperture remains in stack propagation and source construction.",
         background_method=BACKGROUND_METHOD,
@@ -473,7 +476,7 @@ def summarize(p, q, details):
     )
     arr = dict(
         frequency_hz=p.f,
-        reflection_preprocessing="none",
+        reflection_preprocessing=p.preprocessing_metadata["reflection_preprocessing"],
         aperture_treatment=APERTURE_TREATMENT,
         forward_model=FORWARD_MODEL,
         compute_backend=s["compute_backend"],
@@ -526,9 +529,13 @@ def summarize(p, q, details):
             "fi,ij,fj->f", s["reflected"].conj(), p.model.gram, s["reflected"]
         ).real,
     )
+    rec.update(p.preprocessing_metadata)
+    arr.update(p.preprocessing_metadata)
+    if p.preprocessing_metadata["time_gate_enabled"]:
+        arr["raw_observed_S22"] = np.concatenate([line["raw_y"] for line in p.lines], axis=1)
     if details.get("geometry_refitted", False):
         arr["geometry_fit_mask"] = p.eligible
-        arr["geometry_fit_reflection_preprocessing"] = "none"
+        arr["geometry_fit_reflection_preprocessing"] = p.preprocessing_metadata["reflection_preprocessing"]
     return rec, arr
 
 

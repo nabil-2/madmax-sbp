@@ -2,7 +2,8 @@
 
 The Gaussian line fits only select geometry-fit frequencies and provide
 transverse diagnostics. They are never rotated into the 3D likelihood.
-Measured S22 is retained unchanged within the analysis frequency band.
+Measured S22 is retained unchanged unless optional wideband time gating is
+requested. Both original and gated in-band samples are then retained.
 """
 
 from pathlib import Path
@@ -12,8 +13,9 @@ import pandas as pd
 from scipy.optimize import least_squares
 from scipy.special import iv
 from numpy.polynomial.legendre import leggauss
-from .analysis_band import load_raw_traces, require_analysis_band
+from .analysis_band import load_raw_traces, require_analysis_band, frequency_mask
 from .measured_beam import BEAM_SCAN_Z_M, BEAM_SOURCE, fit_beam_scan
+from .time_gating import apply_time_gate, preprocessing_metadata
 
 EPS0 = 8.8541878128e-12
 TRANSIENT_IDS = [73, 74, 192, 193, 194, 195]
@@ -127,10 +129,14 @@ def transverse_integral(
     return np.sqrt(amplitude / kappa) * area_integral
 
 
-def prepare_measurement(run_dir, output_file, exclude_transients=None):
+def prepare_measurement(run_dir, output_file, exclude_transients=None, *, time_gate=None):
     """Read measured S22 and calculate profile diagnostics and frequency quality.
 
-    Only 20–22 GHz enters any calculation. No additive template is subtracted
+    By default only 20–22 GHz enters preparation. With a TimeGate, filter the
+    full raw complex sweep before cropping; the raw in-band values are saved
+    separately. Filtering before the fixed endpoint fit is equivalent to
+    filtering the baseline-subtracted response with the same linear gate.
+    No additive template is subtracted
     from the measured reflection. With ``exclude_transients`` (default:
     ``EXCLUDE_TRANSIENTS``) the six recorded transition samples in
     ``TRANSIENT_IDS`` are omitted from profile fitting, backgrounds and the
@@ -140,7 +146,16 @@ def prepare_measurement(run_dir, output_file, exclude_transients=None):
     these never supply the physical background or background subtraction.
     """
     run_dir = Path(run_dir)
-    frequency, raw = load_raw_traces(run_dir)
+    extra = dict(reflection_preprocessing="none", time_gate_enabled=False)
+    if time_gate is None:
+        frequency, raw = load_raw_traces(run_dir)
+    else:
+        full_frequency, full_raw = load_raw_traces(run_dir, full_band=True)
+        keep = frequency_mask(full_frequency)
+        extra = time_gate.metadata(full_frequency)
+        extra["raw_observed_S22"] = full_raw[:, keep].copy()
+        raw = apply_time_gate(full_raw, full_frequency, time_gate)[:, keep]
+        frequency = full_frequency[keep]
     log = pd.read_csv(run_dir / "scan_log.csv")
     ids = np.array([json.loads(v)["trace_index"] for v in log.measurement_json])
     log = log.assign(trace_index=ids).sort_values("trace_index").reset_index(drop=True)
@@ -190,7 +205,7 @@ def prepare_measurement(run_dir, output_file, exclude_transients=None):
         gaussian_parameters=params,
         gaussian_coefficients=fits,
         observed_S22=raw,
-        reflection_preprocessing="none",
+        **extra,
         trace_index=log.trace_index.to_numpy(),
         thread_index=thread,
         transverse_xyz_log_m=xyz,
@@ -207,15 +222,19 @@ def prepare_measurement(run_dir, output_file, exclude_transients=None):
 
 
 def load_measurement(path):
-    """Load uncorrected measurements; reject old template-corrected products."""
+    """Load raw or explicitly time-gated inputs, rejecting template correction."""
     with np.load(path, allow_pickle=False) as archive:
         if "observed_S22" not in archive or "reflection_preprocessing" not in archive:
             raise ValueError(
                 "This 3D measurement input predates removal of the additive template "
                 "correction. Regenerate it with prepare_measurement(run_dir, output_file)."
             )
-        if archive["reflection_preprocessing"].item() != "none":
-            raise ValueError("3D analysis requires measured S22 without template correction.")
+        meta = preprocessing_metadata(archive)
+        if meta["time_gate_enabled"] and (
+            "raw_observed_S22" not in archive
+            or archive["raw_observed_S22"].shape != archive["observed_S22"].shape
+        ):
+            raise ValueError("Time-gated inputs must retain matching original raw samples")
         if "background_method" not in archive or archive["background_method"].item() != BACKGROUND_METHOD:
             raise ValueError("Regenerate the 3D measurement input: backgrounds must use only the first and last five valid points.")
         return dict(archive)

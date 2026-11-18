@@ -63,7 +63,9 @@ reference planes.
 
 The scan logs supply measured **x/y**; their original z column is not a registered
 booster coordinate. The supplied geometry determines nominal analysis z.
-Both pipelines discard raw frequencies outside 20–22 GHz before preprocessing.
+Both pipelines normally discard raw frequencies outside 20–22 GHz before
+preprocessing. The optional 3D time gate instead filters the full acquired
+complex sweep before selecting this band.
 The saved 1D results and rendered figures use the existing 1D analysis pipeline,
 with the frequency cut applied before transverse reconstruction, and 100 Monte
 Carlo draws. The 3D results are unchanged by this 1D rerun. Out-of-band saved

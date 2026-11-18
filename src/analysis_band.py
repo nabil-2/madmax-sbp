@@ -1,4 +1,7 @@
-"""The measurement analysis uses only the inclusive 20–22 GHz band."""
+"""The measurement fits use the inclusive 20–22 GHz band.
+
+Explicit time gating may read the full raw sweep before this band is selected.
+"""
 
 from pathlib import Path
 
@@ -7,7 +10,7 @@ import numpy as np
 
 
 def frequency_mask(frequencies_Hz):
-    """Select the analysis band before any measurement processing."""
+    """Select the analysis band."""
     frequency = np.asarray(frequencies_Hz, dtype=float)
     if frequency.ndim != 1 or not np.all(np.isfinite(frequency)):
         raise ValueError("Expected a finite one-dimensional frequency axis.")
@@ -18,7 +21,7 @@ def frequency_mask(frequencies_Hz):
 
 
 def require_analysis_band(frequencies_Hz, description):
-    """Reject products whose preprocessing may have used other frequencies."""
+    """Require the prepared/model frequency axis to lie within the fit band."""
     if not np.all(frequency_mask(frequencies_Hz)):
         raise ValueError(
             f"{description} contains frequencies outside 20–22 GHz. "
@@ -27,12 +30,12 @@ def require_analysis_band(frequencies_Hz, description):
         )
 
 
-def load_raw_traces(run_dir):
-    """Read only in-band HDF5 trace columns; leave the raw file unchanged."""
+def load_raw_traces(run_dir, *, full_band=False):
+    """Read in-band columns, or the full sweep for explicit wideband gating."""
     with h5py.File(Path(run_dir) / "s11_traces.h5", "r") as handle:
         frequency = np.asarray(handle["frequencies_Hz"], dtype=float)
         traces = handle["s_parameter"]
         if traces.ndim != 2 or traces.shape[1] != frequency.size:
             raise ValueError("The trace array must have shape (measurement point, frequency).")
-        keep = frequency_mask(frequency)
+        keep = np.ones(len(frequency), bool) if full_band else frequency_mask(frequency)
         return frequency[keep], np.asarray(traces[:, np.flatnonzero(keep)], dtype=complex)
