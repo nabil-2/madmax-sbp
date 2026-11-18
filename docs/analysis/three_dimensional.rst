@@ -516,15 +516,23 @@ polarization. With that source fixed, the coherent field integral obeys
       =\sqrt{c_\nu}\int_V\left(E_{\mathrm{in},g}+E_{\mathrm{out},g}\right)
              J_a\,\mathrm dV.
 
-**Step 5: take the squared magnitude to obtain power boost.** At fixed
-input-power and ideal-mirror references, reciprocity makes the boost
-proportional to the squared magnitude of this integral. Hence
+**Step 5: take the squared magnitude to obtain power boost.** With the
+input-power reference :math:`P_{\mathrm{in}}` and ideal-mirror reference
+power :math:`P_0` fixed, reciprocity gives
 
 .. math::
 
-   \boxed{\beta^2_{\mathrm{scaled}}
-      =|\sqrt{c_\nu}|^2\beta^2_g
-      =|c_\nu|\,\beta^2_g}.
+   \begin{aligned}
+   \beta^2_{\mathrm{scaled}}
+      &=\frac{1}{16P_{\mathrm{in}}P_0}
+        \left|\int_V\left(E_{\mathrm{in,scaled}}+E_{\mathrm{out,scaled}}\right)
+                      J_a\,\mathrm dV\right|^2\\
+      &=\frac{1}{16P_{\mathrm{in}}P_0}
+        \left|\sqrt{c_\nu}\int_V\left(E_{\mathrm{in},g}+E_{\mathrm{out},g}\right)
+                      J_a\,\mathrm dV\right|^2\\
+      &=|\sqrt{c_\nu}|^2\beta^2_g
+       =\boxed{|c_\nu|\,\beta^2_g}.
+   \end{aligned}
 
 Thus field magnitudes acquire :math:`\sqrt{|c_\nu|}` and power boost acquires
 :math:`|c_\nu|`. Either sign of the complex square root gives the same power.
