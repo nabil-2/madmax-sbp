@@ -4,7 +4,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.colors import LogNorm, ListedColormap, Normalize
 from matplotlib.patches import Circle
-from .analysis_3d_plots import entry, at_frequency, kappa, COLOR, THREAD_COLORS
+from .analysis_3d_plots import entry, at_frequency, kappa, phase_trace, COLOR, THREAD_COLORS
 from .plot_text import render_text
 
 
@@ -385,54 +385,71 @@ def scale_effect_figures(
     imaginary_y_label=r"$\operatorname{Im}\Delta\Gamma$",
     measured_label="Measured",
     model_label="Model",
+    magnitude_phase=False,
+    magnitude_y_label=r"Magnitude $|\Delta\Gamma|$",
+    phase_y_label=r"Phase $\arg(\Delta\Gamma)$ [°]",
 ):
-    """Separate unscaled/scaled complex profiles on one thread at fixed geometry.
-
-    Real panels share limits across figures, as do imaginary panels. The full
-    complex scale changes both amplitude and phase; no new fit is performed.
-    """
+    """Compare unscaled and scaled complex profiles on matching axes at fixed geometry."""
     k = at_frequency(result, frequency_GHz)
     scale = result["quadratic_scale"][k]
     ids = _indices(result, thread)
     s = result["signed_line_m"][ids] * 1000
     measured = result["observed_S22"][k, ids] - result["fitted_background"][k, ids]
     template = result["template_S22"][k, ids]
-    predictions = (template, scale * template)
+    signals = (measured, template, scale * template)
     context = dict(thread_index=thread, frequency_GHz=result["frequency_hz"][k] / 1e9,
                    scale_magnitude=float(abs(scale)), scale_phase_deg=float(np.angle(scale, deg=True)))
+    if magnitude_phase:
+        profiles = [((s, np.abs(signal)), phase_trace(s, signal)) for signal in signals]
+        labels = (magnitude_y_label, phase_y_label)
+    else:
+        profiles = [((s, signal.real), (s, signal.imag)) for signal in signals]
+        labels = (real_y_label, imaginary_y_label)
     limits = []
-    for component in (np.real, np.imag):
-        values = component(np.concatenate((measured, *predictions)))
+    for row in range(2):
+        if magnitude_phase and row == 1:
+            limits.append((-180, 180))
+            continue
+        values = np.concatenate([profile[row][1] for profile in profiles])
+        values = values[np.isfinite(values)]
+        if not values.size:
+            limits.append(None)
+            continue
         padding = 0.08 * max(np.ptp(values), 1e-12)
-        limits.append((values.min() - padding, values.max() + padding))
+        lower = values.min() - padding
+        limits.append((max(0, lower) if magnitude_phase else lower, values.max() + padding))
     entries = []
     for name, prediction, title in zip(
-        ("unscaled", "scaled"), predictions, (unscaled_title, scaled_title)
+        ("unscaled", "scaled"), profiles[1:], (unscaled_title, scaled_title)
     ):
         figure, axes = plt.subplots(2, 1, figsize=(7, 6), sharex=True, layout="constrained")
-        for row, (component, label) in enumerate(
-            ((np.real, real_y_label), (np.imag, imaginary_y_label))
-        ):
-            axis = axes[row]
-            axis.plot(s, component(measured), ".", color="#333333", ms=3.5,
+        for row, (axis, label) in enumerate(zip(axes, labels)):
+            axis.plot(*profiles[0][row], ".", color="#333333", ms=3.5,
                       label=render_text(measured_label))
-            axis.plot(s, component(prediction), color=THREAD_COLORS[thread], lw=1.7,
+            axis.plot(*prediction[row], color=THREAD_COLORS[thread], lw=1.7,
                       label=render_text(model_label))
             axis.set(ylabel=render_text(label), ylim=limits[row])
             axis.grid(alpha=0.15)
+        if magnitude_phase:
+            axes[1].set_yticks([-180, -90, 0, 90, 180])
         axes[0].legend(fontsize=8, loc="upper right")
         axes[-1].set_xlabel(render_text(x_label))
         figure.suptitle(render_text(title, **context))
-        entries.append(entry(
-            figure,
-            f"reflection_scale_effect_{name}_T{thread}_" + f"{context['frequency_GHz']:.3f}".replace(".", "p"),
-            f"{name.capitalize()} complex reflection on T{thread}",
-            "Real and imaginary components of the same background-subtracted measurements and saved model. "
-            + ("The prediction is t before applying the common scale. " if name == "unscaled" else
-               "The prediction is c*t with the full saved complex scale, including its phase rotation. ")
-            + "Geometry and background are identical in both figures. Real panels share one y range across figures; "
-            "imaginary panels share another. No refit is performed.",
-        ))
+        stem = f"reflection_scale_effect_{name}_T{thread}_" + f"{context['frequency_GHz']:.3f}".replace(".", "p")
+        if magnitude_phase:
+            stem += "_magnitude_phase"
+            heading = f"{name.capitalize()} reflection magnitude and phase on T{thread}"
+            caption = ("Magnitude and phase of the background-subtracted measurements and the "
+                       + ("unscaled model. " if name == "unscaled" else "model multiplied by the fitted complex scale. ")
+                       + "Both figures use the same measurements, geometry and axis ranges.")
+        else:
+            heading = f"{name.capitalize()} complex reflection on T{thread}"
+            caption = ("Real and imaginary components of the same background-subtracted measurements and saved model. "
+                       + ("The prediction is t before applying the common scale. " if name == "unscaled" else
+                          "The prediction is c*t with the full saved complex scale, including its phase rotation. ")
+                       + "Geometry and background are identical in both figures. Real panels share one y range across figures; "
+                       "imaginary panels share another. No refit is performed.")
+        entries.append(entry(figure, stem, heading, caption))
     return entries
 
 

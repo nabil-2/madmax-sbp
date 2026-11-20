@@ -2,7 +2,7 @@
   "cases": {
     "historical": {
       "label": "Historical analysis",
-      "notebook": "sbp_3d_analysis_historical.ipynb",
+      "notebook": "notebooks/3d_analysis/historical/sbp_3d_analysis_historical_tVar.ipynb",
       "data_directory": "data/3d/scale_comparison/historical",
       "scale_fit_stage": "profiled",
       "description": "Archived historical best of three starts: 324 retained samples, 35 selected frequencies, the six-profile incident beam, and the original propagation/field-readout implementation. Historical geometry and boost are preserved.",
@@ -79,6 +79,34 @@
     }
   },
   "configurations": [
+    {
+      "notebook": "notebooks/3d_analysis/historical/sbp_3d_scale_during_ungated_tVar_q020.ipynb",
+      "scale_mode": "during",
+      "time_gate": false,
+      "quality_threshold": 0.2,
+      "thread_positions": "variable"
+    },
+    {
+      "notebook": "notebooks/3d_analysis/historical/sbp_3d_scale_after_ungated_tVar_q020.ipynb",
+      "scale_mode": "after",
+      "time_gate": false,
+      "quality_threshold": 0.2,
+      "thread_positions": "variable"
+    },
+    {
+      "notebook": "notebooks/3d_analysis/historical/sbp_3d_scale_during_gated_tVar_q020.ipynb",
+      "scale_mode": "during",
+      "time_gate": true,
+      "quality_threshold": 0.2,
+      "thread_positions": "variable"
+    },
+    {
+      "notebook": "notebooks/3d_analysis/historical/sbp_3d_scale_after_gated_tVar_q020.ipynb",
+      "scale_mode": "after",
+      "time_gate": true,
+      "quality_threshold": 0.2,
+      "thread_positions": "variable"
+    },
     {
       "notebook": "notebooks/3d_analysis/sbp_3d_scale_during_ungated_tVar.ipynb",
       "scale_mode": "during",

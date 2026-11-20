@@ -8,7 +8,7 @@ import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 
-from .analysis_3d_plots import entry
+from .analysis_3d_plots import entry, phase_trace
 from .plot_text import THREAD_COLORS
 
 THRESHOLD = 0.20
@@ -115,14 +115,7 @@ def _example(profiles, metrics, thread, frequency_GHz, accepted):
     )
 
 
-def _draw_example(axis, sample, *, compact=False):
-    for component, color, marker in (("real", REAL_COLOR, "o"),
-                                      ("imag", IMAGINARY_COLOR, "s")):
-        axis.plot(sample["position_m"]*1000, getattr(sample["observed"], component),
-                  ls="none", marker=marker, ms=2.5 if compact else 3.6,
-                  color=color, alpha=.78)
-        axis.plot(sample["dense_position_m"]*1000, getattr(sample["prediction"], component),
-                  color=color, lw=1.5 if compact else 2.0)
+def _label_example(axis, sample, *, compact=False):
     status = "Accepted" if sample["accepted"] else "Rejected"
     color = ACCEPTED_COLOR if sample["accepted"] else REJECTED_COLOR
     axis.set_title(
@@ -133,11 +126,43 @@ def _draw_example(axis, sample, *, compact=False):
     axis.text(.035, .045, rf"$q={sample['q']:.3f}\ {relation}\ {sample['threshold']:.2f}$",
               transform=axis.transAxes, fontsize=8 if compact else 10,
               color=color, bbox=dict(facecolor="white", edgecolor="none", alpha=.85, pad=2))
+
+
+def _draw_example(axis, sample, *, compact=False):
+    for component, color, marker in (("real", REAL_COLOR, "o"),
+                                      ("imag", IMAGINARY_COLOR, "s")):
+        axis.plot(sample["position_m"]*1000, getattr(sample["observed"], component),
+                  ls="none", marker=marker, ms=2.5 if compact else 3.6,
+                  color=color, alpha=.78)
+        axis.plot(sample["dense_position_m"]*1000, getattr(sample["prediction"], component),
+                  color=color, lw=1.5 if compact else 2.0)
+    _label_example(axis, sample, compact=compact)
     axis.set_xlabel(r"$s\,[\mathrm{mm}]$", fontsize=8 if compact else 11)
     axis.set_ylabel(r"Reflection $\Gamma$", fontsize=8 if compact else 11)
     axis.tick_params(labelsize=7.5 if compact else 9)
     axis.margins(x=.02, y=.16)
     axis.grid(alpha=.15)
+
+
+def _draw_magnitude_phase_example(axes, sample):
+    magnitude, phase = axes
+    for positions, values, style in (
+        (sample["position_m"], sample["observed"],
+         dict(label="Measured", color="#333333", marker="o", ls="none", ms=3.5, alpha=.78)),
+        (sample["dense_position_m"], sample["prediction"],
+         dict(label="Gaussian model", color=THREAD_COLORS[sample["thread"]], lw=2)),
+    ):
+        s = positions * 1000
+        magnitude.plot(s, np.abs(values), **style)
+        phase.plot(*phase_trace(s, values), **style)
+    _label_example(magnitude, sample)
+    magnitude.set_ylabel(r"Magnitude $|\Gamma|$")
+    phase.set_ylabel(r"Phase $\arg(\Gamma)$ [°]")
+    phase.set_xlabel(r"$s\,[\mathrm{mm}]$")
+    for axis in axes:
+        axis.ticklabel_format(axis="y", useOffset=False)
+        axis.margins(x=.02, y=.16)
+        axis.grid(alpha=.15)
 
 
 def _example_handles():
@@ -155,16 +180,26 @@ def gaussian_fit_examples(
     profiles, metrics=None, *, thread=3,
     accepted_frequency_GHz=20.825, rejected_frequency_GHz=21.010,
     title="Gaussian frequency-selection diagnostic: accepted and rejected examples",
+    magnitude_phase=False,
 ):
+    """Show the same measured and fitted complex profiles in either representation."""
     metrics = selection_diagnostics(profiles) if metrics is None else metrics
     accepted = _example(profiles, metrics, thread, accepted_frequency_GHz, True)
     rejected = _example(profiles, metrics, thread, rejected_frequency_GHz, False)
-    figure, axes = plt.subplots(1, 2, figsize=(12, 5.2))
-    figure.subplots_adjust(top=.72, bottom=.22, left=.075, right=.98, wspace=.25)
-    for axis, sample in zip(axes, (accepted, rejected)):
-        _draw_example(axis, sample)
+    if magnitude_phase:
+        figure, axes = plt.subplots(2, 2, sharex="col", figsize=(10.4, 7.2))
+        figure.subplots_adjust(top=.82, bottom=.18, left=.10, right=.98, wspace=.28, hspace=.15)
+        for column, sample in zip(axes.T, (accepted, rejected)):
+            _draw_magnitude_phase_example(column, sample)
+        handles = axes[0, 0].get_legend_handles_labels()[0]
+    else:
+        figure, axes = plt.subplots(1, 2, figsize=(12, 5.2))
+        figure.subplots_adjust(top=.72, bottom=.22, left=.075, right=.98, wspace=.25)
+        for axis, sample in zip(axes, (accepted, rejected)):
+            _draw_example(axis, sample)
+        handles = _example_handles()
     figure.suptitle(title, y=.98, fontsize=13)
-    figure.legend(handles=_example_handles(), ncol=2, loc="upper center",
+    figure.legend(handles=handles, ncol=2, loc="upper center",
                   bbox_to_anchor=(.5, .92), frameon=False, fontsize=9)
     excluded = np.count_nonzero(
         (profiles["thread_index"] == thread) & profiles["transient_trace_mask"]
@@ -176,6 +211,14 @@ def gaussian_fit_examples(
         r"$q=\mathrm{RMS}(\Gamma-\widehat\Gamma)/|A|$; "
         f"the acceptance threshold is {metrics['threshold']:.2f}. "
         + measurement_note, ha="center", va="center", fontsize=9)
+    if magnitude_phase:
+        return entry(
+            figure, "gaussian_accepted_rejected_magnitude_phase",
+            "Magnitude and phase of accepted and rejected Gaussian-profile fits",
+            "Points show the measured reflection. Curves show the complete complex Gaussian fit, "
+            "including its offset and slope. The upper panels show magnitude and the lower panels "
+            "show phase in degrees. The quality score uses the complex residual.",
+        )
     return entry(
         figure, "gaussian_accepted_rejected", "Accepted and rejected Gaussian-profile fits",
         "The same thread is shown at an accepted and a rejected frequency. Real and imaginary prepared reflection samples (raw unless time gating is enabled) are plotted without baseline subtraction or shape normalization. Curves reconstruct the saved preliminary Gaussian model, including its own affine nuisance terms. The quality metric uses complex residuals. These diagnostic nuisance terms do not determine the physical endpoint background used by the 3D fit.",

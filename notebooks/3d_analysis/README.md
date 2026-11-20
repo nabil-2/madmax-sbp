@@ -15,4 +15,4 @@ Each notebook contains the full plot sequence, with editable labels. Time-gated 
 
 Ungated fits use 44 selected frequencies; gated fits use 37. The gate is 20–45 ns with 2 ns cosine edges. Each configuration has its own results and plot exports. A pending fit raises an explicit message when its notebook is executed.
 
-[Scale-policy comparison | tVar](sbp_3d_scale_comparison_tVar.ipynb) | [Scale-policy comparison | tFix](sbp_3d_scale_comparison_tFix.ipynb) | [Historical analysis](../../sbp_3d_analysis_historical.ipynb)
+[Scale-policy comparison | tVar](sbp_3d_scale_comparison_tVar.ipynb) | [Scale-policy comparison | tFix](sbp_3d_scale_comparison_tFix.ipynb) | [Historical notebooks](historical/README.md)

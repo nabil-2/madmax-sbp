@@ -90,6 +90,15 @@ def at_frequency(a, ghz):
     return int(hits[0])
 
 
+def phase_trace(positions, values):
+    """Return phase in degrees, with line breaks at wraps and undefined samples."""
+    positions = np.asarray(positions, dtype=float)
+    values = np.asarray(values)
+    phase = np.where(np.isfinite(values) & (values != 0), np.angle(values, deg=True), np.nan)
+    wraps = np.flatnonzero(np.abs(np.diff(phase)) > 180) + 1
+    return np.insert(positions, wraps, np.nan), np.insert(phase, wraps, np.nan)
+
+
 def kappa(frequency_hz):
     """Same 1-W, radius=1.465-mm, epsilon=9.23 calibration as fit_endpoints."""
     alpha = 4 * np.pi * 0.001465**3 * (9.23 - 1) / (9.23 + 2)
