@@ -26,7 +26,7 @@ NOMINAL_THREADS = FIT_THREADS_MM = NOM_Z_MM
 FREQUENCIES = (20.795, 20.825)
 RADIUS_MM = 150.0
 SCOPE = "all four complex S22 chords, T0–T3"
-SCOPE_DESCRIPTION = "All four measured chords enter the common-scale fit. The horizontal sections are illustrative; the likelihood uses each point on its actual sloping path."
+SCOPE_DESCRIPTION = "All four measured chords enter the common-scale fit. The horizontal sections are illustrative; the likelihood uses each point on its actual thread path."
 UNCERTAINTY = "Shading is the conditional pointwise 16–84% residual-bootstrap spread, with geometry and incident beam fixed and endpoint-only backgrounds re-estimated per draw; it excludes geometry, calibration, material, beam and model uncertainties."
 
 
@@ -104,6 +104,7 @@ def boost_figures(
     x_label="Frequency [GHz]",
     y_label="Boost factor $\\beta^2$",
 ):
+    """Show the saved boost curve without uncertainty bands."""
     entries = []
     f, beta = a["frequency_hz"] / 1e9, a["beta2_conditional"]
     for stem, limits, suffix in [
@@ -111,17 +112,9 @@ def boost_figures(
         ("boost_zoom", (20.7, 21.05), " | resonance"),
     ]:
         fig, ax = plt.subplots(figsize=(6.5, 3.7), layout="constrained")
-        ax.fill_between(
-            f,
-            bands["quantiles"][:, 1],
-            bands["quantiles"][:, 3],
-            color=COLOR,
-            alpha=0.23,
-            lw=0,
-        )
         ax.plot(f, beta, color=COLOR, lw=1.7)
         visible = (f >= limits[0]) & (f <= limits[1])
-        ymax = 1.08 * np.max(np.r_[beta[visible], bands["quantiles"][visible, 3]])
+        ymax = 1.08 * np.max(beta[visible])
         ax.set(
             xlim=limits,
             ylim=(0, ymax),
@@ -140,7 +133,7 @@ def boost_figures(
                 fig,
                 stem,
                 "Conditional boost" + suffix,
-                UNCERTAINTY
+                "The saved boost curve is displayed without uncertainty bands."
                 + f" One common complex scale uses {SCOPE}. "
                 + f"{int(np.sum(a['eligible']))} bins pass the measurement profile-quality selection; other frequencies are diagnostics. "
                 + (
@@ -330,7 +323,7 @@ def geometry_figures(
     z_label="Distance from mirror z [mm]",
     transverse_label_template="{coordinate} [mm]",
     endpoint_shift_y_label="Endpoint Δz [mm]",
-    disk_shift_y_label="Reference near-face Δz [mm]",
+    disk_shift_x_label="Near-face Δz [mm]",
     disk_slope_y_label="Disk slope [mrad]",
     x_label="x [mm]",
     y_label="y [mm]",
@@ -488,7 +481,8 @@ def geometry_figures(
                 fontsize=8,
             )
     bound = (
-        float(record["fit_details"].get("endpoint_adjustment_bound_mm", 2.0))
+        float(record.get("thread_endpoint_shift_bound_mm",
+                         record["fit_details"].get("endpoint_adjustment_bound_mm", 2.0)))
         if len(FIT_THREADS) == 4
         else 0.0
     )
@@ -665,28 +659,29 @@ def geometry_figures(
     # Match EndpointFitProblem.bounds; saved run settings take precedence.
     disk_bounds = np.asarray(record.get("disk_shift_bounds_mm", [(-2, 2), (-4, 4), (-6, 6)]), float)
     tilt_bound = float(record.get("fit_details", {}).get("disk_tilt_bound_mrad", 5.0))
-    adjustment_axes[0].vlines(x, disk_bounds[:, 0], disk_bounds[:, 1],
+    adjustment_axes[0].hlines(x, disk_bounds[:, 0], disk_bounds[:, 1],
                               color=GREY, lw=0.8, ls=":", label=search_range_label)
     for edge in disk_bounds.T:
-        adjustment_axes[0].hlines(edge, x-0.28, x+0.28, color=GREY, lw=0.8, ls=":")
+        adjustment_axes[0].vlines(edge, x-0.28, x+0.28, color=GREY, lw=0.8, ls=":")
     disk_shift_values = disk_shifts_mm(faces)
-    shift_bars = adjustment_axes[0].bar(x, disk_shift_values, color=COLOR, width=0.55)
+    shift_bars = adjustment_axes[0].barh(x, disk_shift_values, color=COLOR, height=0.55)
     adjustment_axes[0].bar_label(
         shift_bars,
         labels=[render_text(shift_annotation_template, shift_mm=value, disk_index=j+1)
                 for j, value in enumerate(disk_shift_values)],
         padding=3, fontsize=8,
     )
-    adjustment_axes[0].set_ylim(min(disk_bounds[:, 0].min(), disk_shifts_mm(faces).min())-0.7,
-                                max(disk_bounds[:, 1].max(), disk_shifts_mm(faces).max())+0.7)
+    adjustment_axes[0].set_xlim(min(disk_bounds[:, 0].min(), disk_shift_values.min())-0.7,
+                                max(disk_bounds[:, 1].max(), disk_shift_values.max())+0.7)
     adjustment_axes[0].legend(fontsize=7.8, loc="upper center",
                               bbox_to_anchor=(0.5, -0.16), frameon=False)
     adjustment_axes[0].set(
-        xticks=x,
-        xticklabels=[render_text(disk_label_template, disk_index=j) for j in (1, 2, 3)],
-        ylabel=disk_shift_y_label,
+        yticks=x,
+        yticklabels=[render_text(disk_label_template, disk_index=j) for j in (1, 2, 3)],
+        xlabel=disk_shift_x_label,
         title=disk_shifts_title,
     )
+    adjustment_axes[0].invert_yaxis()
     for col, offset, label, color in (
         (0, -0.17, slope_x_label, COLOR),
         (1, 0.17, slope_y_label, "#DDAA33"),
@@ -717,9 +712,10 @@ def geometry_figures(
                                 max(tilt_bound, slopes.max())+0.7)
     adjustment_axes[1].legend(fontsize=7.8, loc="upper center",
                               bbox_to_anchor=(0.5, -0.16), ncol=3, frameon=False)
-    for ax in adjustment_axes:
-        ax.axhline(0, color=GREY, lw=0.6)
-        ax.grid(axis="y", alpha=0.15)
+    adjustment_axes[0].axvline(0, color=GREY, lw=0.6)
+    adjustment_axes[0].grid(axis="x", alpha=0.15)
+    adjustment_axes[1].axhline(0, color=GREY, lw=0.6)
+    adjustment_axes[1].grid(axis="y", alpha=0.15)
     if split_geometry:
         adjustments = entry(
             fig,
@@ -1194,7 +1190,8 @@ def reference_figure(
         ylabel=y_label,
         title=title,
     )
-    ax.legend(fontsize=8.5, loc="best")
+    if show_full:
+        ax.legend(fontsize=8.5, loc="best")
     ax.grid(alpha=0.15)
     return entry(
         fig,

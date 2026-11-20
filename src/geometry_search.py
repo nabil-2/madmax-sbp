@@ -54,10 +54,12 @@ def nominal_candidates(problem, initial, *, samples=64, seed=DEFAULT_SEARCH_SEED
     if samples < 0:
         raise ValueError("samples must be nonnegative")
     proposals = [initial.copy()]
-    for signs in product((-1.0, 1.0), repeat=4):
-        q = initial.copy()
-        q[9:] += np.repeat(1.8 * np.asarray(signs), 2)
-        proposals.append(q)
+    move_threads = np.any(np.ptp(np.asarray(problem.bounds()), axis=1)[9:] > 0)
+    if move_threads:
+        for signs in product((-1.0, 1.0), repeat=4):
+            q = initial.copy()
+            q[9:] += np.repeat(1.8 * np.asarray(signs), 2)
+            proposals.append(q)
     if samples:
         engine = qmc.Sobol(13, scramble=True, seed=seed)
         u = (
@@ -68,7 +70,8 @@ def nominal_candidates(problem, initial, *, samples=64, seed=DEFAULT_SEARCH_SEED
             q = initial.copy()
             q[:3] += np.cumsum(1.5 * row[:3])
             q[3:9] += 4 * row[3:9]
-            q[9:] += np.repeat(1.8 * row[9:], 2)
+            if move_threads:
+                q[9:] += np.repeat(1.8 * row[9:], 2)
             proposals.append(q)
     return np.asarray([feasible_on_segment(problem, initial, q) for q in proposals])
 

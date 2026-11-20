@@ -129,7 +129,7 @@ def transverse_integral(
     return np.sqrt(amplitude / kappa) * area_integral
 
 
-def prepare_measurement(run_dir, output_file, exclude_transients=None, *, time_gate=None):
+def prepare_measurement(run_dir, output_file, exclude_transients=None, *, quality_threshold=0.20, time_gate=None):
     """Read measured S22 and calculate profile diagnostics and frequency quality.
 
     By default only 20–22 GHz enters preparation. With a TimeGate, filter the
@@ -145,6 +145,8 @@ def prepare_measurement(run_dir, output_file, exclude_transients=None, *, time_g
     The original Gaussian quality diagnostic retains its own nuisance terms;
     these never supply the physical background or background subtraction.
     """
+    if not np.isfinite(quality_threshold) or quality_threshold <= 0:
+        raise ValueError("The profile-quality threshold must be positive and finite.")
     run_dir = Path(run_dir)
     extra = dict(reflection_preprocessing="none", time_gate_enabled=False)
     if time_gate is None:
@@ -173,6 +175,7 @@ def prepare_measurement(run_dir, output_file, exclude_transients=None, *, time_g
     params = np.empty((4, nf, 3))
     fits = np.empty((4, nf, 3), complex)
     quality = np.empty((nf, 4), bool)
+    fit_valid = np.empty((nf, 4), bool)
     et = np.empty((nf, 4))
     background = np.empty_like(raw)
     reference_mask = np.zeros(len(raw), bool)
@@ -192,7 +195,8 @@ def prepare_measurement(run_dir, output_file, exclude_transients=None, *, time_g
             previous = p if ok else None
             params[t, k] = p
             fits[t, k] = c
-            quality[k, t] = ok and fraction < 0.20
+            fit_valid[k, t] = ok
+            quality[k, t] = ok and fraction < quality_threshold
             et[k, t] = abs(transverse_integral(c[2], p, f))
     output_file = Path(output_file)
     output_file.parent.mkdir(parents=True, exist_ok=True)
@@ -201,6 +205,8 @@ def prepare_measurement(run_dir, output_file, exclude_transients=None, *, time_g
         frequency_hz=frequency,
         ET_magnitude_Vm=et,
         profile_quality=quality,
+        profile_fit_valid=fit_valid,
+        profile_quality_threshold=float(quality_threshold),
         shared_fit_mask=quality[:, 1:].all(1),
         gaussian_parameters=params,
         gaussian_coefficients=fits,

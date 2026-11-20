@@ -144,7 +144,8 @@ def conditional_bands(a, fit_threads, draws=1000):
 
 
 def nominal_midpoint_maps(
-    bank, measurement_path, beam_path, geometry, folder, *, frequencies_hz
+    bank, measurement_path, beam_path, geometry, folder, *, frequencies_hz,
+    thread_positions="variable",
 ):
     """Export fields at measured nominal geometry; fit no geometry parameters.
 
@@ -158,7 +159,7 @@ def nominal_midpoint_maps(
     parameters[9:] = np.repeat(
         np.asarray(geometry["nominal_thread_z_mm"]) - NOM_Z_MM, 2
     )
-    problem = EndpointFitProblem(bank, measurement_path, beam_path)
+    problem = EndpointFitProblem(bank, measurement_path, beam_path, thread_positions=thread_positions)
     if not problem.feasible(parameters):
         raise ValueError("Nominal geometry violates the disk/thread clearance constraints.")
     record, arrays = save_result(
@@ -414,7 +415,7 @@ def longitudinal_field_integrals(
     )
 
 
-def measured_transverse_integrals(run_dir, frequency_GHz=20.825):
+def measured_transverse_integrals(run_dir, frequency_GHz=20.825, *, measurement_path=None):
     """Same raw-data radial reconstruction as 1D, for comparison diagnostics.
 
     The full 20–22 GHz band determines the centres and branches. This returns
@@ -423,6 +424,16 @@ def measured_transverse_integrals(run_dir, frequency_GHz=20.825):
     from .sbp_analysis import load_run, analyze_line
 
     frequencies, lines = load_run(run_dir)
+    if measurement_path is not None:
+        from .analysis_3d_inputs import load_measurement
+        prepared = load_measurement(measurement_path)
+        np.testing.assert_array_equal(prepared["frequency_hz"], frequencies)
+        for thread, line in lines.items():
+            rows = np.flatnonzero(prepared["thread_index"] == thread)
+            rows = rows[np.argsort(prepared["signed_line_m"][rows])]
+            relative = prepared["signed_line_m"][rows] - prepared["signed_line_m"][rows[0]]
+            np.testing.assert_allclose(relative, line.position_m - line.position_m[0], atol=1e-12)
+            line.traces = prepared["observed_S22"][rows]
     k = int(np.argmin(abs(frequencies - frequency_GHz * 1e9)))
     if abs(frequencies[k] - frequency_GHz * 1e9) > 1:
         raise ValueError("The spider comparison requires an acquired frequency.")

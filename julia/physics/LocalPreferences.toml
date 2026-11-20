@@ -1,0 +1,5 @@
+# Pin the toolkit so precompiling on a CPU node also works on GPU nodes.
+# CUDA 12.9 supports the cluster's P100/V100 as well as A100/H200 GPUs.
+[CUDA_Runtime_jll]
+version = "12.9"
+local = "false"

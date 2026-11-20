@@ -29,6 +29,13 @@ NAMES = (
 
 
 SCALE_FIT_STAGES = ("after_geometry", "profiled")
+THREAD_POSITION_MODES = ("variable", "fixed")
+
+
+def validate_thread_positions(mode):
+    if mode not in THREAD_POSITION_MODES:
+        raise ValueError(f"thread_positions must be one of {THREAD_POSITION_MODES}")
+    return mode
 
 
 def validate_scale_fit_stage(stage):
@@ -66,16 +73,19 @@ class EndpointFitProblem:
         tilt_bound=5.0,
         endpoint_bound=2.0,
         clearance_margin_mm=0.0,
+        thread_positions="variable",
     ):
         self.bank = Path(bank)
         data = load_measurement(measurement_path)
         from .time_gating import preprocessing_metadata
         self.preprocessing_metadata = preprocessing_metadata(data)
+        self.profile_quality_threshold = float(data.get("profile_quality_threshold", 0.20))
         self.model = TiltedReceiveModel(bank, beam_path=beam_path)
         self.f = self.model.f
         self.fit_threads = tuple(fit_threads)
         self.tilt_bound = tilt_bound
-        self.endpoint_bound = endpoint_bound
+        self.thread_positions = validate_thread_positions(thread_positions)
+        self.endpoint_bound = 0.0 if self.thread_positions == "fixed" else endpoint_bound
         self.clearance_margin_mm = float(clearance_margin_mm)
         require_analysis_band(data["frequency_hz"], "3D measurement input")
         ix = np.searchsorted(data["frequency_hz"], self.f)
@@ -254,6 +264,8 @@ class EndpointFitProblem:
     def evaluate(self, q, *, fit_scale=False):
         """Evaluate a geometry with either unit scale or explicit scale profiling."""
         q = np.asarray(q)
+        if self.thread_positions == "fixed" and np.any(q[9:] != 0):
+            raise ValueError("Fixed-thread geometry requires all endpoint shifts to be exactly zero")
         m = self.model
         sol = m.solve_tilted(NOM_DISKS_MM + q[:3], q[3:9].reshape(3, 2) * 0.001)
         endpoints = NOM_Z_MM[:, None] + q[9:].reshape(4, 2)
@@ -396,6 +408,12 @@ def summarize(p, q, details):
     pooled = lambda a: float(np.sqrt(np.mean(a[p.eligible] ** 2)))
     rec = dict(
         family="disk_tilts_threads",
+        thread_positions=p.thread_positions,
+        geometry_parameter_count=9 if p.thread_positions == "fixed" else 17,
+        fitted_parameter_order=((NAMES[:9] if p.thread_positions == "fixed" else NAMES)
+                                if details.get("geometry_refitted", False) else []),
+        fitted_parameter_count=((9 if p.thread_positions == "fixed" else 17)
+                                if details.get("geometry_refitted", False) else 0),
         parameter_order=NAMES,
         parameters=q.tolist(),
         fit_observable="Measured complex S22 on each fitted physical scan chord, with pointwise z along the straight thread.",
@@ -410,6 +428,7 @@ def summarize(p, q, details):
         fit_threads=list(p.fit_threads),
         held_out_threads=[t for t in range(4) if t not in p.fit_threads],
         geometry_frequency_count=int(sum(p.eligible)),
+        profile_quality_threshold=p.profile_quality_threshold,
         disk_nearface_z_mm=(NOM_DISKS_MM + q[:3]).tolist(),
         disk_reference_nearface_z_mm=(NOM_DISKS_MM + q[:3]).tolist(),
         disk_measured_surface_order=[2, 3, 1],
@@ -437,7 +456,10 @@ def summarize(p, q, details):
             for t, line in enumerate(p.lines)
         ],
         endpoint_definition="A=min and B=max retained signed scan coordinate; actual recorded XY endpoints, not measured mechanical supports.",
-        thread_shape="Straight linear interpolation between two independently fitted endpoint z positions; no sag or xy motion.",
+        thread_shape=("Straight thread held at its nominal endpoint positions; no endpoint parameters are fitted."
+                      if p.thread_positions == "fixed" else
+                      "Straight linear interpolation between two independently fitted endpoint z positions; no sag or xy motion."),
+        thread_endpoint_shift_bound_mm=p.endpoint_bound,
         pooled_relative_rms=fit_rms,
         unscaled_pooled_relative_rms=r["geometry_pooled"],
         geometry_fit_relative_rms=fit_rms,
@@ -476,6 +498,10 @@ def summarize(p, q, details):
     )
     arr = dict(
         frequency_hz=p.f,
+        thread_positions=p.thread_positions,
+        geometry_parameter_count=9 if p.thread_positions == "fixed" else 17,
+        fitted_parameter_count=((9 if p.thread_positions == "fixed" else 17)
+                                if details.get("geometry_refitted", False) else 0),
         reflection_preprocessing=p.preprocessing_metadata["reflection_preprocessing"],
         aperture_treatment=APERTURE_TREATMENT,
         forward_model=FORWARD_MODEL,
@@ -488,6 +514,7 @@ def summarize(p, q, details):
         measured_disk_surfaces=True,
         disk_surface_sha256=p.model.surfaces.fingerprint,
         disk_surface_axis_index_zero_based=p.model.surfaces.axis_index,
+        profile_quality_threshold=p.profile_quality_threshold,
         geometry_refitted=bool(details.get("geometry_refitted", False)),
         eligible=p.eligible,
         parameters=q,
@@ -544,6 +571,8 @@ def fit_full_tilt(problem, initial=None, *, maxiter=180, callback=None, scale_fi
 
     The default starts from the nominal parallel geometry. A supplied 17-vector
     uses mm for disk/endpoint shifts and mrad for disk slopes, in NAMES order.
+    Fixed threads have equal zero bounds. SciPy removes those eight coordinates
+    before SLSQP finite differences and restores zeros in the returned vector.
     """
     validate_scale_fit_stage(scale_fit_stage)
     initial = np.zeros(17) if initial is None else np.asarray(initial, dtype=float)

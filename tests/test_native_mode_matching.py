@@ -144,6 +144,7 @@ class NativeJuliaTests(unittest.TestCase):
             ky_fft_per_m=2 * np.pi * np.fft.fftfreq(len(model.y), d=model.dy),
         )
         problem = EndpointFitProblem.__new__(EndpointFitProblem)
+        problem.thread_positions = "variable"
         problem.model, problem.f = model, model.f
         problem.calls = 0
         problem.fit_threads, problem.eligible = (0, 1, 2, 3), np.ones(

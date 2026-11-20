@@ -373,6 +373,69 @@ def raw_fit_figure(
     )
 
 
+def scale_effect_figures(
+    result,
+    frequency_GHz=20.825,
+    *,
+    thread=3,
+    unscaled_title="Unscaled model | T{thread_index} | {frequency_GHz:.3f} GHz",
+    scaled_title="Scaled model | T{thread_index} | {frequency_GHz:.3f} GHz",
+    x_label=r"$s\,[\mathrm{mm}]$",
+    real_y_label=r"$\operatorname{Re}\Delta\Gamma$",
+    imaginary_y_label=r"$\operatorname{Im}\Delta\Gamma$",
+    measured_label="Measured",
+    model_label="Model",
+):
+    """Separate unscaled/scaled complex profiles on one thread at fixed geometry.
+
+    Real panels share limits across figures, as do imaginary panels. The full
+    complex scale changes both amplitude and phase; no new fit is performed.
+    """
+    k = at_frequency(result, frequency_GHz)
+    scale = result["quadratic_scale"][k]
+    ids = _indices(result, thread)
+    s = result["signed_line_m"][ids] * 1000
+    measured = result["observed_S22"][k, ids] - result["fitted_background"][k, ids]
+    template = result["template_S22"][k, ids]
+    predictions = (template, scale * template)
+    context = dict(thread_index=thread, frequency_GHz=result["frequency_hz"][k] / 1e9,
+                   scale_magnitude=float(abs(scale)), scale_phase_deg=float(np.angle(scale, deg=True)))
+    limits = []
+    for component in (np.real, np.imag):
+        values = component(np.concatenate((measured, *predictions)))
+        padding = 0.08 * max(np.ptp(values), 1e-12)
+        limits.append((values.min() - padding, values.max() + padding))
+    entries = []
+    for name, prediction, title in zip(
+        ("unscaled", "scaled"), predictions, (unscaled_title, scaled_title)
+    ):
+        figure, axes = plt.subplots(2, 1, figsize=(7, 6), sharex=True, layout="constrained")
+        for row, (component, label) in enumerate(
+            ((np.real, real_y_label), (np.imag, imaginary_y_label))
+        ):
+            axis = axes[row]
+            axis.plot(s, component(measured), ".", color="#333333", ms=3.5,
+                      label=render_text(measured_label))
+            axis.plot(s, component(prediction), color=THREAD_COLORS[thread], lw=1.7,
+                      label=render_text(model_label))
+            axis.set(ylabel=render_text(label), ylim=limits[row])
+            axis.grid(alpha=0.15)
+        axes[0].legend(fontsize=8, loc="upper right")
+        axes[-1].set_xlabel(render_text(x_label))
+        figure.suptitle(render_text(title, **context))
+        entries.append(entry(
+            figure,
+            f"reflection_scale_effect_{name}_T{thread}_" + f"{context['frequency_GHz']:.3f}".replace(".", "p"),
+            f"{name.capitalize()} complex reflection on T{thread}",
+            "Real and imaginary components of the same background-subtracted measurements and saved model. "
+            + ("The prediction is t before applying the common scale. " if name == "unscaled" else
+               "The prediction is c*t with the full saved complex scale, including its phase rotation. ")
+            + "Geometry and background are identical in both figures. Real panels share one y range across figures; "
+            "imaginary panels share another. No refit is performed.",
+        ))
+    return entries
+
+
 def complex_plane_figure(
     result,
     frequency_GHz=20.825,

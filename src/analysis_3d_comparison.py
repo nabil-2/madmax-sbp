@@ -17,6 +17,8 @@ def validate_comparison(cases):
     """Reject comparisons that change the measured samples or frequency mask."""
     reference = cases["after_geometry"]["result"]
     other = cases["profiled"]["result"]
+    if str(reference.get("thread_positions", "variable")) != str(other.get("thread_positions", "variable")):
+        raise ValueError("Scale-fit comparison has different thread-position modes")
     for key in (
         "frequency_hz",
         "observed_S22",
@@ -136,6 +138,37 @@ def summary_markdown(cases):
         for i, label in enumerate(labels)
     ]
     return "\n".join(lines)
+
+
+def post_scale_residual_figure(
+    cases, *,
+    title="Complex residual after applying cν at fixed geometry",
+    x_label="Frequency [GHz]",
+    y_label="Post-scale residual [%]",
+    scale_during_label="Scale fitted during geometry",
+    scale_after_label="Scale fitted after geometry",
+):
+    """Standalone copy of the lower panel of the complex-residual comparison."""
+    validate_comparison(cases)
+    figure, axis = plt.subplots(figsize=(10, 4.2))
+    for stage, (_, color) in STYLES.items():
+        result = cases[stage]["result"]
+        frequency = result["frequency_hz"] / 1e9
+        selected = result["eligible"].astype(bool)
+        residual = 100 * result["relative_residual"]
+        label = scale_during_label if stage == "profiled" else scale_after_label
+        axis.plot(frequency, residual, color=color, label=label)
+        axis.scatter(frequency[selected], residual[selected], color=color, s=16,
+                     edgecolors="white", linewidths=0.4, zorder=3)
+    axis.set(xlabel=x_label, ylabel=y_label, title=title, ylim=(0, 105), xlim=(20, 22))
+    axis.legend()
+    figure.tight_layout()
+    return entry(
+        figure, "post_scale_residuals", "Post-scale residual comparison",
+        "Both fitted geometries are compared using the same post-scale complex residual. "
+        "Dots mark their common quality-selected fit frequencies. These are the same curves "
+        "as the lower panel of the two-panel residual comparison.",
+    )
 
 
 def comparison_figures(cases, *, legacy=None, frequency_GHz=20.825):

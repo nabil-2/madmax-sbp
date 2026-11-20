@@ -31,6 +31,7 @@ def _profile_prediction(position_m, parameters, coefficients):
 
 def selection_diagnostics(profiles):
     """Recover RMS/|A| and bound hits from the saved raw-data Gaussian fits."""
+    threshold = float(profiles.get("profile_quality_threshold", THRESHOLD))
     nfrequency = len(profiles["frequency_hz"])
     q = np.empty((nfrequency, 4))
     rms = np.empty_like(q)
@@ -51,13 +52,41 @@ def selection_diagnostics(profiles):
     accepted = np.asarray(profiles["profile_quality"], dtype=bool)
     selected = np.asarray(profiles["shared_fit_mask"], dtype=bool)
     np.testing.assert_array_equal(selected, accepted[:, 1:].all(axis=1))
-    if np.any(accepted & ((q >= THRESHOLD) | at_bound)):
+    if np.any(accepted & ((q >= threshold) | at_bound)):
         raise ValueError("Saved acceptance disagrees with the reconstructed quality diagnostic")
+    if "profile_fit_valid" in profiles:
+        np.testing.assert_array_equal(accepted, profiles["profile_fit_valid"] & (q < threshold))
     # Optimizer success was not stored separately. A rejected profile below
     # threshold and away from bounds necessarily failed an additional fit check.
-    other_failure = ~accepted & (q < THRESHOLD) & ~at_bound
+    other_failure = ~accepted & (q < threshold) & ~at_bound
     return dict(q=q, rms=rms, at_bound=at_bound, other_failure=other_failure,
-                accepted=accepted, selected=selected)
+                accepted=accepted, selected=selected, threshold=threshold)
+
+
+def selection_example_settings(profiles, metrics=None):
+    """Choose valid examples for this dataset; prefer the existing T3 examples."""
+    metrics = selection_diagnostics(profiles) if metrics is None else metrics
+    frequency = profiles["frequency_hz"] / 1e9
+    accepted = np.flatnonzero(metrics["selected"])
+    if not len(accepted):
+        raise ValueError("No selected frequency is available for an accepted example")
+    ka = accepted[np.argmin(abs(frequency[accepted] - 20.825))]
+    # Prefer a clear q rejection near resonance, with the same thread in both panels.
+    for thread in (3, 2, 1):
+        rejected = np.flatnonzero(
+            ~metrics["selected"] & ~metrics["accepted"][:, thread]
+            & (metrics["q"][:, thread] >= 1.15 * metrics["threshold"])
+            & (frequency >= 20.7) & (frequency <= 21.2)
+        )
+        if len(rejected):
+            kr = rejected[np.argmin(abs(frequency[rejected] - 21.010))]
+            return thread, float(frequency[ka]), float(frequency[kr])
+    for thread in (3, 2, 1):
+        rejected = np.flatnonzero(~metrics["selected"] & ~metrics["accepted"][:, thread])
+        if len(rejected):
+            kr = rejected[np.argmin(abs(frequency[rejected] - 21.010))]
+            return thread, float(frequency[ka]), float(frequency[kr])
+    raise ValueError("No rejected example is available for this selection")
 
 
 def _example(profiles, metrics, thread, frequency_GHz, accepted):
@@ -82,6 +111,7 @@ def _example(profiles, metrics, thread, frequency_GHz, accepted):
         position_m=x, observed=profiles["observed_S22"][take, k],
         dense_position_m=dense, prediction=curve, q=metrics["q"][k, thread],
         at_bound=metrics["at_bound"][k, thread],
+        threshold=metrics["threshold"],
     )
 
 
@@ -99,8 +129,8 @@ def _draw_example(axis, sample, *, compact=False):
         f"{status}: {sample['frequency_GHz']:.3f} GHz | T{sample['thread']}",
         color=color, fontsize=9.5 if compact else 12,
     )
-    relation = "<" if sample["q"] < THRESHOLD else r"\geq"
-    axis.text(.035, .045, rf"$q={sample['q']:.3f}\ {relation}\ 0.20$",
+    relation = "<" if sample["q"] < sample["threshold"] else r"\geq"
+    axis.text(.035, .045, rf"$q={sample['q']:.3f}\ {relation}\ {sample['threshold']:.2f}$",
               transform=axis.transAxes, fontsize=8 if compact else 10,
               color=color, bbox=dict(facecolor="white", edgecolor="none", alpha=.85, pad=2))
     axis.set_xlabel(r"$s\,[\mathrm{mm}]$", fontsize=8 if compact else 11)
@@ -143,7 +173,8 @@ def gaussian_fit_examples(
                         else f"{excluded} flagged T{thread} measurements are excluded.")
     figure.text(.5, .075,
         "Prepared measured values and the saved complex Gaussian-profile model, including its offset and slope.\n"
-        r"$q=\mathrm{RMS}(\Gamma-\widehat\Gamma)/|A|$; the acceptance threshold is 0.20. "
+        r"$q=\mathrm{RMS}(\Gamma-\widehat\Gamma)/|A|$; "
+        f"the acceptance threshold is {metrics['threshold']:.2f}. "
         + measurement_note, ha="center", va="center", fontsize=9)
     return entry(
         figure, "gaussian_accepted_rejected", "Accepted and rejected Gaussian-profile fits",
@@ -163,8 +194,8 @@ def frequency_selection_overview(
     for j in (1, 2, 3):
         color = THREAD_COLORS[j]
         quality_axis.plot(f, metrics["q"][:, j], color=color, lw=1.15, label=f"T{j}")
-    quality_axis.axhline(THRESHOLD, color="#333333", ls="--", lw=1.4,
-                         label="Acceptance threshold: 0.20")
+    quality_axis.axhline(metrics["threshold"], color="#333333", ls="--", lw=1.4,
+                         label=f"Acceptance threshold: {metrics['threshold']:.2f}")
     quality_axis.set(yscale="log", ylabel=r"Gaussian fit quality $q=\mathrm{RMS}/|A|$",
                      xlabel="Frequency [GHz]", xlim=(f[0], f[-1]))
     quality_axis.grid(alpha=.16, which="both")
@@ -178,7 +209,7 @@ def frequency_selection_overview(
     figure.suptitle(title, y=.975, fontsize=15)
     figure.text(.09, .875,
         f"{int(metrics['selected'].sum())} of {len(f)} measured bins selected\n"
-        "all T1–T3 profiles must converge, stay away from parameter bounds and satisfy q < 0.20",
+        f"all T1–T3 profiles must converge, stay away from parameter bounds and satisfy q < {metrics['threshold']:.2f}",
         fontsize=10.5)
     figure.legend(handles=[
         Patch(facecolor=ACCEPTED_COLOR, alpha=.30, label="Selected frequency bins"),

@@ -77,5 +77,63 @@
         200
       ]
     }
-  }
+  },
+  "configurations": [
+    {
+      "notebook": "notebooks/3d_analysis/sbp_3d_scale_during_ungated_tVar.ipynb",
+      "scale_mode": "during",
+      "time_gate": false,
+      "quality_threshold": 0.3,
+      "thread_positions": "variable"
+    },
+    {
+      "notebook": "notebooks/3d_analysis/sbp_3d_scale_after_ungated_tVar.ipynb",
+      "scale_mode": "after",
+      "time_gate": false,
+      "quality_threshold": 0.3,
+      "thread_positions": "variable"
+    },
+    {
+      "notebook": "notebooks/3d_analysis/sbp_3d_scale_during_gated_tVar.ipynb",
+      "scale_mode": "during",
+      "time_gate": true,
+      "quality_threshold": 0.3,
+      "thread_positions": "variable"
+    },
+    {
+      "notebook": "notebooks/3d_analysis/sbp_3d_scale_after_gated_tVar.ipynb",
+      "scale_mode": "after",
+      "time_gate": true,
+      "quality_threshold": 0.3,
+      "thread_positions": "variable"
+    },
+    {
+      "notebook": "notebooks/3d_analysis/sbp_3d_scale_during_ungated_tFix.ipynb",
+      "scale_mode": "during",
+      "time_gate": false,
+      "quality_threshold": 0.3,
+      "thread_positions": "fixed"
+    },
+    {
+      "notebook": "notebooks/3d_analysis/sbp_3d_scale_after_ungated_tFix.ipynb",
+      "scale_mode": "after",
+      "time_gate": false,
+      "quality_threshold": 0.3,
+      "thread_positions": "fixed"
+    },
+    {
+      "notebook": "notebooks/3d_analysis/sbp_3d_scale_during_gated_tFix.ipynb",
+      "scale_mode": "during",
+      "time_gate": true,
+      "quality_threshold": 0.3,
+      "thread_positions": "fixed"
+    },
+    {
+      "notebook": "notebooks/3d_analysis/sbp_3d_scale_after_gated_tFix.ipynb",
+      "scale_mode": "after",
+      "time_gate": true,
+      "quality_threshold": 0.3,
+      "thread_positions": "fixed"
+    }
+  ]
 }
