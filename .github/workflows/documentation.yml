@@ -5,9 +5,21 @@ on:
     branches: [main]
     paths:
       - "docs/**"
+      - "notebooks/3d_analysis/**/*.ipynb"
+      - "sbp_1d_analysis.ipynb"
+      - "sbp_verification.ipynb"
+      - "config/analysis_3d_notebooks.json"
+      - "src/plot_gallery.py"
+      - ".github/workflows/documentation.yml"
   pull_request:
     paths:
       - "docs/**"
+      - "notebooks/3d_analysis/**/*.ipynb"
+      - "sbp_1d_analysis.ipynb"
+      - "sbp_verification.ipynb"
+      - "config/analysis_3d_notebooks.json"
+      - "src/plot_gallery.py"
+      - ".github/workflows/documentation.yml"
   workflow_dispatch:
 
 permissions:

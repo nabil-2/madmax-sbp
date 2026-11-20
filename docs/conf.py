@@ -1,15 +1,21 @@
 """Sphinx configuration; building the docs never imports instrument code."""
 
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 project = "MADMAX SBP"
 author = "MADMAX SBP contributors"
 copyright = "2026, MADMAX SBP contributors"
-extensions = ["sphinx.ext.mathjax", "sphinx.ext.extlinks", "sphinx.ext.githubpages"]
+extensions = ["sphinx.ext.mathjax", "sphinx.ext.extlinks", "sphinx.ext.githubpages", "src.plot_gallery"]
 exclude_patterns = ["_build"]
 root_doc = "index"
 html_theme = "furo"
 html_title = "MADMAX SBP"
 html_static_path = ["_static"]
-html_css_files = ["pipeline.css"]
+html_css_files = ["pipeline.css", "plot-gallery.css"]
+html_js_files = [("plot-gallery.js", {"defer": "defer"})]
 html_theme_options = {
     "light_css_variables": {
         "color-brand-primary": "#156b85",

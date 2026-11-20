@@ -1,0 +1,20 @@
+Plot gallery
+============
+
+Choose a configuration, open a plot, and add up to four plots from any
+configuration to the comparison. Copy images as PNG or download them.
+
+In a 3D analysis, search for **magnitude and phase** to see the accepted
+and rejected Gaussian fits and the measured bead response compared with
+the model before and after scaling.
+
+.. raw:: html
+
+   <div id="plot-gallery" aria-busy="true">
+     <p class="pg-loading" role="status">Loading saved notebook plots…</p>
+   </div>
+   <noscript>This gallery requires JavaScript. The saved notebook plots remain available in the notebooks.</noscript>
+
+The figures are the rendered outputs already saved in the notebooks. Building
+this page reads those images and runs no analysis. Clipboard copying requires
+HTTPS or a localhost address, including access through an SSH tunnel.

@@ -33,6 +33,7 @@ Start here
 * **A new spider measurement:** :doc:`data_taking`.
 * **An existing spider scan:** :doc:`analysis/one_dimensional` or
   :doc:`analysis/three_dimensional`.
+* **Browse and compare notebook plots:** :doc:`analysis/plot_gallery`.
 
 The notebooks contain plot controls and rendered results. Calculations live in
 ``src/``; the large measurement files and propagation banks are local inputs.

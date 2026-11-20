@@ -2,6 +2,8 @@
 
 The default is **q < 0.30**. `tVar` fits both endpoint heights of every thread (17 geometry parameters in total). `tFix` holds the endpoints at their nominal positions and fits only disk positions and tilts (9 geometry parameters).
 
+The [plot gallery](https://nabil-2.github.io/madmax-sbp/analysis/plot_gallery.html) shows the saved figures for each configuration. Search for **magnitude and phase** to find the Gaussian fits and the bead response before and after scaling.
+
 | Threads | Time gate | Scale during | Scale after |
 |---|---|---|---|
 | tVar | off | [Notebook](sbp_3d_scale_during_ungated_tVar.ipynb) | [Notebook](sbp_3d_scale_after_ungated_tVar.ipynb) |

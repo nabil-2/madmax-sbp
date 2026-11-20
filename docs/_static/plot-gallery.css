@@ -1,0 +1,61 @@
+/* The figures keep their original notebook colors in either Furo theme. */
+body:has(#plot-gallery) .content { width: 100%; max-width: 88rem; }
+body:has(#plot-gallery) .toc-drawer { display: none; }
+#plot-gallery { --pg-border: var(--color-background-border, #d6dfe5); }
+#plot-gallery *, #plot-gallery *::before, #plot-gallery *::after { box-sizing: border-box; }
+.pg-controls, .pg-filters { display: grid; gap: .8rem; align-items: end; }
+.pg-controls { grid-template-columns: 1.5fr 1fr .7fr 1.2fr; padding: 1rem; background: var(--color-background-secondary); border: 1px solid var(--pg-border); border-radius: .7rem; }
+#plot-gallery label { display: flex; flex-direction: column; gap: .35rem; font-weight: 600; font-size: .85rem; min-width: 0; }
+#plot-gallery select, #plot-gallery input { width: 100%; min-width: 0; color: var(--color-foreground-primary); background: var(--color-background-primary); border: 1px solid var(--pg-border); border-radius: .35rem; padding: .6rem .55rem; font: inherit; font-weight: 400; }
+#plot-gallery select:disabled { opacity: .65; }
+.pg-source { display: flex; justify-content: space-between; gap: 1rem; margin-top: .7rem; font-size: .86rem; flex-wrap: wrap; }
+.pg-source a { white-space: nowrap; }
+.pg-status { min-height: 1.5em; margin: .5rem 0; font-size: .86rem; color: var(--color-brand-content); }
+.pg-status.pg-error { color: var(--color-admonition-title--warning, #b05510); }
+.pg-comparison { border: 1px solid var(--pg-border); border-radius: .7rem; padding: 1rem; margin-bottom: 1.5rem; }
+.pg-section-heading, .pg-dialog-heading { display: flex; justify-content: space-between; align-items: center; gap: .75rem; flex-wrap: wrap; margin-bottom: .7rem; }
+#plot-gallery .pg-section-heading h2, #plot-gallery .pg-dialog-heading h2 { margin: 0; font-size: 1.2rem; }
+#pg-count { color: var(--color-foreground-secondary); font-size: .85rem; font-weight: 400; margin-left: .35rem; }
+.pg-actions { display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; }
+#plot-gallery .pg-button { display: inline-flex; justify-content: center; align-items: center; cursor: pointer; border: 1px solid var(--pg-border); border-radius: .35rem; padding: .4rem .65rem; color: var(--color-foreground-primary); background: var(--color-background-primary); font-family: inherit; font-size: .8rem; line-height: 1.4; text-decoration: none; }
+#plot-gallery .pg-button:hover { border-color: var(--color-brand-primary); color: var(--color-brand-content); }
+#plot-gallery .pg-button:disabled { cursor: default; opacity: .45; }
+#plot-gallery .pg-selected { border-color: var(--color-brand-primary); box-shadow: inset 0 0 0 1px var(--color-brand-primary); }
+#plot-gallery .pg-floating-compare { position: fixed; bottom: 1.2rem; right: 1.2rem; z-index: 5; padding: .7rem 1rem; border-color: var(--color-brand-primary); box-shadow: 0 3px 16px #0003; font-weight: 600; }
+#plot-gallery .pg-floating-compare[hidden] { display: none; }
+#plot-gallery button:focus-visible, #plot-gallery select:focus-visible, #plot-gallery input:focus-visible, #plot-gallery a:focus-visible { outline: 3px solid var(--color-brand-primary); outline-offset: 2px; }
+.pg-filters { grid-template-columns: 1.1fr 1.5fr auto; margin-bottom: 1rem; }
+#pg-result-count { font-size: .8rem; white-space: nowrap; align-self: center; padding-top: 1.2rem; color: var(--color-foreground-secondary); }
+.pg-grid, .pg-compare-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+.pg-card { min-width: 0; padding: .8rem; border: 1px solid var(--pg-border); border-radius: .55rem; overflow: hidden; background: var(--color-background-primary); }
+#plot-gallery .pg-card h3 { font-size: .95rem; line-height: 1.45; margin: .2rem 0 .6rem; overflow-wrap: anywhere; }
+.pg-eyebrow { font-size: .73rem; color: var(--color-foreground-secondary); margin: 0; line-height: 1.45; }
+.pg-thumbnail { display: flex; width: 100%; border: 0; border-radius: .25rem; padding: .25rem; margin-bottom: .7rem; background: white; cursor: zoom-in; min-width: 0; }
+#plot-gallery .pg-thumbnail img { display: block; width: 100%; height: 220px; object-fit: contain; margin: 0; }
+#plot-gallery .pg-comparison-image img { height: auto; max-height: 500px; }
+.pg-compare-grid.pg-single { grid-template-columns: minmax(0, 1fr); max-width: 850px; margin-inline: auto; }
+.pg-empty { grid-column: 1 / -1; margin: .3rem 0; padding: .8rem; font-size: .9rem; color: var(--color-foreground-secondary); }
+.pg-dialog { width: 96vw; max-width: 1600px; max-height: 94vh; border: 1px solid var(--pg-border); border-radius: .8rem; padding: 1.2rem; margin: auto; color: var(--color-foreground-primary); background: var(--color-background-primary); overflow: auto; }
+.pg-dialog::backdrop { background: #0c1723b8; backdrop-filter: blur(3px); }
+.pg-dialog-heading { position: sticky; top: -1.2rem; padding-block: .7rem; z-index: 1; background: var(--color-background-primary); border-bottom: 1px solid var(--pg-border); }
+#plot-gallery #pg-viewer-image { display: block; width: 100%; max-height: 70vh; object-fit: contain; background: white; border-radius: .3rem; }
+.pg-muted, .pg-caption { font-size: .86rem; color: var(--color-foreground-secondary); }
+.pg-caption:empty { display: none; }
+.pg-compare-dialog .pg-compare-grid { margin-top: .7rem; }
+#plot-gallery .pg-compare-dialog .pg-comparison-image img { max-height: none; }
+@media (min-width: 1700px) {
+  .pg-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 1050px) {
+  .pg-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pg-filters { grid-template-columns: 1fr 1fr; }
+  #pg-result-count { grid-column: 1 / -1; padding: 0; }
+}
+@media (max-width: 700px) {
+  .pg-grid, .pg-compare-grid { grid-template-columns: minmax(0, 1fr); }
+  .pg-controls, .pg-filters { grid-template-columns: minmax(0, 1fr); }
+  #plot-gallery .pg-thumbnail img { height: auto; max-height: 340px; }
+  .pg-dialog { padding: .7rem; width: 98vw; }
+  .pg-dialog-heading { top: -.7rem; }
+  .pg-source { gap: .3rem; }
+}

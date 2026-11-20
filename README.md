@@ -18,6 +18,7 @@ Measurement analysis notebooks:
 - [sbp_3d_analysis_historical.ipynb](sbp_3d_analysis_historical.ipynb): archived historical 3D analysis.
 - [sbp_3d_analysis_scale_during.ipynb](sbp_3d_analysis_scale_during.ipynb): current 3D analysis with the scale fitted during geometry optimization.
 - [sbp_3d_analysis_scale_after.ipynb](sbp_3d_analysis_scale_after.ipynb): current 3D analysis with the scale fitted after geometry optimization.
+- [Browse the plot gallery](https://nabil-2.github.io/madmax-sbp/analysis/plot_gallery.html) to compare saved notebook figures across configurations and download them as PNGs.
 
 For measurement preparation and acquisition:
 

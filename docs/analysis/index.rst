@@ -32,6 +32,7 @@ treated as black boxes.
 
    one_dimensional
    three_dimensional
+   plot_gallery
    full_reference
 
 Coordinates and defaults
