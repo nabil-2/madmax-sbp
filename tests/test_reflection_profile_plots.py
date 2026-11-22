@@ -7,10 +7,53 @@ import numpy as np
 
 from src.analysis_3d_diagnostics import raw_fit_figure, scale_effect_figures
 from src.analysis_3d_frequency_plots import gaussian_fit_examples
-from src.analysis_3d_plots import phase_trace
+from src.analysis_3d_plots import phase_trace, residual_figures
 
 
 class ReflectionProfilePlots(unittest.TestCase):
+    def test_residual_copies_compare_the_same_measurements_before_and_after_scaling(self):
+        threads = np.tile(np.arange(4), 2)
+        frequencies = np.array([20.825e9, 21e9])
+        data = np.outer([1+2j, -2+1j], np.arange(1, 9, dtype=float))
+        data[1, threads == 0] = 0
+        background = (10-7j) * np.arange(1, 9)
+        template = data * np.array([-2, 2j, -1j, -3])[threads]
+        scale = np.sum(template.conj() * data, axis=1) / np.sum(abs(template)**2, axis=1)
+
+        def relative(error, positions):
+            signal_norm = np.linalg.norm(data[:, positions], axis=1)
+            return np.linalg.norm(error[:, positions], axis=1) / np.where(signal_norm > 0, signal_norm, np.nan)
+
+        before = template - data
+        after = scale[:, None] * template - data
+        result = dict(frequency_hz=frequencies, eligible=np.array([True, False]), thread_index=threads,
+                      observed_S22=data+background, fitted_background=np.broadcast_to(background, data.shape),
+                      template_S22=template, geometry_relative_residual=relative(before, slice(None)),
+                      relative_residual=relative(after, slice(None)),
+                      relative_residual_by_thread=np.column_stack([relative(after, threads == t) for t in range(4)]))
+        scaled = residual_figures(result)
+        unscaled = residual_figures(result, unscaled_model=True, profile_frequency_GHz=20.825)
+        for scaled_item, unscaled_item in zip(scaled, unscaled):
+            self.assertNotEqual(scaled_item["stem"], unscaled_item["stem"])
+        for entries, error in ((scaled, after), (unscaled, before)):
+            for item in entries:
+                self.addCleanup(plt.close, item["figure"])
+            pooled, individual = [item["figure"].axes[0] for item in entries]
+            expected = 100 * relative(error, slice(None))
+            np.testing.assert_allclose(pooled.lines[0].get_ydata(), expected)
+            np.testing.assert_allclose(pooled.lines[1].get_ydata(), expected[:1])
+            for t in range(4):
+                np.testing.assert_allclose(individual.lines[t].get_ydata(), 100 * relative(error, threads == t))
+        for item in unscaled:
+            ax = item["figure"].axes[0]
+            zero_model, = [line for line in ax.lines if line.get_label() == "Zero model (100%)"]
+            np.testing.assert_array_equal(zero_model.get_ydata(), [100, 100])
+            self.assertGreater(ax.get_ylim()[1], max(np.nanmax(line.get_ydata()) for line in ax.lines))
+        combined = unscaled[0]["figure"].axes[0]
+        marker, = [line for line in combined.lines if line.get_marker() == "D"]
+        np.testing.assert_allclose(marker.get_xdata(), [20.825])
+        np.testing.assert_allclose(marker.get_ydata(), 100 * relative(before, slice(None))[:1])
+
     def test_unscaled_reflection_copy_uses_the_same_data_and_unit_scale_on_every_thread(self):
         threads = np.tile(np.arange(4), 3)
         positions = np.repeat([.03, -.02, 0.], 4)

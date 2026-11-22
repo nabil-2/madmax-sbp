@@ -14,6 +14,9 @@ Use **Geometry** to choose ``var`` (fit disks and threads), ``tFix``
 With **Scale** set to **After geometry**, search for **background-subtracted
 reflection** to see the same T0–T3 measurements with both model overlays.
 The **unscaled model** uses the fitted geometry with :math:`c_\nu=1`.
+Search for **residuals before scaling** to see the mismatch across all four
+threads and for each thread individually. The dashed line at 100% marks
+the residual for a model that predicts zero bead response.
 
 With **Time gate** set to **On**, search for **total reflection** to see
 the delay response, the complex frequency spectrum, and the four thread

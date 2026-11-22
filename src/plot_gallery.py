@@ -29,6 +29,7 @@ MULTI_PLOT_LABELS = {
     "geometry_figures": ["Endpoint heights", "Disk surfaces and paths",
                          "Shifts and search ranges", "3D view"],
     "scale_effect_figures": ["Before scaling", "After scaling"],
+    "residual_figures": ["Combined residual", "Individual threads"],
 }
 
 

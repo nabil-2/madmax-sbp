@@ -534,6 +534,10 @@ The final prediction and its diagnostic residual are
          =\sqrt{\frac{\sum_j\|\widehat\Gamma_{j\nu}-\Gamma_{j\nu}\|^2}
                          {\sum_j\|\Gamma_{j\nu}-\Gamma_{\mathrm{bg},j\nu}\|^2}}.
 
+Setting :math:`c_\nu=1` in this expression gives the residual before scaling.
+A model that predicts zero bead response has a relative residual of 100%.
+Values above 100% mean that the model has a larger complex error than predicting zero.
+
 8. Calculate boost and diagnostic fields
 ----------------------------------------
 
