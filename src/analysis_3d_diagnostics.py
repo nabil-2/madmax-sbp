@@ -305,14 +305,16 @@ def raw_fit_figure(
     imaginary_y_label=r"Im $\Gamma$",
     thread_label_template="T{thread_index}",
     measured_label="Measured",
-    model_label="Fitted model",
+    model_label="{model_state}",
     background_label="Endpoint background",
     reference_label="Background reference",
     show_background=True,
     subtract_background=False,
+    unscaled_model=False,
 ):
-    """Plot reflection with separate shared y scales for real and imaginary panels."""
+    """Plot the complex reflection, optionally using the fitted geometry's unit-scale response."""
     k = at_frequency(result, frequency_GHz)
+    model_label = render_text(model_label, model_state="Unscaled model" if unscaled_model else "Fitted model")
     figure, axes = plt.subplots(
         4, 2, figsize=(11, 10), sharex=True, sharey="col", layout="constrained"
     )
@@ -322,7 +324,12 @@ def raw_fit_figure(
         background = result["fitted_background"][k, ids]
         offset = background if subtract_background else 0
         measured = result["observed_S22"][k, ids] - offset
-        prediction = result["predicted_S22"][k, ids] - offset
+        scaled_prediction = result["predicted_S22"][k, ids] - offset
+        prediction = scaled_prediction
+        if unscaled_model:
+            prediction = result["template_S22"][k, ids]
+            if not subtract_background:
+                prediction = prediction + background
         for column, component in enumerate((np.real, np.imag)):
             axis = axes[thread, column]
             axis.plot(
@@ -337,8 +344,11 @@ def raw_fit_figure(
                 x,
                 component(prediction),
                 color=COLOR,
-                label=render_text(model_label),
+                label=model_label,
             )
+            if unscaled_model:
+                # Include the scaled curve's extent so the copy cannot zoom in on a small template.
+                axis.update_datalim(np.column_stack((x, component(scaled_prediction))))
             if show_background:
                 axis.plot(
                     x,
@@ -361,10 +371,17 @@ def raw_fit_figure(
     for axis in axes[-1]:
         axis.set_xlabel(render_text(x_label))
     figure.suptitle(render_text(title, frequency_GHz=result["frequency_hz"][k] / 1e9))
+    stem = "raw_reflection_fit" if show_background else "raw_reflection_fit_model_only"
+    heading = "Background-subtracted reflection" if subtract_background else "Reflection before background subtraction"
+    if unscaled_model:
+        caption = ("The points show the measurement after endpoint background subtraction."
+                   if subtract_background else "Both curves include the measured endpoint background.")
+        return entry(figure, stem + "_unscaled", heading + " and unscaled model",
+                     caption + " The model uses the fitted geometry with the complex scale set to one.")
     return entry(
         figure,
-        "raw_reflection_fit" if show_background else "raw_reflection_fit_model_only",
-        "Background-subtracted reflection" if subtract_background else "Reflection before background subtraction",
+        stem,
+        heading,
         ("Measured and predicted complex reflection after subtracting the same saved endpoint background from both. The background and model are not refitted; the measured-minus-model residual is unchanged."
          if subtract_background else
          "Measured complex reflection, the complete saved prediction and the fixed affine background from exactly five valid points at each end. Open squares mark those ten reference samples. Illuminated samples and the model never enter the background estimate."

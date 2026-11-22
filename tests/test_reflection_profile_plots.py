@@ -1,16 +1,49 @@
-"""Check that polar plot copies preserve their complex inputs."""
+"""Check that reflection plot variants preserve their complex inputs."""
 
 import unittest
 
 import matplotlib.pyplot as plt
 import numpy as np
 
-from src.analysis_3d_diagnostics import scale_effect_figures
+from src.analysis_3d_diagnostics import raw_fit_figure, scale_effect_figures
 from src.analysis_3d_frequency_plots import gaussian_fit_examples
 from src.analysis_3d_plots import phase_trace
 
 
 class ReflectionProfilePlots(unittest.TestCase):
+    def test_unscaled_reflection_copy_uses_the_same_data_and_unit_scale_on_every_thread(self):
+        threads = np.tile(np.arange(4), 3)
+        positions = np.repeat([.03, -.02, 0.], 4)
+        i = np.arange(len(threads))
+        background = (2 + .1j) + (.3 - .2j) * i
+        measured = (.4 + .3j) * (i - 5)
+        template = (.2 - .5j) * (i + 1)
+        for subtract_background, scale in ((True, -2 + 3j), (False, 0j)):
+            result = dict(frequency_hz=np.array([20.825e9]), thread_index=threads,
+                          signed_line_m=positions, fitted_background=background[None],
+                          observed_S22=(background + measured)[None], template_S22=template[None],
+                          predicted_S22=(background + scale * template)[None])
+            options = dict(show_background=False, subtract_background=subtract_background)
+            fitted = raw_fit_figure(result, **options)
+            unscaled = raw_fit_figure(result, **options, unscaled_model=True)
+            self.assertNotEqual(fitted["stem"], unscaled["stem"])
+            self.assertEqual(fitted["figure"].axes[0].lines[1].get_label(), "Fitted model")
+            self.assertEqual(unscaled["figure"].axes[0].lines[1].get_label(), "Unscaled model")
+            offset = 0 if subtract_background else background
+            for item, model in ((fitted, scale * template), (unscaled, template)):
+                self.addCleanup(plt.close, item["figure"])
+                axes = item["figure"].axes
+                self.assertEqual(len(axes), 8)
+                for thread in range(4):
+                    ids = np.flatnonzero(threads == thread)
+                    ids = ids[np.argsort(positions[ids])]
+                    for axis, component in zip(axes[2*thread:2*thread+2], (np.real, np.imag)):
+                        points, curve = axis.lines
+                        np.testing.assert_array_equal(points.get_xdata(), 1000 * positions[ids])
+                        np.testing.assert_array_equal(curve.get_xdata(), points.get_xdata())
+                        np.testing.assert_allclose(points.get_ydata(), component((measured + offset)[ids]))
+                        np.testing.assert_allclose(curve.get_ydata(), component((model + offset)[ids]))
+
     def test_phase_wrap_preserves_samples_and_zero_has_undefined_phase(self):
         signal = np.exp(1j * np.deg2rad([179, -178, -90, 0, 25]))
         signal[3] = 0

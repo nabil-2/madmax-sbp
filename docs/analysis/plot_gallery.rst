@@ -11,6 +11,10 @@ the model before and after scaling.
 Use **Geometry** to choose ``var`` (fit disks and threads), ``tFix``
 (fit disks) or ``dFix`` (fit thread endpoints).
 
+With **Scale** set to **After geometry**, search for **background-subtracted
+reflection** to see the same T0–T3 measurements with both model overlays.
+The **unscaled model** uses the fitted geometry with :math:`c_\nu=1`.
+
 With **Time gate** set to **On**, search for **total reflection** to see
 the delay response, the complex frequency spectrum, and the four thread
 profiles of :math:`\Gamma` before and after gating.
