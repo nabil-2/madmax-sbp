@@ -40,7 +40,7 @@ def direction_figure(record):
     ax.set_xticks(range(len(labels)), labels, rotation=50, ha="right", rotation_mode="anchor")
     ax.set_yticks(range(3), [f"{name}\n{100*strength:.2g} %/mm" for name, strength in
                              zip(("Weakest", "Second", "Third"), spectrum[-3:][::-1])])
-    for j in (2.5, 8.5):
+    for j in ((1.5, 3.5, 5.5) if "thread" in record["profiles"] else (2.5, 8.5)):
         if j < len(labels)-1:
             ax.axvline(j, color="0.45", lw=.7)
     fig.colorbar(image, ax=ax, shrink=.86, label="Signed coefficient")
@@ -77,10 +77,17 @@ def _starts(ax, points, offset=0., transform_x=lambda x: x):
 
 
 def displacement_figure(record, kind):
-    if kind not in ("disk", "weak"):
+    if kind == "coordinate":
+        kind = "thread" if "thread" in record["profiles"] else "disk"
+    if kind not in ("disk", "thread", "weak"):
         raise ValueError("Choose the disk or weakest-combination displacement")
     points, x, y = _best(record, kind)
-    cx = record["disk2_z_mm"] if kind == "disk" else 0.
+    if kind == "thread":
+        cx, xlabel, title = record["thread2_z_mm"], "T2 midpoint z [mm]", "Thread T2 midpoint profile"
+    elif kind == "disk":
+        cx, xlabel, title = record["disk2_z_mm"], "Disk 2 reference face z [mm]", "Disk 2 profile"
+    else:
+        cx, xlabel, title = 0., "Displacement along weakest combination [mm]", "Weakest-direction profile"
     fig, ax = plt.subplots(figsize=(7, 4.3), layout="constrained")
     ax.axhline(5, color="0.55", ls=":", label="5% example tolerance")
     ax.plot(x+cx, y, ".-", lw=1.6, ms=6, color=INK, label="Lowest feasible RMS found")
@@ -96,11 +103,11 @@ def displacement_figure(record, kind):
     ticks = [v for v in (0, .5, 1, 2, 5, 10, 20, 50, 100, 200) if v < top]
     ax.set_yticks(ticks, [f"{v:g}" for v in ticks])
     ax.set_ylim(-.04, top)
-    ax.set(xlabel="Disk 2 reference face z [mm]" if kind == "disk" else "Displacement along weakest combination [mm]",
+    ax.set(xlabel=xlabel,
            ylabel="Difference from reference traces [% RMS]")
     ax.grid(alpha=.18)
     ax.legend(frameon=False, fontsize=8, loc="best")
-    return entry(fig, "degeneracy_"+kind, "Disk 2 profile" if kind == "disk" else "Weakest-direction profile",
+    return entry(fig, "degeneracy_"+kind, title,
                  f"The dashed vertical line marks the fitted reference geometry. At each x value the other "
                  f"coordinates refit the simulated reference traces on T0–T3. The full linear constraints permit "
                  f"x from {cx+lo:.3f} to {cx+hi:.3f} mm. Orange vertical markers denote a sampled physical limit. "
@@ -162,7 +169,8 @@ def result_text(record):
            "among the sampled boosts within each tolerance. Values between those samples require further fits.\n\n"
            "| Allowed RMS increase [percentage points] | Accepted targets | Smallest sampled boost | Largest sampled boost |\n"
            "|---:|---:|---:|---:|\n" + "\n".join(rows))
-    for kind, name in (("disk", "disk 2 z"), ("weak", "weakest combination")):
+    coordinate = ("thread", "T2 midpoint z") if "thread" in record["profiles"] else ("disk", "disk 2 z")
+    for kind, name in (coordinate, ("weak", "weakest combination")):
         _, x, y = _best(record, kind)
         limits = []
         for tol in (1., 5.):
@@ -189,18 +197,20 @@ def comparison_figure(records):
         policy = "free_s" if record["case"].endswith("_during") else "unit_s"
         s = np.asarray(record["local"]["fit"][policy])
         axes[0].semilogy(np.arange(len(s))+1, 100*s, ".-", color=color, label=label)
-        _, x, y = _best(record, "disk")
-        axes[1].plot(x+record["disk2_z_mm"], y, ".-", color=color)
+        thread = "thread" in record["profiles"]
+        _, x, y = _best(record, "thread" if thread else "disk")
+        axes[1].plot(x+record["thread2_z_mm" if thread else "disk2_z_mm"], y, ".-", color=color)
         _, x, y = _best(record, "boost")
         axes[2].plot(x, y-min(y.min(), 100*record["saved_rms"]), ".-", color=color)
     axes[0].set(xlabel="Combination rank", ylabel="Trace change [%/mm]", title="Local sensitivity")
     axes[0].xaxis.set_major_locator(MaxNLocator(6, integer=True))
     axes[0].legend(frameon=False, fontsize=8)
-    axes[1].set(xlabel="Disk 2 z [mm]", ylabel="Reference trace difference [%]", title="Finite disk displacement")
+    axes[1].set(xlabel="T2 midpoint z [mm]" if thread else "Disk 2 z [mm]",
+                ylabel="Reference trace difference [%]", title="Finite geometry displacement")
     axes[2].set(xlabel=r"Scaled $\beta^2$ at 20.825 GHz", ylabel="RMS increase [percentage points]", title="Boost profile")
     for ax in axes:
         ax.grid(alpha=.2)
     return entry(fig, "degeneracy_comparison", "Geometry and boost constraints",
-                 "Each policy uses its own fitted geometry as the reference for its local and disk displacement "
+                 "Each policy uses its own fitted geometry as the reference for its local and displacement "
                  "tests. The boost panel compares increases above each policy's lowest measured-trace RMS. "
                  "Full per-configuration results include both starting geometries and the weakest-direction scan.")

@@ -1,15 +1,17 @@
 # 3D analysis notebooks
 
-The default is **q < 0.30**. `tVar` fits both endpoint heights of every thread (17 geometry parameters in total). `tFix` holds the endpoints at their nominal positions and fits only disk positions and tilts (9 geometry parameters).
+The default is **q < 0.30**. `var` fits three disk positions, six disk tilt components and the eight thread endpoint heights (17 parameters). `tFix` holds the endpoints at their nominal positions and fits only disk positions and tilts (9 parameters). `dFix` holds all three disks at their nominal positions and tilts and fits the eight endpoint heights. All three modes use the measured surface shapes.
 
-The [plot gallery](https://nabil-2.github.io/madmax-sbp/analysis/plot_gallery.html) shows the saved figures for each configuration. Search for **magnitude and phase** to find the Gaussian fits and the bead response before and after scaling.
+The [plot gallery](https://max-display005.tail6d0c52.ts.net/analysis/plot_gallery.html) shows the saved figures for each configuration. Search for **magnitude and phase** to find the Gaussian fits and the bead response before and after scaling.
 
-| Threads | Time gate | Scale during | Scale after |
+| Geometry | Time gate | Scale during | Scale after |
 |---|---|---|---|
-| tVar | off | [Notebook](sbp_3d_scale_during_ungated_tVar.ipynb) | [Notebook](sbp_3d_scale_after_ungated_tVar.ipynb) |
-| tVar | on | [Notebook](sbp_3d_scale_during_gated_tVar.ipynb) | [Notebook](sbp_3d_scale_after_gated_tVar.ipynb) |
+| var | off | [Notebook](sbp_3d_scale_during_ungated_var.ipynb) | [Notebook](sbp_3d_scale_after_ungated_var.ipynb) |
+| var | on | [Notebook](sbp_3d_scale_during_gated_var.ipynb) | [Notebook](sbp_3d_scale_after_gated_var.ipynb) |
 | tFix | off | [Notebook](sbp_3d_scale_during_ungated_tFix.ipynb) | [Notebook](sbp_3d_scale_after_ungated_tFix.ipynb) |
 | tFix | on | [Notebook](sbp_3d_scale_during_gated_tFix.ipynb) | [Notebook](sbp_3d_scale_after_gated_tFix.ipynb) |
+| dFix | off | [Notebook](sbp_3d_scale_during_ungated_dFix.ipynb) | [Notebook](sbp_3d_scale_after_ungated_dFix.ipynb) |
+| dFix | on | [Notebook](sbp_3d_scale_during_gated_dFix.ipynb) | [Notebook](sbp_3d_scale_after_gated_dFix.ipynb) |
 
 Section 10 presents the three geometry degeneracy checks and their results. [Methods and numerical summaries](degeneracy_results/README.md)
 
@@ -17,4 +19,17 @@ Each notebook contains the full plot sequence, with editable labels. Time-gated 
 
 Ungated fits use 44 selected frequencies; gated fits use 37. The gate is 20–45 ns with 2 ns cosine edges. Each configuration has its own results and plot exports. A pending fit raises an explicit message when its notebook is executed.
 
-[Scale-policy comparison | tVar](sbp_3d_scale_comparison_tVar.ipynb) | [Scale-policy comparison | tFix](sbp_3d_scale_comparison_tFix.ipynb) | [Historical notebooks](historical/README.md)
+[Scale-policy comparison | var](sbp_3d_scale_comparison_var.ipynb) | [Scale-policy comparison | tFix](sbp_3d_scale_comparison_tFix.ipynb) | [Scale-policy comparison | dFix](sbp_3d_scale_comparison_dFix.ipynb) | [Historical notebooks](historical/README.md)
+
+## Fixed-disk results
+
+The residual below is the pooled relative RMS of the complex bead response after applying the fitted scale on the selected frequencies. The unscaled boost at 20.825 GHz is 50.65 for all four cases. Moving a thread changes where its beads sample the field and therefore can change the fitted scale. Both T2 endpoints reach the lower allowed shift of −2.00 mm in all four fits.
+
+| Time gate | Scale fit | Post-scale RMS | Scaled boost at 20.825 GHz | Peak scaled boost | Peak frequency |
+|---|---|---:|---:|---:|---:|
+| Off | During | 64.25% | 548.94 | 548.94 | 20.825 GHz |
+| Off | After | 69.81% | 893.52 | 893.52 | 20.825 GHz |
+| On | During | 58.25% | 265.74 | 285.30 | 20.855 GHz |
+| On | After | 64.63% | 430.45 | 459.25 | 20.850 GHz |
+
+[Residuals and boost for all twelve fits](../../notes/threads_fixed_comparison.md)

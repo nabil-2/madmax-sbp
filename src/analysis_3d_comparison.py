@@ -5,6 +5,7 @@ import json
 import numpy as np
 import matplotlib.pyplot as plt
 
+from .geometry_modes import saved_geometry_mode
 from .analysis_3d_plots import load, entry
 
 STYLES = {
@@ -17,8 +18,8 @@ def validate_comparison(cases):
     """Reject comparisons that change the measured samples or frequency mask."""
     reference = cases["after_geometry"]["result"]
     other = cases["profiled"]["result"]
-    if str(reference.get("thread_positions", "variable")) != str(other.get("thread_positions", "variable")):
-        raise ValueError("Scale-fit comparison has different thread-position modes")
+    if saved_geometry_mode(reference) != saved_geometry_mode(other):
+        raise ValueError("Scale-fit comparison has different geometry modes")
     for key in (
         "frequency_hz",
         "observed_S22",
@@ -53,6 +54,10 @@ def validate_comparison(cases):
     starts = [cases[stage]["manifest"]["initial_parameters"] for stage in STYLES]
     if not np.array_equal(*starts):
         raise ValueError("Scale-fit comparison has different nominal starts")
+    if saved_geometry_mode(reference) == "dFix":
+        for stage, initial in zip(STYLES, starts):
+            np.testing.assert_array_equal(cases[stage]["result"]["parameters"][:9], initial[:9])
+        np.testing.assert_allclose(reference["beta2_received_geometry_only"], other["beta2_received_geometry_only"], rtol=1e-8)
     return cases
 
 

@@ -1,5 +1,5 @@
 {
-  "case": "gated_tVar_after",
+  "case": "gated_var_after",
   "dataset": "data/3d/time_gated/quality_q0p30/scale_comparison/after_geometry",
   "selected_frequencies_GHz": [
     20.72,

@@ -25,7 +25,7 @@ treated as black boxes.
      - Scalar diffraction model with an independent measured input beam
    * - Geometry
      - Fixed, gaps, thread z, or both
-     - Disk z/slopes and two z endpoints per thread
+     - Disk z/slopes, thread endpoints along z, or both
 
 .. toctree::
    :maxdepth: 1
@@ -85,10 +85,10 @@ and annotation templates are editable in their plot cells. The notebooks are
 committed with the rendered figures; the exports and large data are not.
 
 
-The three full reports, :notebook:`sbp_3d_analysis_historical.ipynb`,
-:notebook:`sbp_3d_analysis_scale_during.ipynb` and
-:notebook:`sbp_3d_analysis_scale_after.ipynb`, use the same plots with their
-own historical, scale-during and scale-after datasets. They also show raw dB traces, the prescribed
+The :notebook:`twelve current reports <notebooks/3d_analysis/README.md>` use q < 0.30
+and cover all time-gate, scale-policy and geometry combinations with the same plot sequence and their own
+saved inputs. Earlier q < 0.20 reports and the original historical analysis are
+in :notebook:`historical <notebooks/3d_analysis/historical/README.md>`. They also show raw dB traces, the prescribed
 incident-beam profile, profile-quality selection, complex-plane fits, fitted
 backgrounds, field spectra on the sloped paths, and spatial residual maps.
 Each plot cell embeds its PNG in the saved notebook and exports PNG/PDF files;

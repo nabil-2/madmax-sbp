@@ -11,7 +11,8 @@ import numpy as np
 
 from .analysis_3d_plots import load
 from .time_gating import preprocessing_metadata
-from .analysis_3d import validate_thread_positions, NOM_Z_MM
+from .analysis_3d import NOM_Z_MM, nominal_parameters
+from .geometry_modes import geometry_mode as resolve_geometry_mode, saved_geometry_mode
 
 
 def variant_input_directory(time_gate=False, quality_threshold=0.30):
@@ -27,11 +28,11 @@ def variant_input_directory(time_gate=False, quality_threshold=0.30):
     return parent / f"quality_q0p{round(100 * quality_threshold):02d}"
 
 
-def comparison_directory(time_gate=False, quality_threshold=0.30, thread_positions="variable"):
-    """Keep fixed-thread results separate from the existing variable-thread data."""
-    mode = validate_thread_positions(thread_positions)
+def comparison_directory(time_gate=False, quality_threshold=0.30, geometry_mode=None, *, thread_positions=None):
+    """Location of a matched scale pair for the specified geometry constraints."""
+    mode = resolve_geometry_mode(geometry_mode, thread_positions)
     folder = variant_input_directory(time_gate, quality_threshold) / "scale_comparison"
-    return folder / "tFix" if mode == "fixed" else folder
+    return folder if mode == "var" else folder / mode
 
 
 @dataclass
@@ -78,20 +79,20 @@ class AnalysisReport:
         )
 
 
-def load_report(case, root=".", *, time_gate=None, quality_threshold=None, thread_positions="variable"):
+def load_report(case, root=".", *, time_gate=None, quality_threshold=None, geometry_mode=None, thread_positions=None):
     root = Path(root)
     catalog = json.loads((root / "config/analysis_3d_notebooks.json").read_text())
     if case not in catalog["cases"]:
         raise ValueError(f"Unknown 3D analysis report: {case}")
     meta = dict(catalog["cases"][case])
-    thread_positions = validate_thread_positions(thread_positions)
-    if thread_positions == "fixed" and time_gate is None and quality_threshold is None:
+    mode = resolve_geometry_mode(geometry_mode, thread_positions)
+    if mode != "var" and time_gate is None and quality_threshold is None:
         time_gate, quality_threshold = False, 0.30
     explicit = time_gate is not None or quality_threshold is not None
     if explicit:
         if case == "historical" or time_gate is None or quality_threshold is None:
             raise ValueError("Select a current scale policy, time_gate and quality_threshold together")
-        inputs = comparison_directory(time_gate, quality_threshold, thread_positions)
+        inputs = comparison_directory(time_gate, quality_threshold, mode)
         meta["data_directory"] = str(inputs / meta["scale_fit_stage"])
         gate_label = "time gate on" if time_gate else "time gate off"
         meta["label"] += f" | {gate_label} | q < {quality_threshold:.2f}"
@@ -110,28 +111,28 @@ def load_report(case, root=".", *, time_gate=None, quality_threshold=None, threa
             if (entry["scale_mode"] == case.removeprefix("scale_")
                     and entry["time_gate"] == time_gate
                     and entry["quality_threshold"] == quality_threshold
-                    and entry.get("thread_positions", "variable") == thread_positions):
+                    and saved_geometry_mode(entry) == mode):
                 meta["notebook"] = entry["notebook"]
                 break
-    tag = "tFix" if thread_positions == "fixed" else "tVar"
-    meta["label"] += " | " + tag
-    meta["thread_positions"] = thread_positions
-    if thread_positions == "fixed":
-        meta["description"] += " Disk positions and tilts are fitted; every thread endpoint is held at its nominal position."
+    meta["label"] += " | " + mode
+    meta["geometry_mode"] = mode
+    meta["thread_positions"] = "fixed" if mode == "tFix" else "variable"
+    if mode == "tFix":
+        meta["description"] += " Disk positions and tilts are fitted with all thread endpoints at nominal z."
+    if mode == "dFix":
+        meta["description"] += " The disks retain their nominal positions and tilts. The fit varies the eight thread endpoint z positions."
     folder = root / meta["data_directory"]
     if explicit and not (folder / "run_manifest.json").is_file():
-        raise FileNotFoundError(
-            f"This analysis combination is not finished yet: {folder}. "
-            "No other dataset will be substituted. "
-            + ("See outputs/threads_fixed/jobs.json." if thread_positions == "fixed"
-               else "See outputs/3d_variants/jobs.json.")
-        )
+        raise FileNotFoundError(f"No completed analysis for this combination at {folder}")
     a = load(folder / "disk_tilts_threads.npz")
-    if str(a.get("thread_positions", "variable")) != thread_positions:
-        raise ValueError("Report dataset has the wrong thread-position mode")
-    if thread_positions == "fixed":
+    geometry = json.loads((folder / "disk_tilts_threads.json").read_text())
+    if saved_geometry_mode(a) != mode:
+        raise ValueError("Report dataset has the wrong geometry mode")
+    if mode == "tFix":
         np.testing.assert_array_equal(a["parameters"][9:], np.zeros(8))
         np.testing.assert_array_equal(a["thread_endpoint_z_mm"], np.repeat(NOM_Z_MM[:, None], 2, axis=1))
+    if mode == "dFix":
+        np.testing.assert_array_equal(a["parameters"][:9], nominal_parameters(geometry)[:9])
     profiles = load(folder / "measurement_inputs.npz")
     if preprocessing_metadata(a) != preprocessing_metadata(profiles):
         raise ValueError("Report result and measurement inputs use different time gating")
@@ -157,7 +158,7 @@ def load_report(case, root=".", *, time_gate=None, quality_threshold=None, threa
     return AnalysisReport(
         case, meta["label"], folder, meta, a,
         load(folder / "conditional_bands.npz"), load(folder / "field_maps.npz"),
-        json.loads((folder / "disk_tilts_threads.json").read_text()), profiles,
+        geometry, profiles,
         load(folder / "beam_prior.npz"), incident,
         load(folder / "longitudinal_field_integrals.npz"),
         load(nominal / "field_maps.npz"), load(nominal / "disk_tilts_threads.npz"),

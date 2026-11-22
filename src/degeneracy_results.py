@@ -7,7 +7,8 @@ from pathlib import Path
 import numpy as np
 
 from .analysis_3d import NAMES, fit_complex_scale
-from .degeneracy_3d import BOOST_HZ, CASE_NAMES, FD_MM, WORK, Experiment, hardware, save_json
+from .geometry_modes import geometry_mode as resolve_geometry_mode
+from .degeneracy_3d import BOOST_HZ, CASE_NAMES, FD_MM, WORK, Experiment, canonical_case, hardware, save_json
 from .receive_field import NOM_DISKS_MM
 
 RESULTS = Path("notebooks/3d_analysis/degeneracy_results")
@@ -19,12 +20,12 @@ def fit_digest(frequency, parameters, data, template):
                                                    (data, "<c16"), (template, "<c16")))).hexdigest()
 
 
-def load_result(scale_mode, time_gate, thread_positions, result, *, quality=0.30):
+def load_result(scale_mode, time_gate, geometry_mode=None, result=None, *, quality=0.30, thread_positions=None):
     if quality != .30:
         raise ValueError("The saved degeneracy scans use q < 0.30")
-    if scale_mode not in ("during", "after") or thread_positions not in ("fixed", "variable"):
+    if scale_mode not in ("during", "after"):
         raise ValueError("Unknown geometry configuration")
-    name = "_".join(("gated" if time_gate else "ungated", "tFix" if thread_positions == "fixed" else "tVar", scale_mode))
+    name = "_".join(("gated" if time_gate else "ungated", resolve_geometry_mode(geometry_mode, thread_positions), scale_mode))
     record = json.loads((RESULTS/f"{name}.json").read_text())
     mask = result["eligible"]
     digest = fit_digest(result["frequency_hz"][mask], result["parameters"],
@@ -35,14 +36,15 @@ def load_result(scale_mode, time_gate, thread_positions, result, *, quality=0.30
 
 
 def read_starts(e):
-    plan = json.loads((WORK/"profiles.json").read_text())
-    kinds = {"disk": {}, "weak": {}, "boost": {}}
+    path = e.out / "profile_plan.json"
+    plan = json.loads((path if path.is_file() else WORK/"profiles.json").read_text())
+    kinds = {e.coordinate_profile: {}, "weak": {}, "boost": {}}
     for _, name, kind, index, seed in plan:
-        if name != e.name:
+        if canonical_case(name) != e.name:
             continue
         raw = json.loads((e.out/f"{kind}_{index}_{seed}.json").read_text())
-        if (raw["signature"], raw["case"], raw["kind"], raw["index"], raw["start"]) != (
-                e.signature, name, kind, int(index), seed):
+        if (raw["signature"], canonical_case(raw["case"]), raw["kind"], raw["index"], raw["start"]) != (
+                e.signature, e.name, kind, int(index), seed):
             raise ValueError("Profile result disagrees with its input or task")
         entries = kinds[kind].setdefault(int(index), [])
         if entries and abs(entries[0]["target"]-raw["target"]) > 1e-7:
@@ -95,9 +97,9 @@ def verify_case(e):
     kinds = read_starts(e)
     A, b = geometry_inequalities(e)
     with np.load(e.out/"local_fit.npz") as a:
-        weak = a["free_v" if e.profiled else "unit_v"][-1]
+        rows = {}
         for kind, points in kinds.items():
-            _, _, targets = profile_definition(e, kind, a, A, b)
+            rows[kind], _, targets = profile_definition(e, kind, a, A, b)
             np.testing.assert_allclose([points[i][0]["target"] for i in sorted(points)], targets, atol=1e-7)
     anchors = []
     for label, geometry in (("saved", e.fit), ("paired", e.peer)):
@@ -124,7 +126,7 @@ def verify_case(e):
             measured = e.y if kind == "boost" else e.reference
             rms = trace_rms(e, t, measured)
             beta = e.scaled_boost(t, b)
-            coordinate = {"boost": beta, "disk": u[1]-e.fit[1], "weak": weak @ (u-e.fit)}[kind]
+            coordinate = beta if kind == "boost" else rows[kind] @ (u-e.fit)
             np.testing.assert_allclose(rms, best["rms"], rtol=2e-6, atol=2e-7)
             np.testing.assert_allclose(beta, best["scaled_boost"], rtol=3e-6, atol=1e-7)
             np.testing.assert_allclose(coordinate, target, rtol=2.1e-4 if kind == "boost" else 0, atol=2e-6)
@@ -145,10 +147,11 @@ def collect(e):
         raw_parameters = a["parameters"]
     output = dict(case=e.name, dataset=str(e.folder), selected_frequencies_GHz=(e.f/1e9).tolist(),
                   positions=e.y.shape[1], fit_digest=fit_digest(e.f, raw_parameters, e.y, e.reference),
-                  parameter_names=NAMES[:e.n], mm_per_parameter_unit=e.units.tolist(),
+                  parameter_names=[NAMES[i] for i in e.indices], mm_per_parameter_unit=e.units.tolist(),
                   fd_step_mm=FD_MM, frequency_GHz=BOOST_HZ/1e9, fit_boost=e.fit_boost,
-                  saved_rms=e.fit_rms, fit_parameters=raw_parameters[:e.n].tolist(),
-                  disk2_z_mm=float(NOM_DISKS_MM[1]+e.fit[1]), local={}, profiles={},
+                  saved_rms=e.fit_rms, fit_parameters=raw_parameters[e.indices].tolist(),
+                  disk2_z_mm=float(NOM_DISKS_MM[1]+raw_parameters[1]),
+                  thread2_z_mm=float(e.geometry["thread_midpoint_z_mm"][2]), local={}, profiles={},
                   verification_device=verified["device"], verification_job=verified["job"],
                   starts_digest=verified["starts_digest"], anchors=verified["anchors"],
                   sensitivity_replay=verified["sensitivities"])
@@ -185,7 +188,7 @@ def collect(e):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["verify", "collect"])
-    parser.add_argument("case", choices=CASE_NAMES)
+    parser.add_argument("case", type=canonical_case, choices=CASE_NAMES)
     args = parser.parse_args()
     e = Experiment(args.case)
     if args.action == "verify":

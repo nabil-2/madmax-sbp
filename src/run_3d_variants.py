@@ -87,10 +87,11 @@ def hardware():
                 slurm_job=os.environ.get("SLURM_JOB_ID"))
 
 
-def open_problem(case):
+def open_problem(case, geometry=None):
     data = Path(case["data_directory"])
     problem = EndpointFitProblem(data / "bank_fit", data / "measurement_inputs.npz", data / "beam_prior.npz",
-                                 thread_positions=case.get("thread_positions", "variable"))
+                                 geometry_mode=case.get("geometry_mode"), thread_positions=case.get("thread_positions"),
+                                 nominal_geometry=geometry)
     assert problem.profile_quality_threshold == case["quality_threshold"]
     assert problem.preprocessing_metadata["time_gate_enabled"] == case["time_gate"]
     if len(problem.f) != int(problem.eligible.sum()):
@@ -99,7 +100,7 @@ def open_problem(case):
 
 
 def screen(case, plan):
-    problem = open_problem(case)
+    problem = open_problem(case, plan["geometry"])
     info = hardware()
     initial = nominal_parameters(plan["geometry"])
     began = time.perf_counter()
@@ -112,7 +113,7 @@ def screen(case, plan):
 
 
 def fit(case, plan, index):
-    problem = open_problem(case)
+    problem = open_problem(case, plan["geometry"])
     info = hardware()
     output = Path(case["output_directory"])
     initial = nominal_parameters(plan["geometry"])
@@ -145,6 +146,7 @@ def fit(case, plan, index):
                   fit_frequency_count=len(problem.f), input_fingerprints=fingerprints,
                   source_sha256=plan["source_sha256"], feasible=problem.feasible(result.x),
                   preprocessing=problem.preprocessing_metadata)
+    record["geometry_mode"] = problem.geometry_mode
     record["thread_positions"] = problem.thread_positions
     record["endpoint_adjustment_bound_mm"] = problem.endpoint_bound
     write_json(output / "complete.json", record)

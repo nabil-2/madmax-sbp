@@ -50,5 +50,5 @@ From the repository root:
    python -m sphinx -n -W --keep-going -b html docs docs/_build/html
    python -m http.server --directory docs/_build/html 8000
 
-Open ``http://localhost:8000``. GitHub Actions builds the same sources and
-publishes them to `GitHub Pages <https://nabil-2.github.io/madmax-sbp/>`_.
+Open ``http://localhost:8000`` for the local build. Collaborators can also
+open the `documentation on Tailscale <https://max-display005.tail6d0c52.ts.net/>`_.

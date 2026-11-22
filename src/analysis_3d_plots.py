@@ -668,6 +668,10 @@ def geometry_figures(
     # Match EndpointFitProblem.bounds; saved run settings take precedence.
     disk_bounds = np.asarray(record.get("disk_shift_bounds_mm", [(-2, 2), (-4, 4), (-6, 6)]), float)
     tilt_bound = float(record.get("fit_details", {}).get("disk_tilt_bound_mrad", 5.0))
+    disks_fixed = record.get("geometry_mode") == "dFix"
+    if disks_fixed:
+        disk_bounds = np.column_stack([disk_shifts_mm(faces)] * 2)
+        search_range_label = "Fixed at nominal"
     adjustment_axes[0].hlines(x, disk_bounds[:, 0], disk_bounds[:, 1],
                               color=GREY, lw=0.8, ls=":", label=search_range_label)
     for edge in disk_bounds.T:
@@ -695,12 +699,13 @@ def geometry_figures(
         (0, -0.17, slope_x_label, COLOR),
         (1, 0.17, slope_y_label, "#DDAA33"),
     ):
-        adjustment_axes[1].vlines(x+offset, -tilt_bound, tilt_bound,
+        lower, upper = (slopes[:, col], slopes[:, col]) if disks_fixed else (-tilt_bound, tilt_bound)
+        adjustment_axes[1].vlines(x+offset, lower, upper,
                                   color=GREY, lw=0.8, ls=":",
                                   label=search_range_label if col == 0 else None)
-        adjustment_axes[1].hlines([-tilt_bound]*3, x+offset-0.13, x+offset+0.13,
+        adjustment_axes[1].hlines(np.broadcast_to(lower, 3), x+offset-0.13, x+offset+0.13,
                                   color=GREY, lw=0.8, ls=":")
-        adjustment_axes[1].hlines([tilt_bound]*3, x+offset-0.13, x+offset+0.13,
+        adjustment_axes[1].hlines(np.broadcast_to(upper, 3), x+offset-0.13, x+offset+0.13,
                                   color=GREY, lw=0.8, ls=":")
         slope_bars = adjustment_axes[1].bar(
             x + offset, slopes[:, col], width=0.32, color=color, label=label
@@ -717,8 +722,11 @@ def geometry_figures(
         ylabel=disk_slope_y_label,
         title=disk_slopes_title,
     )
-    adjustment_axes[1].set_ylim(min(-tilt_bound, slopes.min())-0.7,
-                                max(tilt_bound, slopes.max())+0.7)
+    if not disks_fixed:
+        adjustment_axes[1].set_ylim(min(-tilt_bound, slopes.min())-0.7,
+                                    max(tilt_bound, slopes.max())+0.7)
+    else:
+        adjustment_axes[1].margins(y=.25)
     adjustment_axes[1].legend(fontsize=7.8, loc="upper center",
                               bbox_to_anchor=(0.5, -0.16), ncol=3, frameon=False)
     adjustment_axes[0].axvline(0, color=GREY, lw=0.6)
@@ -729,7 +737,8 @@ def geometry_figures(
         adjustments = entry(
             fig,
             "disk_shifts_and_slopes",
-            "Fitted disk shifts and surface slopes",
+            "Nominal disk shifts and surface slopes" if disks_fixed else "Fitted disk shifts and surface slopes",
+            "All three disk positions and the two rigid slopes of each disk are fixed at their nominal values." if disks_fixed else
             "Left: fitted near-face reference-plane shift from the nominal position. Right: fitted rigid dz/dx and dz/dy in mrad. Dotted capped lines show coordinate search bounds, not uncertainties; gap and bead-clearance constraints further restrict their combinations. Both faces share this fitted rigid tilt, with their separate measured shapes added.",
         )
     else:

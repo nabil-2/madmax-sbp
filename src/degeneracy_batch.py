@@ -11,27 +11,35 @@ import sys
 import traceback
 
 import numpy as np
-from .degeneracy_3d import CASE_NAMES, Experiment, WORK, save_json
+from .degeneracy_3d import CASE_NAMES, Experiment, WORK, canonical_case, save_json
 
 
-def make_plan(path, local):
+def make_plan(path, local, cases=CASE_NAMES):
     if local:
-        tasks = [["local", case, ref] for ref in ("fit", "nominal") for case in CASE_NAMES]
+        tasks = [["local", case, ref] for ref in ("fit", "nominal") for case in cases]
     else:
         from .degeneracy_profiles import geometry_inequalities, profile_definition
         tasks = []
-        for case in CASE_NAMES:
+        for case in cases:
             e = Experiment(case).open()
             A, b = geometry_inequalities(e)
             with np.load(e.out/"local_fit.npz") as archive:
                 assert str(archive["signature"]) == e.signature
-                for kind in ("disk", "weak", "boost"):
+                for kind in (e.coordinate_profile, "weak", "boost"):
                     _, _, targets = profile_definition(e, kind, archive, A, b)
                     for i in range(len(targets)):
                         for start in ("fit", "peer"):
                             tasks.append(["profile", case, kind, str(i), start])
     save_json(path, tasks)
+    if not local:
+        for case in cases:
+            save_json(WORK / case / "profile_plan.json", [t for t in tasks if t[1] == case])
     print(len(tasks), "tasks", flush=True)
+
+
+def read_tasks(path):
+    return [[action, canonical_case(case), *args]
+            for action, case, *args in json.loads(Path(path).read_text())]
 
 
 def result_path(task):
@@ -49,7 +57,7 @@ def remaining_plan(source, output):
     """Build a direct array after an interrupted pool, including unfinished optimizations."""
     signatures = {}
     pending = []
-    for task in json.loads(Path(source).read_text()):
+    for task in read_tasks(source):
         action, case, *args = task
         if action != "profile":
             raise ValueError("Use the original finite profile plan")
@@ -105,7 +113,7 @@ def run_case(tasks, case):
 
 
 def dispatch(plan, lanes, pool):
-    tasks = json.loads(Path(plan).read_text())
+    tasks = read_tasks(plan)
     elem = int(os.environ.get("SLURM_ARRAY_TASK_ID", "0"))
     visible = os.environ.get("CUDA_VISIBLE_DEVICES")
     devices = visible.split(",") if visible else list(map(str, range(lanes)))
@@ -114,8 +122,9 @@ def dispatch(plan, lanes, pool):
     if pool:
         def run(device):
             env = dict(os.environ, CUDA_VISIBLE_DEVICES=devices[device])
-            first = (elem*lanes+device) % len(CASE_NAMES)
-            for name in CASE_NAMES[first:] + CASE_NAMES[:first]:
+            cases = list(dict.fromkeys(task[1] for task in tasks))
+            first = (elem*lanes+device) % len(cases)
+            for name in cases[first:] + cases[:first]:
                 with np.load(WORK/name/"local_fit.npz") as sensitivity:
                     signature = sensitivity["signature"].item()
                 if any(t[1] == name and not finished(result_path(t), signature) for t in tasks):
@@ -139,6 +148,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("plan")
     parser.add_argument("--lanes", type=int, default=1)
+    parser.add_argument("--cases", nargs="+", type=canonical_case, choices=CASE_NAMES, default=CASE_NAMES)
     actions = parser.add_mutually_exclusive_group()
     actions.add_argument("--write-locals", action="store_true")
     actions.add_argument("--write-profiles", action="store_true")
@@ -146,16 +156,16 @@ def main():
     actions.add_argument("--remaining-from", metavar="PROFILE_PLAN",
                          help="write a direct retry array after all previous workers exit")
     actions.add_argument("--pool", action="store_true")
-    actions.add_argument("--worker-case", choices=CASE_NAMES)
+    actions.add_argument("--worker-case", type=canonical_case, choices=CASE_NAMES)
     args = parser.parse_args()
     if args.remaining_from:
         remaining_plan(args.remaining_from, args.plan)
     elif args.write_verification:
-        save_json(args.plan, [["verify", case] for case in CASE_NAMES])
+        save_json(args.plan, [["verify", case] for case in args.cases])
     elif args.write_locals or args.write_profiles:
-        make_plan(args.plan, args.write_locals)
+        make_plan(args.plan, args.write_locals, args.cases)
     elif args.worker_case:
-        run_case(json.loads(Path(args.plan).read_text()), args.worker_case)
+        run_case(read_tasks(args.plan), args.worker_case)
     else:
         dispatch(args.plan, args.lanes, args.pool)
 

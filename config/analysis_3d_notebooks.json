@@ -2,7 +2,7 @@
   "cases": {
     "historical": {
       "label": "Historical analysis",
-      "notebook": "notebooks/3d_analysis/historical/sbp_3d_analysis_historical_tVar.ipynb",
+      "notebook": "notebooks/3d_analysis/historical/sbp_3d_analysis_historical_var.ipynb",
       "data_directory": "data/3d/scale_comparison/historical",
       "scale_fit_stage": "profiled",
       "description": "Archived historical best of three starts: 324 retained samples, 35 selected frequencies, the six-profile incident beam, and the original propagation/field-readout implementation. Historical geometry and boost are preserved.",
@@ -27,141 +27,173 @@
     },
     "scale_during": {
       "label": "Scale fitted during geometry",
-      "notebook": "sbp_3d_analysis_scale_during.ipynb",
-      "data_directory": "data/3d/scale_comparison/profiled",
+      "notebook": "notebooks/3d_analysis/sbp_3d_scale_during_ungated_var.ipynb",
+      "data_directory": "data/3d/quality_q0p30/scale_comparison/profiled",
       "scale_fit_stage": "profiled",
-      "description": "Current native Julia physics, 330 samples, 23 selected frequencies, and the z=100 mm raw-beam fit. The common complex scale is fitted at each trial geometry. Geometry is selected from the nominal fit and two nominal-derived restarts. Surface registration corrected to zero-based origin (200,200); all three starts refitted.",
+      "description": "Current native Julia physics, all 330 samples, and 44 frequencies selected with q < 0.30 on T1–T3. The same raw-S31 input beam, corrected surface registration and geometry bounds are retained. The common complex scale is fitted at every trial geometry. The nominal fit and two nominal-derived restarts determine the lowest converged objective. The q < 0.20 result remains in data/3d/scale_comparison/profiled.",
       "beam_description": "Gaussian fitted to raw S31 at scan z=100 mm, centred on the disk axis, flat phase, normalized to 1 W over the whole plane.",
       "source_sha256": {
         "beam_prior.npz": "0e338cad98cd1b722a54a2273f4e6d4a4fb4a79bcfd4c8d2e4122d075af92f77",
-        "conditional_bands.npz": "78053a86beb63ded9092917ace9e79f671b52c23ebde214f15bace9e0711af38",
-        "disk_tilts_threads.npz": "58c698059a0c0115613518e42dc2fa33c656f7acb55788f4add57c4eab0cee63",
-        "field_maps.npz": "e69ce028e831f44d786929dfd6d740b09e5a542cb59e2f3d058158591ed9a56d",
+        "conditional_bands.npz": "9327c80f9b3f3d803db17bbd0280bd8b171d7ed745958a4e71ef98eb778d0f46",
+        "disk_tilts_threads.npz": "a38a6541ea3294abf22ae92d6075e9642fb47b41e708cf05154434d9ecadcca8",
+        "field_maps.npz": "1252e481ec7865a14383d56f8315b63922d61cadf5a2cb1963cfa776fffc0075",
         "incident_beam_profile.npz": "9bbe071b0195df3f382a50a66a79952ac7771e98179a7482af44c21450ac81ee",
-        "longitudinal_field_integrals.npz": "a8d7d498d544e24b7ff309e3b2f38a3e8ec5e01bfaf0a7ca9e8c6fa82888290f",
-        "measurement_inputs.npz": "78491818cc14b17c42c89fb2ba3b34c45fb043fe75274ca4dd27f6327532a841",
-        "disk_tilts_threads.json": "5b32717225dac3d571d9193d81d1d4aabdd72e7f27cd7568cb9fe9e1671bcd92",
-        "nominal_geometry/disk_tilts_threads.json": "c86622b0df63bad040ffadfae31a3156564f0000ebd49beed8cacd5d3a7ebe51",
-        "nominal_geometry/disk_tilts_threads.npz": "9a7b6ebfea5eef78012b06f8a61f2bd03027317e5ecffa7102d55b0b71fe066a",
+        "longitudinal_field_integrals.npz": "3692d7975fb376af7f65d0f72a7d3fc1068e5764b98257f2b7f8af07894b738b",
+        "measurement_inputs.npz": "34b8d9d7d4878ea92c286ca718558201c3264547a9db0cfb0ffed6648b22e68e",
+        "disk_tilts_threads.json": "62b431a3dc19ce166ec28bba43b494ed01f7f73f1add71aea6d4b68d0f84a448",
+        "nominal_geometry/disk_tilts_threads.json": "8cb41a829de58af85050d812f0463c8b1fd6fc19a3097465957daf69d660e5a1",
+        "nominal_geometry/disk_tilts_threads.npz": "eb232c1cf2df7fad837327db0e00dfeb29d1826c0d54add2828c638f6cf873b5",
         "nominal_geometry/field_maps.json": "891168334c8bc71c7c8ec961d98098d083f71fe88365acfcd89de89ce5548bf5",
         "nominal_geometry/field_maps.npz": "c2cd9eef022346ec988e9fcb1e2469a2dd3c1f873179986935ee708183caea5c"
       },
       "surface_map_axis_index_zero_based": [
         200,
         200
-      ]
+      ],
+      "previous_result_directory": "data/3d/scale_comparison/profiled",
+      "profile_quality_threshold": 0.3
     },
     "scale_after": {
       "label": "Scale fitted after geometry",
-      "notebook": "sbp_3d_analysis_scale_after.ipynb",
-      "data_directory": "data/3d/scale_comparison/after_geometry",
+      "notebook": "notebooks/3d_analysis/sbp_3d_scale_after_ungated_var.ipynb",
+      "data_directory": "data/3d/quality_q0p30/scale_comparison/after_geometry",
       "scale_fit_stage": "after_geometry",
-      "description": "Current native Julia physics, 330 samples, 23 selected frequencies, and the z=100 mm raw-beam fit. Geometry is fitted with c\u03bd=1; the complex scale is fitted afterwards. Geometry is selected from the nominal fit and two nominal-derived restarts. Surface registration corrected to zero-based origin (200,200); all three starts refitted.",
+      "description": "Current native Julia physics, all 330 samples, and 44 frequencies selected with q < 0.30 on T1–T3. Geometry is fitted with cν=1, then the common complex scale is fitted at the final geometry. The beam, measured surfaces, constraints and nominal-derived three-start search match the q < 0.30 scale-during run. The q < 0.20 result remains in data/3d/scale_comparison/after_geometry.",
       "beam_description": "Gaussian fitted to raw S31 at scan z=100 mm, centred on the disk axis, flat phase, normalized to 1 W over the whole plane.",
       "source_sha256": {
         "beam_prior.npz": "0e338cad98cd1b722a54a2273f4e6d4a4fb4a79bcfd4c8d2e4122d075af92f77",
-        "conditional_bands.npz": "704409c0687bb003d9efa429d1b9f64b61a86fc265cd9d16b2670c95a3b562e6",
-        "disk_tilts_threads.npz": "59bbbf81b7847a29d771f38c4175b7166479aea05dec0569f5ad693ab229e339",
-        "field_maps.npz": "4ad18bdb7cfa5538a764e6a5a7792c4f0c262114425e5ebc6a1d5381464ab204",
+        "conditional_bands.npz": "0c55372bd0662a5e48f5175b1e96e3c8acaaea4c7c94809666a518dd4e99ec23",
+        "disk_tilts_threads.npz": "3534742b844750fcac5345b191ccc298630784b8cede9cd584c2a5a260a1ca21",
+        "field_maps.npz": "1ce5a693deba57076842e5cfc5e74abbc899e7a8912d249cbe5930b874b0a976",
         "incident_beam_profile.npz": "9bbe071b0195df3f382a50a66a79952ac7771e98179a7482af44c21450ac81ee",
-        "longitudinal_field_integrals.npz": "1d8a91bfc98fee584959d47815479ce71370a5e4f127e63b5f22086677464a1e",
-        "measurement_inputs.npz": "78491818cc14b17c42c89fb2ba3b34c45fb043fe75274ca4dd27f6327532a841",
-        "disk_tilts_threads.json": "acae4fcffd00e2807f50469c5c829b66461f924cc883bdf96aaabe9167ed6d57",
-        "nominal_geometry/disk_tilts_threads.json": "c86622b0df63bad040ffadfae31a3156564f0000ebd49beed8cacd5d3a7ebe51",
-        "nominal_geometry/disk_tilts_threads.npz": "9a7b6ebfea5eef78012b06f8a61f2bd03027317e5ecffa7102d55b0b71fe066a",
+        "longitudinal_field_integrals.npz": "ede71e5c9161fdb735705665261caf517e14692e0eabeb8e2ebcebf511ff0c9b",
+        "measurement_inputs.npz": "34b8d9d7d4878ea92c286ca718558201c3264547a9db0cfb0ffed6648b22e68e",
+        "disk_tilts_threads.json": "9c5e5e40bcbf4b5d58eae987ff109f871610da9ec004f620f9cbef398a82e3a8",
+        "nominal_geometry/disk_tilts_threads.json": "8cb41a829de58af85050d812f0463c8b1fd6fc19a3097465957daf69d660e5a1",
+        "nominal_geometry/disk_tilts_threads.npz": "eb232c1cf2df7fad837327db0e00dfeb29d1826c0d54add2828c638f6cf873b5",
         "nominal_geometry/field_maps.json": "891168334c8bc71c7c8ec961d98098d083f71fe88365acfcd89de89ce5548bf5",
         "nominal_geometry/field_maps.npz": "c2cd9eef022346ec988e9fcb1e2469a2dd3c1f873179986935ee708183caea5c"
       },
       "surface_map_axis_index_zero_based": [
         200,
         200
-      ]
+      ],
+      "previous_result_directory": "data/3d/scale_comparison/after_geometry",
+      "profile_quality_threshold": 0.3
     }
   },
   "configurations": [
     {
-      "notebook": "notebooks/3d_analysis/historical/sbp_3d_scale_during_ungated_tVar_q020.ipynb",
+      "notebook": "notebooks/3d_analysis/historical/sbp_3d_scale_during_ungated_var_q020.ipynb",
       "scale_mode": "during",
       "time_gate": false,
       "quality_threshold": 0.2,
-      "thread_positions": "variable"
+      "geometry_mode": "var"
     },
     {
-      "notebook": "notebooks/3d_analysis/historical/sbp_3d_scale_after_ungated_tVar_q020.ipynb",
+      "notebook": "notebooks/3d_analysis/historical/sbp_3d_scale_after_ungated_var_q020.ipynb",
       "scale_mode": "after",
       "time_gate": false,
       "quality_threshold": 0.2,
-      "thread_positions": "variable"
+      "geometry_mode": "var"
     },
     {
-      "notebook": "notebooks/3d_analysis/historical/sbp_3d_scale_during_gated_tVar_q020.ipynb",
+      "notebook": "notebooks/3d_analysis/historical/sbp_3d_scale_during_gated_var_q020.ipynb",
       "scale_mode": "during",
       "time_gate": true,
       "quality_threshold": 0.2,
-      "thread_positions": "variable"
+      "geometry_mode": "var"
     },
     {
-      "notebook": "notebooks/3d_analysis/historical/sbp_3d_scale_after_gated_tVar_q020.ipynb",
+      "notebook": "notebooks/3d_analysis/historical/sbp_3d_scale_after_gated_var_q020.ipynb",
       "scale_mode": "after",
       "time_gate": true,
       "quality_threshold": 0.2,
-      "thread_positions": "variable"
+      "geometry_mode": "var"
     },
     {
-      "notebook": "notebooks/3d_analysis/sbp_3d_scale_during_ungated_tVar.ipynb",
+      "notebook": "notebooks/3d_analysis/sbp_3d_scale_during_ungated_var.ipynb",
       "scale_mode": "during",
       "time_gate": false,
       "quality_threshold": 0.3,
-      "thread_positions": "variable"
+      "geometry_mode": "var"
     },
     {
-      "notebook": "notebooks/3d_analysis/sbp_3d_scale_after_ungated_tVar.ipynb",
+      "notebook": "notebooks/3d_analysis/sbp_3d_scale_after_ungated_var.ipynb",
       "scale_mode": "after",
       "time_gate": false,
       "quality_threshold": 0.3,
-      "thread_positions": "variable"
+      "geometry_mode": "var"
     },
     {
-      "notebook": "notebooks/3d_analysis/sbp_3d_scale_during_gated_tVar.ipynb",
+      "notebook": "notebooks/3d_analysis/sbp_3d_scale_during_gated_var.ipynb",
       "scale_mode": "during",
       "time_gate": true,
       "quality_threshold": 0.3,
-      "thread_positions": "variable"
+      "geometry_mode": "var"
     },
     {
-      "notebook": "notebooks/3d_analysis/sbp_3d_scale_after_gated_tVar.ipynb",
+      "notebook": "notebooks/3d_analysis/sbp_3d_scale_after_gated_var.ipynb",
       "scale_mode": "after",
       "time_gate": true,
       "quality_threshold": 0.3,
-      "thread_positions": "variable"
+      "geometry_mode": "var"
     },
     {
       "notebook": "notebooks/3d_analysis/sbp_3d_scale_during_ungated_tFix.ipynb",
       "scale_mode": "during",
       "time_gate": false,
       "quality_threshold": 0.3,
-      "thread_positions": "fixed"
+      "geometry_mode": "tFix"
     },
     {
       "notebook": "notebooks/3d_analysis/sbp_3d_scale_after_ungated_tFix.ipynb",
       "scale_mode": "after",
       "time_gate": false,
       "quality_threshold": 0.3,
-      "thread_positions": "fixed"
+      "geometry_mode": "tFix"
     },
     {
       "notebook": "notebooks/3d_analysis/sbp_3d_scale_during_gated_tFix.ipynb",
       "scale_mode": "during",
       "time_gate": true,
       "quality_threshold": 0.3,
-      "thread_positions": "fixed"
+      "geometry_mode": "tFix"
     },
     {
       "notebook": "notebooks/3d_analysis/sbp_3d_scale_after_gated_tFix.ipynb",
       "scale_mode": "after",
       "time_gate": true,
       "quality_threshold": 0.3,
-      "thread_positions": "fixed"
+      "geometry_mode": "tFix"
+    },
+    {
+      "notebook": "notebooks/3d_analysis/sbp_3d_scale_during_ungated_dFix.ipynb",
+      "scale_mode": "during",
+      "time_gate": false,
+      "quality_threshold": 0.3,
+      "geometry_mode": "dFix"
+    },
+    {
+      "notebook": "notebooks/3d_analysis/sbp_3d_scale_after_ungated_dFix.ipynb",
+      "scale_mode": "after",
+      "time_gate": false,
+      "quality_threshold": 0.3,
+      "geometry_mode": "dFix"
+    },
+    {
+      "notebook": "notebooks/3d_analysis/sbp_3d_scale_during_gated_dFix.ipynb",
+      "scale_mode": "during",
+      "time_gate": true,
+      "quality_threshold": 0.3,
+      "geometry_mode": "dFix"
+    },
+    {
+      "notebook": "notebooks/3d_analysis/sbp_3d_scale_after_gated_dFix.ipynb",
+      "scale_mode": "after",
+      "time_gate": true,
+      "quality_threshold": 0.3,
+      "geometry_mode": "dFix"
     }
   ]
 }

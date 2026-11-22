@@ -7,6 +7,41 @@ receive-coupled boost → conditional uncertainty.**
 For each trial geometry, a scalar wave model supplies the local inward and
 outward electric fields at every bead's current :math:`(x,y,z)` position.
 
+Select a saved analysis
+-----------------------
+
+The twelve current notebooks in ``notebooks/3d_analysis/`` use q < 0.30 by
+default and cover time gate, scale policy and geometry combinations. Earlier q < 0.20 reports are
+in ``historical/``. The configuration is set in the first code cell:
+
+.. code-block:: python
+
+   GEOMETRY_MODE = "var"       # "var", "tFix" or "dFix"
+   SCALE_MODE = "during"       # "during" or "after"
+   TIME_GATE = False          # True or False
+   QUALITY_THRESHOLD = 0.30    # default
+
+In ``var``, the geometry fit has 17 free parameters: three disk positions,
+six disk tilt components and eight thread endpoint heights. In ``tFix``,
+all endpoint shifts are fixed exactly to zero, leaving nine free disk
+parameters. In ``dFix``, all three disks retain their nominal positions and
+rigid tilts, together with their measured surface shapes. Only the eight
+thread endpoint positions along :math:`z` vary. All three cases use the same
+measurement inputs, backgrounds, incident beam and clearance constraints.
+For ``dFix`` the unscaled boost spectrum is common to all four fits. Moving
+a thread changes where the bead samples the field, which can change the
+fitted complex scale and hence the scaled boost.
+
+The command-line option is ``--geometry-mode`` followed by ``var``,
+``tFix`` or ``dFix``. Each mode writes to a separate result folder.
+
+Rerun the notebook after changing them. Each combination loads its own
+measurement preprocessing, frequency selection, fitted geometry, boost and
+field exports. Figures are saved in separate gate/quality subfolders.
+An unfinished combination raises an explicit error; another fit is never
+substituted. The raw acquisition plots remain raw for every selection, and
+the independently measured incident beam is shared.
+
 1. Select the measurement band
 ------------------------------
 
@@ -99,7 +134,7 @@ Fitting the same endpoints is linear across bead positions, and the common
 gate is linear across frequency. The operations therefore commute on the full
 sweep. Repeating frequency selection on :math:`\Gamma^{\mathrm{gate}}`
 can change which frequencies enter the geometry fit.
-The `total-reflection plots <plot_gallery.html#config=sbp_3d_scale_during_gated_tVar&search=total+reflection>`_
+The `total-reflection plots <plot_gallery.html#config=sbp_3d_scale_during_gated_var&search=total+reflection>`_
 show the measured delay response, frequency spectrum and thread profiles
 before and after gating.
 
@@ -132,14 +167,21 @@ the one used in the physical geometry fit.
 Use bounds :math:`s_c\in[-110,110]\,\mathrm{mm}`,
 :math:`w\in[20,220]\,\mathrm{mm}` and
 :math:`\eta\in[-800,800]\,\mathrm{m}^{-2}`. Accept a converged profile fit
-if the residual RMS divided by :math:`|A|` is below 0.20 and each parameter
+if the residual RMS divided by :math:`|A|` is below the dataset's cutoff
+:math:`q_{\max}` and each parameter
 stays at least 0.1 mm from its bounds for the centre and width, or
 :math:`0.1\,\mathrm{m}^{-2}` for the phase curvature.
 
 Let :math:`\mathcal F_{\mathrm{fit}}` contain the frequencies accepted on
 all three interior threads **T1–T3**. T0 quality does not select frequencies,
 but measurements from **all four threads** enter the geometry fit at every
-selected frequency. With all 330 recorded samples retained, 23 frequencies pass this selection.
+selected frequency. The cutoff is saved with each dataset. With all 330 recorded
+samples retained and no time gate, :math:`q_{\max}=0.20` selects 23 frequencies
+and :math:`q_{\max}=0.30` selects 44. The current default is :math:`q_{\max}=0.30`;
+:math:`q_{\max}=0.20` results remain in the historical folder. The selected count is recomputed for
+gated data and shown in each report: 30 frequencies for q < 0.20 and 37 for
+q < 0.30 with the stated gate. Convergence and parameter-bound checks
+apply for either cutoff.
 
 4. Supply the independent incident beam
 ---------------------------------------
@@ -230,8 +272,11 @@ and :math:`\Delta z_{jA},\Delta z_{jB}` are its independently fitted endpoint
 shifts, giving the bead's axial position :math:`z_{ji}`.
 
 Recorded x/y stay fixed. A/B are the retained scan endpoints, not mechanical
-supports; paths are straight, without sag. There are **17** shared parameters:
-three disk shifts, six disk slopes and eight endpoint shifts.
+supports; paths are straight, without sag. In ``var`` there are **17** shared
+parameters: three disk shifts, six disk slopes and eight endpoint shifts.
+In ``tFix``, both endpoint shifts are exactly zero for every thread, leaving
+**9** fitted disk parameters. In ``dFix``, the **8** endpoint shifts vary
+with the disk positions and tilts fixed. The same bead-position formula applies.
 
 **Region propagation and interface matching.** Label the mirror, six disk
 faces and the horizontal incident-field reference plane in increasing
@@ -380,7 +425,8 @@ where the field or bead response is evaluated.
 
 Use the baseline-subtracted measurements :math:`\Delta\Gamma_{j\nu}` from
 Section 2 and simulated bead responses :math:`t_{j\nu}(g)` from Section 6.
-Here :math:`g` contains the 17 geometry parameters; each complex vector has
+Here :math:`g` contains the 17 (``var``), 9 (``tFix``) or 8 (``dFix``) fitted geometry
+parameters; each complex vector has
 one entry per measured point on thread :math:`j`. All sums over :math:`j`
 include **T0–T3**.
 

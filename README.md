@@ -2,7 +2,7 @@
 
 **SBP means spider bead pull.**
 
-[Documentation: verification, data taking and analysis](https://nabil-2.github.io/madmax-sbp/)
+[Documentation: verification, data taking and analysis](https://max-display005.tail6d0c52.ts.net/)
 describes the code and mathematical steps. Sphinx sources live in `docs/` and
 GitHub Actions publishes them to GitHub Pages. The 1D/3D booster models and the
 bead-response calculation are treated as black boxes; the bead-response page
@@ -15,10 +15,9 @@ Open [sbp_verification.ipynb](sbp_verification.ipynb) and run it from top to bot
 Measurement analysis notebooks:
 
 - [sbp_1d_analysis.ipynb](sbp_1d_analysis.ipynb): original measurement and 1D plot sequence.
-- [sbp_3d_analysis_historical.ipynb](sbp_3d_analysis_historical.ipynb): archived historical 3D analysis.
-- [sbp_3d_analysis_scale_during.ipynb](sbp_3d_analysis_scale_during.ipynb): current 3D analysis with the scale fitted during geometry optimization.
-- [sbp_3d_analysis_scale_after.ipynb](sbp_3d_analysis_scale_after.ipynb): current 3D analysis with the scale fitted after geometry optimization.
-- [Browse the plot gallery](https://nabil-2.github.io/madmax-sbp/analysis/plot_gallery.html) to compare saved notebook figures across configurations and download them as PNGs.
+- [3D analysis notebooks](notebooks/3d_analysis/README.md): the twelve default q < 0.30 gate, scale and geometry combinations, with earlier analyses in `historical/`.
+- [3D scale comparison](notebooks/3d_analysis/sbp_3d_scale_comparison_var.ipynb): compare both scaling policies with matched gate/q inputs.
+- [Browse the plot gallery](https://max-display005.tail6d0c52.ts.net/analysis/plot_gallery.html) to compare saved notebook figures across configurations and download them as PNGs.
 
 For measurement preparation and acquisition:
 
@@ -208,7 +207,7 @@ reanalysis is claimed by this quick check.
 
 ## 1D measurement analysis
 
-The [1D documentation](https://nabil-2.github.io/madmax-sbp/analysis/one_dimensional.html)
+The [1D documentation](https://max-display005.tail6d0c52.ts.net/analysis/one_dimensional.html)
 explains the SBP trace-to-integral preparation and geometry extension. It treats
 the calculations already present in the old `5_` notebook as the **existing 1D
 analysis pipeline**: a black box for amplitude fitting, field integration and
@@ -336,23 +335,19 @@ in parallel and eight Julia threads per case. Its local run manifest is
 
 ## 3D analysis with disk and thread tilts
 
-The full 3D reports use the same plot sequence with separate saved datasets:
+The [twelve current 3D notebooks](notebooks/3d_analysis/README.md) use q < 0.30
+and cover time gating on/off, scale during/after and three geometry settings.
+`var` fits disks and threads, `tFix` fits disks with fixed threads, and `dFix` fits threads with fixed disks. The q < 0.20 notebooks
+and original historical analysis are in `notebooks/3d_analysis/historical/`. Each contains
+the same full plot sequence, with labels editable in its plot cells.
 
-| Notebook | Dataset |
-|---|---|
-| [Historical](sbp_3d_analysis_historical.ipynb) | Archived best-of-three fit, 324 samples, 35 selected frequencies, historical six-profile beam and physics. |
-| [Scale during](sbp_3d_analysis_scale_during.ipynb) | Current three-start geometry search with the complex scale fitted at every trial geometry. |
-| [Scale after](sbp_3d_analysis_scale_after.ipynb) | Current three-start geometry search with unit scale during fitting and the complex scale fitted afterwards. |
+All notebooks are in `notebooks/3d_analysis/`. They retain 330 samples and use their own
+measurement preprocessing, frequency selection, geometry and field snapshots.
+Opening them does not refit the beam or geometry. Raw acquisition plots remain
+raw. PNG/PDF exports have separate gate/q subfolders under `plots/3d/`.
+Dataset entry points are in `config/analysis_3d_notebooks.json`.
 
-Both current cases retain 330 samples and select 23 frequencies. The original
-`sbp_3d_analysis.ipynb` has been renamed to the historical report. All three
-embed their rendered plots and read their own input/geometry/field snapshots;
-opening them does not refit the beam or geometry. Raw measurement views are
-shared because the underlying acquisition is the same. Each report exports to
-its own `plots/3d/analysis_CASE/` directory. Dataset paths and provenance are in
-`config/analysis_3d_notebooks.json`.
-
-[The scale-fit comparison notebook](sbp_3d_scale_comparison.ipynb) overlays both
+[The scale-fit comparison notebook](notebooks/3d_analysis/sbp_3d_scale_comparison_var.ipynb) overlays both
 current procedures, with matching input checks, boost curves, complex residuals,
 scales, fitted geometry, field maps and an advantages/disadvantages table.
 Its two fits use the **same nominal reference and search budget**: a nominal
@@ -368,8 +363,11 @@ editable labels in the notebook. Embedded PNG outputs also work during headless
 execution; large measurements, banks and plot exports remain excluded from Git.
 
 The likelihood uses measured **complex S22 samples directly**, at their actual
-recorded x/y and fitted z. It fits three disk shifts, two slopes per disk and two
-endpoint heights per straight thread: **17 shared geometry parameters**. Each
+recorded x/y and nominal or fitted z. `var` and `tFix` fit three disk shifts and two
+slopes per disk. `var` also fits two endpoint heights per straight thread,
+giving **17 shared geometry parameters**; `tFix` holds those eight shifts at
+zero and fits **9 disk parameters**. `dFix` fits **8 endpoint heights** with all three disks
+at their nominal positions and tilts. Each
 thread's complex linear background is fitted only to its first and last
 five valid points and held fixed. By default the geometry fit uses **cν = 1** throughout;
 only after all geometry parameters are fixed does a separate least-squares
@@ -511,9 +509,13 @@ gate must retain its response. It does not simulate the filter's action on
 intrinsic ringdown. Preserve an ungated comparison and check gate-width
 sensitivity before interpreting a gated result as a full-setup boost.
 
-The default search screens 16 common thread-offset sign combinations and 64
-Sobol proposals, projects them onto the feasible region along segments from
-nominal geometry, and refines two distinct low-loss proposals. Use `--restarts 0`
+The default `var` search screens 16 common thread-offset sign combinations and
+64 Sobol proposals. `tFix` screens the same 64 disk proposals with all thread
+shifts held at zero. `dFix` screens the 16 thread-offset sign combinations and
+64 Sobol proposals varying the eight individual endpoint heights. Each includes the
+nominal candidate, projects proposals onto the feasible region along segments
+from nominal geometry, and refines two distinct low-loss proposals alongside
+the nominal local fit. Use `--restarts 0`
 to reproduce the original single nominal-start procedure. Search settings,
 every local result and the selected start are recorded in each run manifest.
 

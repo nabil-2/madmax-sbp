@@ -1,5 +1,5 @@
 {
-  "case": "ungated_tVar_during",
+  "case": "ungated_var_during",
   "dataset": "data/3d/quality_q0p30/scale_comparison/profiled",
   "selected_frequencies_GHz": [
     20.715,

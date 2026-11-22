@@ -109,27 +109,30 @@ class IdentifiabilityTests(unittest.TestCase):
     def test_each_endpoint_changes_only_its_thread_at_its_fraction(self):
         weights = np.array([[1., 0.], [.7, .3], [0., 1.]])
         y = np.ones((2, 12), dtype=complex)
-        def solve(u):
-            z = np.concatenate([weights @ ends for ends in u[9:].reshape(4, 2)])
-            t = np.exp(1j*np.array([[1.], [2.]])*z) + u[0]
-            return t, 1.+u[0]
-        e = SimpleNamespace(n=17, y=y, f=[1., 2.], reference=y, solve=solve,
-                            bounds=np.repeat([[-2., 2.]], 17, axis=0),
-                            problem=SimpleNamespace(lines=[dict(weights=weights)]*4))
-        anchor = dict(u=np.zeros(17), t=y, dt=np.zeros((2, 12, 17), complex),
-                      db=np.zeros(17), beta=1.)
-        u = np.linspace(-.4, .4, 17)
-        for central, tolerance in ((False, 2.1e-4), (True, 2e-8)):
-            model = ProfileModel(e, False, anchor)
-            model.exact, model.central = True, central
-            if central:
-                e.solve_many = lambda trials: [e.solve(q) for q in trials]
-            dt, db = model.derivatives(u)
-            for j in range(9, 17):
-                d = np.eye(17)[j]*1e-5
-                direct = (solve(u+d)[0] - solve(u-d)[0])/(2e-5)
-                np.testing.assert_allclose(dt[..., j], direct, atol=tolerance)
-            np.testing.assert_array_equal(db[9:], 0.)
+        # Check both arrangements: fixed disks omit the first nine coordinates.
+        for disks in (0, 9):
+            n = disks + 8
+            def solve(u):
+                z = np.concatenate([weights @ ends for ends in u[disks:].reshape(4, 2)])
+                shift = u[0] if disks else 0.
+                return np.exp(1j*np.array([[1.], [2.]])*z) + shift, 1.+shift
+            e = SimpleNamespace(n=n, disk_count=disks, y=y, f=[1., 2.], reference=y, solve=solve,
+                                bounds=np.repeat([[-2., 2.]], n, axis=0),
+                                problem=SimpleNamespace(lines=[dict(weights=weights)]*4))
+            anchor = dict(u=np.zeros(n), t=y, dt=np.zeros((2, 12, n), complex),
+                          db=np.zeros(n), beta=1.)
+            u = np.linspace(-.4, .4, n)
+            for central, tolerance in ((False, 2.1e-4), (True, 2e-8)):
+                model = ProfileModel(e, False, anchor)
+                model.exact, model.central = True, central
+                if central:
+                    e.solve_many = lambda trials: [e.solve(q) for q in trials]
+                dt, db = model.derivatives(u)
+                for j in range(disks, n):
+                    d = np.eye(n)[j]*1e-5
+                    direct = (solve(u+d)[0] - solve(u-d)[0])/(2e-5)
+                    np.testing.assert_allclose(dt[..., j], direct, atol=tolerance)
+                np.testing.assert_array_equal(db[disks:], 0.)
 
     def test_finite_geometry_and_boost_refits_have_an_analytic_solution(self):
         # t = (1, 1 + x + y, 1 + y). With x fixed the best y is -x/2.

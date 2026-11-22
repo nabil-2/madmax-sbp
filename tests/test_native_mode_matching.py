@@ -144,7 +144,9 @@ class NativeJuliaTests(unittest.TestCase):
             ky_fft_per_m=2 * np.pi * np.fft.fftfreq(len(model.y), d=model.dy),
         )
         problem = EndpointFitProblem.__new__(EndpointFitProblem)
+        problem.geometry_mode = "var"
         problem.thread_positions = "variable"
+        problem._fixed_disk_solution = None
         problem.model, problem.f = model, model.f
         problem.calls = 0
         problem.fit_threads, problem.eligible = (0, 1, 2, 3), np.ones(
@@ -224,6 +226,24 @@ class NativeJuliaTests(unittest.TestCase):
             rtol=2e-9,
             atol=2e-9,
         )
+
+    def test_fixed_disks_preserve_nominal_tilts_and_exact_moving_bead_response(self):
+        problem, q = self.bead_problem()
+        moved = q.copy()
+        moved[13:15] += [0.08, -0.12]
+        expected = problem.evaluate(moved)
+        problem.geometry_mode = "dFix"
+        problem.nominal = q.copy()
+        with patch.object(problem.model, "solve_tilted", wraps=problem.model.solve_tilted) as solve:
+            original = problem.evaluate(q)
+            actual = problem.evaluate(moved)
+            self.assertEqual(solve.call_count, 1)
+        np.testing.assert_allclose(actual["template"], expected["template"], rtol=1e-10)
+        self.assertGreater(np.linalg.norm(actual["template"] - original["template"]), 0)
+        np.testing.assert_array_equal(actual["solution"]["beta_received"], original["solution"]["beta_received"])
+        moved[3] += 0.001
+        with self.assertRaisesRegex(ValueError, "nominal disk positions and slopes"):
+            problem.evaluate(moved)
 
     def test_full_grid_bead_fields_match_native_julia_on_both_sides_of_disk_edge(self):
         from src.exterior_field import GapLineEvaluator

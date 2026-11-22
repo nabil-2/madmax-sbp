@@ -44,7 +44,7 @@
       <label class="pg-collection">Collection<select id="pg-collection"></select></label>
       <label>Scale<select id="pg-scale"></select></label>
       <label>Time gate<select id="pg-gate"></select></label>
-      <label>Threads<select id="pg-threads"></select></label>
+      <label>Geometry<select id="pg-geometry"></select></label>
     </div>
     <div class="pg-source"><strong id="pg-config-label"></strong><a id="pg-notebook" target="_blank" rel="noopener">Notebook ↗</a></div>
     <p class="pg-status" role="status" aria-live="polite"></p>
@@ -88,7 +88,7 @@
   const collection = root.querySelector("#pg-collection");
   const scale = root.querySelector("#pg-scale");
   const gate = root.querySelector("#pg-gate");
-  const threads = root.querySelector("#pg-threads");
+  const geometry = root.querySelector("#pg-geometry");
   const section = root.querySelector("#pg-section");
   const search = root.querySelector("#pg-search");
   const viewer = root.querySelector("#pg-viewer");
@@ -109,7 +109,7 @@
     for (const [select, key, names] of [
       [scale, "scale", { during: "During geometry", after: "After geometry", both: "Both policies", null: "—" }],
       [gate, "gate", { true: "On", false: "Off", null: "—" }],
-      [threads, "threads", { tVar: "tVar | fitted endpoints", tFix: "tFix | nominal endpoints", null: "—" }],
+      [geometry, "geometry", { var: "var | fit disks and threads", tFix: "tFix | fit disks", dFix: "dFix | fit threads", null: "—" }],
     ]) {
       options(select, [...new Set(available.map(c => String(c[key])))].map(value => [value, names[value]]), config[key]);
     }
@@ -339,11 +339,11 @@
   });
   collection.addEventListener("change", () => {
     const available = configurations.filter(c => c.collection === collection.value);
-    setConfiguration(available.find(c => String(c.scale) === scale.value && String(c.gate) === gate.value && String(c.threads) === threads.value) || available[0]);
+    setConfiguration(available.find(c => String(c.scale) === scale.value && String(c.gate) === gate.value && String(c.geometry) === geometry.value) || available[0]);
   });
-  for (const select of [scale, gate, threads]) select.addEventListener("change", () => {
+  for (const select of [scale, gate, geometry]) select.addEventListener("change", () => {
     const config = configurations.find(c => c.collection === collection.value
-      && String(c.scale) === scale.value && String(c.gate) === gate.value && String(c.threads) === threads.value);
+      && String(c.scale) === scale.value && String(c.gate) === gate.value && String(c.geometry) === geometry.value);
     if (config) setConfiguration(config, true);
   });
   section.addEventListener("change", () => { renderGallery(); saveState(); });
@@ -361,9 +361,10 @@
     }));
     options(collection, manifest.collections.map(c => [c.id, c.label]));
     const params = new URLSearchParams(location.hash.slice(1));
-    state.selected = [...new Set((params.get("compare") || "").split(","))].filter(id => plotById.has(id)).slice(0, 4);
+    const currentId = id => (id || "").replace(/_tVar(?=_|$|:|-)/g, "_var");
+    state.selected = [...new Set((params.get("compare") || "").split(",").map(currentId))].filter(id => plotById.has(id)).slice(0, 4);
     search.value = params.get("search") || "";
-    const config = configurations.find(c => c.id === params.get("config")) || configurations[0];
+    const config = configurations.find(c => c.id === currentId(params.get("config"))) || configurations[0];
     setConfiguration(config);
     if ([...section.options].some(o => o.value === params.get("section"))) section.value = params.get("section");
     renderGallery();

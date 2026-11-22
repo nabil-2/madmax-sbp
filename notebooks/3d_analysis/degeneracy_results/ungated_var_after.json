@@ -1,5 +1,5 @@
 {
-  "case": "ungated_tVar_after",
+  "case": "ungated_var_after",
   "dataset": "data/3d/quality_q0p30/scale_comparison/after_geometry",
   "selected_frequencies_GHz": [
     20.715,

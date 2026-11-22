@@ -3,7 +3,7 @@
 from pathlib import Path
 import json
 import numpy as np
-from .analysis_3d import NOM_Z_MM, APERTURE_TREATMENT, EndpointFitProblem, save_result
+from .analysis_3d import NOM_Z_MM, APERTURE_TREATMENT, nominal_parameters, EndpointFitProblem, save_result
 from .receive_field import NOM_DISKS_MM
 from .tilted_disks import FORWARD_MODEL
 from .analysis_3d_inputs import BACKGROUND_METHOD, load_measurement
@@ -145,7 +145,7 @@ def conditional_bands(a, fit_threads, draws=1000):
 
 def nominal_midpoint_maps(
     bank, measurement_path, beam_path, geometry, folder, *, frequencies_hz,
-    thread_positions="variable",
+    thread_positions=None, geometry_mode=None,
 ):
     """Export fields at measured nominal geometry; fit no geometry parameters.
 
@@ -153,13 +153,9 @@ def nominal_midpoint_maps(
     response scale from the endpoint-background-subtracted spider data, using
     the same analytic scale fit as the fitted-geometry calculation.
     """
-    parameters = np.zeros(17)
-    parameters[:3] = np.asarray(geometry["nominal_disk_nearface_z_mm"]) - NOM_DISKS_MM
-    parameters[3:9] = np.asarray(geometry["nominal_disk_slopes_mrad"]).ravel()
-    parameters[9:] = np.repeat(
-        np.asarray(geometry["nominal_thread_z_mm"]) - NOM_Z_MM, 2
-    )
-    problem = EndpointFitProblem(bank, measurement_path, beam_path, thread_positions=thread_positions)
+    parameters = nominal_parameters(geometry)
+    problem = EndpointFitProblem(bank, measurement_path, beam_path, thread_positions=thread_positions,
+                                 geometry_mode=geometry_mode, nominal_geometry=geometry)
     if not problem.feasible(parameters):
         raise ValueError("Nominal geometry violates the disk/thread clearance constraints.")
     record, arrays = save_result(

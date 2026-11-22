@@ -2,7 +2,7 @@
 
 Two different comparisons need separating: moving the scale **after geometry** changes the objective, while the first **scale-during versus historical** comparison also changed the search history and frequency selection. At the historical fixed geometry, the current beam, native Julia propagation and direct bead-field calculation recover a scaled boost of **508.35 at 20.825 GHz**, compared with **508.01** in the saved historical analysis. At fixed geometry the current forward calculation preserves the historical boost. A broader nominal-derived search now recovers its resonance frequency; the changed data selection explains why the optimized peak need not be identical.
 
-The [rendered comparison notebook](../sbp_3d_scale_comparison.ipynb) contains the scaled and unscaled boost curves, both complex-residual definitions, common complex scales, fitted coordinates, measured/predicted complex bead responses and field maps. PNG/PDF copies are gitignored under `plots/3d/scale_comparison/`.
+The [rendered comparison notebook](../notebooks/3d_analysis/sbp_3d_scale_comparison_var.ipynb) contains the scaled and unscaled boost curves, both complex-residual definitions, common complex scales, fitted coordinates, measured/predicted complex bead responses and field maps. PNG/PDF copies are gitignored under `plots/3d/scale_comparison/`.
 
 ## Matched full analyses
 

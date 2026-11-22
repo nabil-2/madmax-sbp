@@ -1,4 +1,4 @@
-"""Geometry identifiability for the eight q < 0.30 bead-pull configurations.
+"""Geometry identifiability for the q < 0.30 bead-pull configurations.
 
 The local experiment uses simulated traces as data. The boost profile uses the
 measured complex traces and the geometry objective of the selected pipeline.
@@ -14,17 +14,22 @@ import tempfile
 
 import numpy as np
 
-from .analysis_3d import EndpointFitProblem, NAMES, fit_complex_scale
+from .analysis_3d import EndpointFitProblem, fit_complex_scale
+from .geometry_modes import FREE_PARAMETERS, GEOMETRY_MODES, saved_geometry_mode
 from .analysis_3d_reports import comparison_directory, variant_input_directory
 from .julia_physics import backend_info
 
 WORK = Path("outputs/degeneracy")
 CASE_NAMES = tuple(f"{gate}_{threads}_{scale}"
                    for gate in ("ungated", "gated")
-                   for threads in ("tVar", "tFix") for scale in ("during", "after"))
+                   for threads in GEOMETRY_MODES for scale in ("during", "after"))
 BOOST_HZ = 20.825e9
 EDGE_MM_PER_MRAD = 0.15  # radius 150 mm
 FD_MM = 0.001
+
+
+def canonical_case(name):
+    return name.replace("_tVar_", "_var_")
 
 
 def atomic_save(path, writer):
@@ -47,16 +52,21 @@ def save_json(path, record):
 
 class Experiment:
     def __init__(self, name):
+        name = canonical_case(name)
         if name not in CASE_NAMES:
             raise ValueError(f"Unknown configuration {name}")
         gate, threads, scale = name.split("_")
         self.name = name
         self.gated = gate == "gated"
         self.profiled = scale == "during"
-        self.mode = "fixed" if threads == "tFix" else "variable"
-        self.n = 9 if self.mode == "fixed" else 17
-        self.units = np.ones(self.n)
-        self.units[3:9] = EDGE_MM_PER_MRAD
+        self.mode = threads
+        self.indices = list(FREE_PARAMETERS[threads])
+        self.n = len(self.indices)
+        self.disk_count = sum(i < 9 for i in self.indices)
+        self.coordinate_profile = "thread" if threads == "dFix" else "disk"
+        units = np.ones(17)
+        units[3:9] = EDGE_MM_PER_MRAD
+        self.units = units[self.indices]
         pair = comparison_directory(self.gated, 0.30, self.mode)
         stages = ("profiled", "after_geometry") if self.profiled else ("after_geometry", "profiled")
         self.folder, peer = (pair / stage for stage in stages)
@@ -67,20 +77,24 @@ class Experiment:
             self.f = a["frequency_hz"][mask]
             self.reference = a["template_S22"][mask]
             self.y = (a["observed_S22"] - a["fitted_background"])[mask]
-            self.fit = a["parameters"][:self.n] * self.units
+            self.fit = a["parameters"][self.indices] * self.units
             self.k = int(np.flatnonzero(self.f == BOOST_HZ).item())
             self.fit_boost = float(a["beta2_conditional"][mask][self.k])
             self.fit_rms = float(np.sqrt(np.mean(a["geometry_fit_relative_residual"][mask]**2)))
-            assert str(a.get("thread_positions", "variable")) == self.mode
+            assert saved_geometry_mode(a) == self.mode
             assert str(a["scale_fit_stage"]) == stages[0]
             assert bool(a.get("time_gate_enabled", False)) == self.gated
         with np.load(peer / "disk_tilts_threads.npz") as a:
             np.testing.assert_array_equal(a["frequency_hz"][a["eligible"]], self.f)
             np.testing.assert_array_equal((a["observed_S22"]-a["fitted_background"])[a["eligible"]], self.y)
-            self.peer = a["parameters"][:self.n] * self.units
+            assert saved_geometry_mode(a) == self.mode
+            self.peer = a["parameters"][self.indices] * self.units
             self.peer_boost = float(a["beta2_conditional"][a["eligible"]][self.k])
         manifest = json.loads((self.folder / "run_manifest.json").read_text())
-        self.nominal = np.array(manifest["search"]["nominal_parameters"][:self.n]) * self.units
+        self.fixed = np.array(manifest["search"]["nominal_parameters"])
+        self.nominal = self.fixed[self.indices] * self.units
+        self.fixed[self.indices] = 0.
+        self.geometry = json.loads((self.folder / "disk_tilts_threads.json").read_text())
         self.signature = hashlib.sha256(b"".join(
             np.ascontiguousarray(a).tobytes() for a in
             (self.fit, self.peer, self.nominal, self.f, self.y, self.reference)
@@ -88,7 +102,7 @@ class Experiment:
 
     def open(self):
         p = EndpointFitProblem(self.data / "bank_fit", self.data / "measurement_inputs.npz",
-                               self.data / "beam_prior.npz", thread_positions=self.mode)
+                               self.data / "beam_prior.npz", geometry_mode=self.mode, nominal_geometry=self.geometry)
         np.testing.assert_array_equal(p.f, self.f)
         np.testing.assert_array_equal(np.concatenate([line["yp"] for line in p.lines], axis=1), self.y)
         self.problem = p
@@ -96,21 +110,22 @@ class Experiment:
         # (tilts measured as their change in z at the rim).
         rows, limits = [], []
         for constraint in p.constraints():
-            A = constraint.A[:, :self.n] / self.units
+            A = constraint.A[:, self.indices] / self.units
+            fixed_offset = constraint.A @ self.fixed
             for sign, bound in ((1., constraint.ub), (-1., constraint.lb)):
-                bound = np.broadcast_to(bound, len(A))
+                bound = np.broadcast_to(bound, len(A)) - fixed_offset
                 take = np.isfinite(bound)
                 rows.append(sign*A[take])
                 limits.append(sign*bound[take])
-        bounds = np.asarray(p.bounds())[:self.n] * self.units[:, None]
+        bounds = np.asarray(p.bounds())[self.indices] * self.units[:, None]
         self.bounds = bounds
         self.A = np.vstack([*rows, np.eye(self.n), -np.eye(self.n)])
         self.b = np.concatenate([*limits, bounds[:, 1], -bounds[:, 0]])
         return self
 
     def solve(self, u):
-        q = np.zeros(17)
-        q[:self.n] = u / self.units
+        q = self.fixed.copy()
+        q[self.indices] = u / self.units
         r = self.problem.evaluate(q, fit_scale=False)
         return r["template"], float(r["solution"]["beta_received"][self.k])
 
@@ -178,6 +193,20 @@ def local(experiment, reference):
     atomic_save(path, lambda stream: np.savez_compressed(stream, u=u, t=t, dt=dt, beta=beta,
                 db=boost_derivatives, methods=methods, **spectra,
                 signature=experiment.signature, **hardware()))
+    if reference == "fit" and experiment.mode == "dFix":
+        # A fixed stack can greatly restrict the accessible scaled boost. Retain
+        # two feasible endpoint geometries bracketing the dFix target grid.
+        from .geometry_search import nominal_candidates
+        nominal = experiment.fixed.copy()
+        nominal[experiment.indices] = experiment.nominal / experiment.units
+        candidates = nominal_candidates(experiment.problem, nominal)
+        samples = [(experiment.fit_boost, experiment.fit), (experiment.peer_boost, experiment.peer)]
+        for parameters in candidates:
+            u = parameters[experiment.indices] * experiment.units
+            samples.append((experiment.scaled_boost(*experiment.solve(u)), u))
+        samples.sort(key=lambda sample: sample[0])
+        save_json(experiment.out / "boost_bracket.json", dict(signature=experiment.signature,
+                  bounds=[dict(boost=boost, geometry=u.tolist()) for boost, u in (samples[0], samples[-1])]))
     print(f"{experiment.name} {reference} {path}", flush=True)
 
 
@@ -191,7 +220,7 @@ def hardware():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["local", "profile", "resume"])
-    parser.add_argument("case", choices=CASE_NAMES)
+    parser.add_argument("case", type=canonical_case, choices=CASE_NAMES)
     parser.add_argument("args", nargs="*")
     parser.add_argument("--gradient-gpus", type=int, default=1,
                         help="split finite-difference evaluations for one profile across this many visible GPUs")

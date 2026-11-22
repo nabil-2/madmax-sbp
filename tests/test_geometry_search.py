@@ -76,6 +76,17 @@ class NominalSearchTests(unittest.TestCase):
         )
         self.assertTrue(p.feasible(result.x))
 
+    def test_disk_fixed_search_spans_all_eight_endpoints_at_measured_tilts(self):
+        problem = TwoWellProblem()
+        nominal = np.zeros(17)
+        nominal[3:9] = np.linspace(-.04, .06, 6)
+        problem.bounds = lambda: [(v, v) for v in nominal[:9]] + [(-2., 2.)]*8
+        candidates = nominal_candidates(problem, nominal)
+        self.assertEqual(candidates.shape, (81, 17))
+        np.testing.assert_array_equal(candidates[:, :9], np.broadcast_to(nominal[:9], (81, 9)))
+        self.assertEqual(np.linalg.matrix_rank(candidates[:, 9:]), 8)
+        self.assertTrue(all(problem.feasible(q) for q in candidates))
+
     def test_zero_restarts_retains_the_original_nominal_fit(self):
         p = TwoWellProblem()
         initial = np.zeros(17)

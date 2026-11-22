@@ -382,7 +382,7 @@
   },
   "scale_fit_comparison": {
     "summary": "config/scale_fit_comparison.json",
-    "notebook": "sbp_3d_scale_comparison.ipynb",
+    "notebook": "notebooks/3d_analysis/sbp_3d_scale_comparison_var.ipynb",
     "supported_modes": [
       "after_geometry",
       "profiled"

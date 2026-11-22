@@ -45,15 +45,22 @@ def geometry_inequalities(e):
 
 def target_values(e, kind, row, limits):
     if kind == "boost":
-        return np.unique(np.r_[np.geomspace(e.fit_boost, e.peer_boost, 4),
-                               e.fit_boost * np.array([.7, .9, 1.1, 1.3])])
+        targets = np.r_[np.geomspace(e.fit_boost, e.peer_boost, 4),
+                        e.fit_boost * np.array([.7, .9, 1.1, 1.3])]
+        if e.mode == "dFix":
+            bracket = json.loads((e.out / "boost_bracket.json").read_text())
+            if bracket["signature"] != e.signature:
+                raise ValueError("Boost bracket belongs to a different fit")
+            lo, hi = (side["boost"] for side in bracket["bounds"])
+            targets = np.clip(targets, lo, hi)
+        return np.unique(targets)
     lower, upper = limits
     offsets = [0.]
     for side, reach in ((-1, -lower), (1, upper)):
         if reach > 0.002:
             end = min(1., reach)
             offsets.extend([side*end/2, side*end])
-    if kind == "disk":
+    if kind in ("disk", "thread"):
         delta = float(row @ (e.peer-e.fit))
         offsets.extend([delta/2, delta])
     return np.unique(np.round(offsets, 8))
@@ -62,8 +69,14 @@ def target_values(e, kind, row, limits):
 def profile_definition(e, kind, local, A, b):
     if kind == "boost":
         return None, None, target_values(e, kind, None, None)
-    row = (np.eye(e.n)[1] if kind == "disk" else
-           local["free_v" if e.profiled else "unit_v"][-1].copy())
+    if kind == "disk":
+        row = np.eye(e.n)[1]
+    elif kind == "thread":
+        # T2 midpoint z is the mean of its two endpoint coordinates.
+        row = np.zeros(e.n)
+        row[[e.indices.index(i) for i in (13, 14)]] = .5
+    else:
+        row = local["free_v" if e.profiled else "unit_v"][-1].copy()
     ends = []
     for sign in (1, -1):
         opt = linprog(sign*row, A_ub=A, b_ub=b, bounds=e.bounds, method="highs")
@@ -95,8 +108,9 @@ class ProfileModel:
         self.exact = False
         self.central = False
         self.exact_at_u = True
-        self.thread_weights = np.zeros((e.y.shape[1], max(0, e.n-9)))
-        if e.n > 9:
+        self.disk_count = getattr(e, "disk_count", min(9, e.n))
+        self.thread_weights = np.zeros((e.y.shape[1], e.n-self.disk_count))
+        if self.thread_weights.shape[1]:
             offset = 0
             for thread, line in enumerate(e.problem.lines):
                 w = line["weights"]
@@ -112,13 +126,14 @@ class ProfileModel:
 
     def _finite_differences(self, u, t, beta):
         h = 1e-4  # mm in every coordinate
-        steps = np.eye(self.e.n)[:9] * h
-        signs = np.where(u[:9]+h > self.e.bounds[:9, 1], -1., 1.)
+        disks = self.disk_count
+        steps = np.eye(self.e.n)[:disks] * h
+        signs = np.where(u[:disks]+h > self.e.bounds[:disks, 1], -1., 1.)
         steps *= signs[:, None]
-        if self.e.n > 9:
+        if self.thread_weights.shape[1]:
             # z=(1-w)z_A+w*z_B. A common displacement gives the derivative
             # with respect to z at all bead positions in one forward solve.
-            steps = np.vstack([steps, np.r_[np.zeros(9), np.full(self.e.n-9, h)]])
+            steps = np.vstack([steps, np.r_[np.zeros(disks), np.full(self.e.n-disks, h)]])
             signs = np.r_[signs, 1.]
         trials = list(u+steps)
         if self.central:
@@ -133,9 +148,9 @@ class ProfileModel:
             other, base_beta = values[j+len(steps)] if self.central else (t, beta)
             step = (2 if self.central else 1)*h*sign
             dt = (tt-other)/step
-            if j == 9:
-                self.dt[..., 9:] = dt[..., None]*self.thread_weights[None, ...]
-                self.db[9:] = 0.
+            if j == disks:
+                self.dt[..., disks:] = dt[..., None]*self.thread_weights[None, ...]
+                self.db[disks:] = 0.
             else:
                 self.dt[..., j] = dt
                 self.db[j] = (bb-base_beta)/step
@@ -306,8 +321,8 @@ def bracketed_boost_geometry(e, prior):
 
 
 def run_profile(e, kind, index, start, *, resume=False, bracket_boost=False):
-    if kind not in ("disk", "weak", "boost") or start not in ("fit", "peer"):
-        raise ValueError("Expected profile kind disk/weak/boost and start fit/peer")
+    if kind not in (e.coordinate_profile, "weak", "boost") or start not in ("fit", "peer"):
+        raise ValueError("Expected coordinate/weak/boost profile and start fit/peer")
     if bracket_boost and (not resume or kind != "boost"):
         raise ValueError("Boost bracketing requires a boost continuation")
     peer_name = e.name.rsplit("_", 1)[0] + ("_after" if e.profiled else "_during")

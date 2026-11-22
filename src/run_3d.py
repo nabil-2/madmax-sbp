@@ -21,13 +21,12 @@ import numpy as np
 from .analysis_3d import (
     EndpointFitProblem,
     save_result,
-    NOM_Z_MM,
     SCALE_FIT_STAGES,
     validate_scale_fit_stage,
-    validate_thread_positions,
+    nominal_parameters,
     THREAD_POSITION_MODES,
 )
-from .receive_field import NOM_DISKS_MM
+from .geometry_modes import GEOMETRY_MODES, geometry_mode as resolve_geometry_mode
 from .geometry_search import fit_geometry_search, DEFAULT_SEARCH_SEED
 from .analysis_3d_exports import (
     conditional_bands,
@@ -126,15 +125,6 @@ def digest(path):
     return value.hexdigest()
 
 
-def nominal_parameters(geometry):
-    """The defined starting point for both production fits."""
-    q = np.zeros(17)
-    q[:3] = np.asarray(geometry["nominal_disk_nearface_z_mm"]) - NOM_DISKS_MM
-    q[3:9] = np.asarray(geometry["nominal_disk_slopes_mrad"]).ravel()
-    q[9:] = np.repeat(np.asarray(geometry["nominal_thread_z_mm"]) - NOM_Z_MM, 2)
-    return q
-
-
 def input_fingerprints(data_dir="data/3d"):
     data = Path(data_dir)
     return {
@@ -171,7 +161,7 @@ def export_analysis(
     from .analysis_3d_exports import longitudinal_field_integrals
 
     stage = validate_scale_fit_stage(details["scale_fit_stage"])
-    thread_positions = validate_thread_positions(details.get("thread_positions", "variable"))
+    mode = resolve_geometry_mode(details.get("geometry_mode"), details.get("thread_positions"))
     if not details.get("success", False):
         raise ValueError("Only a converged fit can be exported")
     fingerprints = input_fingerprints(data_dir)
@@ -186,10 +176,10 @@ def export_analysis(
     )
     measurement, beam = data / "measurement_inputs.npz", data / "beam_prior.npz"
     selected = selected_problem or EndpointFitProblem(
-        data / "bank_fit", measurement, beam, thread_positions=thread_positions
+        data / "bank_fit", measurement, beam, geometry_mode=mode, nominal_geometry=geometry
     )
-    if selected.thread_positions != thread_positions:
-        raise ValueError("Selected problem and fit details have different thread-position modes")
+    if selected.geometry_mode != mode:
+        raise ValueError("Selected problem and fit details have different geometry modes")
     q = np.asarray(parameters, float)
     if not selected.feasible(q):
         raise ValueError("Completed fit violates the geometry constraints")
@@ -197,7 +187,7 @@ def export_analysis(
     _, fit_arrays = save_result(selected, q, output / "selected", details)
     final_loss = selected.loss(q, scale_fit_stage=stage)
     np.testing.assert_allclose(final_loss, details["final_loss"], rtol=1e-7, atol=1e-9)
-    dense = EndpointFitProblem(data / "bank_full401", measurement, beam, thread_positions=thread_positions)
+    dense = EndpointFitProblem(data / "bank_full401", measurement, beam, geometry_mode=mode, nominal_geometry=geometry)
     details["export_frequency_count"] = len(dense.f)
     record, arrays = save_result(dense, q, result, details)
     ix = np.searchsorted(dense.f, selected.f)
@@ -239,7 +229,7 @@ def export_analysis(
             geometry,
             result / "nominal_geometry",
             frequencies_hz=frequencies,
-            thread_positions=thread_positions,
+            geometry_mode=mode,
         )
     sections = longitudinal_field_integrals(arrays, data / "bank_fit", beam, 20.825)
     np.savez_compressed(result / "longitudinal_field_integrals.npz", **sections)
@@ -320,23 +310,24 @@ def run(
     search_samples=64,
     search_seed=DEFAULT_SEARCH_SEED,
     data_dir="data/3d",
-    thread_positions="variable",
+    thread_positions=None,
+    geometry_mode=None,
 ):
     if activate and Path(data_dir).resolve() != Path("data/3d").resolve():
         raise ValueError("Isolated inputs must keep isolated results; activation requires the root data/3d inputs")
     stage = validate_scale_fit_stage(scale_fit_stage)
-    thread_positions = validate_thread_positions(thread_positions)
+    mode = resolve_geometry_mode(geometry_mode, thread_positions)
     output = Path(output_dir)
     output.mkdir(parents=True, exist_ok=True)
     data = Path(data_dir)
     result_root = data / "scale_comparison"
-    if thread_positions == "fixed":
-        result_root /= "tFix"
+    if mode != "var":
+        result_root /= mode
     result = Path(result_dir) if result_dir else result_root / stage
     geometry = json.loads(Path("config/full_tilt_geometry.json").read_text())
     problem = EndpointFitProblem(
         data / "bank_fit", data / "measurement_inputs.npz", data / "beam_prior.npz",
-        thread_positions=thread_positions,
+        geometry_mode=mode, nominal_geometry=geometry,
     )
     initial = nominal_parameters(geometry)
     loss = lambda q: problem.loss(q, scale_fit_stage=stage)
@@ -386,7 +377,7 @@ def run(
         search=opt.search,
         scale_fit_stage=stage,
         input_fingerprints=input_fingerprints(data),
-        thread_positions=thread_positions,
+        geometry_mode=mode, thread_positions=problem.thread_positions,
         backend=backend_info(),
         fit_seconds=time.perf_counter() - began,
         node=socket.gethostname(),
@@ -422,7 +413,10 @@ def main():
         help="Single-mode output directory; default data/3d/scale_comparison/MODE",
     )
     parser.add_argument("--maxiter", type=int, default=180)
-    parser.add_argument("--thread-positions", choices=THREAD_POSITION_MODES, default="variable",
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--geometry-mode", choices=GEOMETRY_MODES,
+                       help="var fits disks and threads, tFix fits disks, dFix fits threads")
+    group.add_argument("--thread-positions", choices=THREAD_POSITION_MODES,
                         help="Fit endpoint z positions, or hold all endpoints at nominal positions")
     parser.add_argument("--data-dir", help="Input/modal-bank directory; default data/3d, or data/3d/time_gated with --time-gate")
     parser.add_argument("--quality-threshold", type=float, default=0.20,
@@ -485,8 +479,9 @@ def main():
     if measurement_path.is_file():
         gated_inputs = preprocessing_metadata(load_measurement(measurement_path))["time_gate_enabled"]
     default_output = "outputs/time_gated" if gated_inputs else "outputs/scale_comparison"
-    if args.thread_positions == "fixed":
-        default_output += "/tFix"
+    mode = resolve_geometry_mode(args.geometry_mode, args.thread_positions)
+    if mode != "var":
+        default_output += "/" + mode
     if args.both:
         # Separate workers release each mode's large CUDA workspaces before the
         # next run; neither geometry nor field results pass between optimizers.
@@ -500,8 +495,8 @@ def main():
                     stage,
                     "--data-dir",
                     args.data_dir,
-                    "--thread-positions",
-                    args.thread_positions,
+                    "--geometry-mode",
+                    mode,
                     "--output-dir",
                     str(Path(args.output_dir or default_output) / stage),
                     "--maxiter",
@@ -526,7 +521,7 @@ def main():
             search_samples=args.search_samples,
             search_seed=args.search_seed,
             data_dir=args.data_dir,
-            thread_positions=args.thread_positions,
+            geometry_mode=mode,
         )
 
 

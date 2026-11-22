@@ -10,6 +10,8 @@ import hashlib
 import json
 import re
 
+from .geometry_modes import GEOMETRY_MODES, saved_geometry_mode
+
 
 COLLECTIONS = [
     ("3d", "3D analysis | q < 0.30"),
@@ -39,29 +41,28 @@ def notebook_sources(root):
     catalog = json.loads((root / "config/analysis_3d_notebooks.json").read_text())
     sources = []
     for entry in sorted(catalog["configurations"], key=lambda c: -c["quality_threshold"]):
-        mode = entry.get("thread_positions", "variable")
-        tag = "tFix" if mode == "fixed" else "tVar"
+        tag = saved_geometry_mode(entry)
         gate = "on" if entry["time_gate"] else "off"
         q = entry["quality_threshold"]
         sources.append(dict(
             notebook=entry["notebook"],
             collection="3d" if q == .30 else "3d_archive",
-            scale=entry["scale_mode"], gate=entry["time_gate"], threads=tag, q=q,
+            scale=entry["scale_mode"], gate=entry["time_gate"], geometry=tag, q=q,
             label=f"3D | scale {entry['scale_mode']} | gate {gate} | {tag} | q < {q:.2f}",
         ))
-    for tag in ("tVar", "tFix"):
+    for tag in GEOMETRY_MODES:
         sources.append(dict(
             notebook=f"notebooks/3d_analysis/sbp_3d_scale_comparison_{tag}.ipynb",
-            collection="comparison", scale="both", gate=False, threads=tag, q=.30,
+            collection="comparison", scale="both", gate=False, geometry=tag, q=.30,
             label=f"Scale during versus after | gate off | {tag} | q < 0.30",
         ))
     for collection, notebook, label in (
         ("1d", "sbp_1d_analysis.ipynb", "1D analysis | saved notebook"),
         ("verification", "sbp_verification.ipynb", "Verification | saved notebook"),
-        ("historical", catalog["cases"]["historical"]["notebook"], "Original historical 3D | tVar"),
+        ("historical", catalog["cases"]["historical"]["notebook"], "Original historical 3D | var"),
     ):
         sources.append(dict(notebook=notebook, collection=collection, label=label,
-                            scale=None, gate=None, threads=None, q=None))
+                            scale=None, gate=None, geometry=None, q=None))
     return sources
 
 

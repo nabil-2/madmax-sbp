@@ -54,24 +54,29 @@ def nominal_candidates(problem, initial, *, samples=64, seed=DEFAULT_SEARCH_SEED
     if samples < 0:
         raise ValueError("samples must be nonnegative")
     proposals = [initial.copy()]
-    move_threads = np.any(np.ptp(np.asarray(problem.bounds()), axis=1)[9:] > 0)
+    spans = np.ptp(np.asarray(problem.bounds()), axis=1)
+    move_threads = np.any(spans[9:] > 0)
+    move_disks = np.any(spans[:9] > 0)
     if move_threads:
         for signs in product((-1.0, 1.0), repeat=4):
             q = initial.copy()
             q[9:] += np.repeat(1.8 * np.asarray(signs), 2)
             proposals.append(q)
     if samples:
-        engine = qmc.Sobol(13, scramble=True, seed=seed)
+        engine = qmc.Sobol(13 if move_disks else 8, scramble=True, seed=seed)
         u = (
             engine.random_base2(int(np.ceil(np.log2(max(1, samples)))))[:samples] * 2
             - 1
         )
         for row in u:
             q = initial.copy()
-            q[:3] += np.cumsum(1.5 * row[:3])
-            q[3:9] += 4 * row[3:9]
-            if move_threads:
-                q[9:] += np.repeat(1.8 * row[9:], 2)
+            if move_disks:
+                q[:3] += np.cumsum(1.5 * row[:3])
+                q[3:9] += 4 * row[3:9]
+                if move_threads:
+                    q[9:] += np.repeat(1.8 * row[9:], 2)
+            else:
+                q[9:] += 1.8 * row
             proposals.append(q)
     return np.asarray([feasible_on_segment(problem, initial, q) for q in proposals])
 

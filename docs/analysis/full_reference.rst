@@ -48,7 +48,7 @@ S22 with the measured curved disk faces; the spectra, field amplitudes and
 conditional bands use that fresh fit. Backgrounds are fixed from the first
 and last five valid points per thread; T0–T3 share the 150 mm signal aperture.
 
-.. Exported by sbp_3d_analysis.ipynb from
+.. Exported by notebooks/3d_analysis/historical/sbp_3d_scale_after_ungated_var_q020.ipynb from
    plots/3d/full_tilt/full_bead_comparison/fields_full_reference_20p825.png
 
 .. figure:: /_static/figures/full_reference/3d_field.png
@@ -67,7 +67,7 @@ and last five valid points per thread; T0–T3 share the 150 mm signal aperture.
    requires bead clearance.
    The full reference uses its saved 1D parameters. No geometry or scale is refitted.
 
-.. Exported by sbp_3d_analysis.ipynb from
+.. Exported by notebooks/3d_analysis/historical/sbp_3d_scale_after_ungated_var_q020.ipynb from
    plots/3d/full_tilt/full_bead_comparison/boost_full_reference.png
 
 .. figure:: /_static/figures/full_reference/3d_boost.png

@@ -12,6 +12,7 @@ from pathlib import Path
 import json
 import numpy as np
 from scipy.optimize import minimize, LinearConstraint
+from .geometry_modes import FREE_PARAMETERS, THREAD_POSITION_MODES, geometry_mode as resolve_geometry_mode
 from .receive_field import NOM_DISKS_MM, NOM_THREADS_MM
 from .tilted_disks import TiltedReceiveModel, FORWARD_MODEL
 from .exterior_field import ExteriorLineEvaluator, GapLineEvaluator
@@ -29,13 +30,23 @@ NAMES = (
 
 
 SCALE_FIT_STAGES = ("after_geometry", "profiled")
-THREAD_POSITION_MODES = ("variable", "fixed")
 
 
 def validate_thread_positions(mode):
     if mode not in THREAD_POSITION_MODES:
         raise ValueError(f"thread_positions must be one of {THREAD_POSITION_MODES}")
     return mode
+
+
+def nominal_parameters(geometry=None):
+    """Disk shifts, absolute slopes, and endpoint shifts for the measured nominal setup."""
+    if geometry is None:
+        geometry = json.loads((Path(__file__).resolve().parents[1] / "config/full_tilt_geometry.json").read_text())
+    q = np.zeros(17)
+    q[:3] = np.asarray(geometry["nominal_disk_nearface_z_mm"]) - NOM_DISKS_MM
+    q[3:9] = np.asarray(geometry["nominal_disk_slopes_mrad"]).ravel()
+    q[9:] = np.repeat(np.asarray(geometry["nominal_thread_z_mm"]) - NOM_Z_MM, 2)
+    return q
 
 
 def validate_scale_fit_stage(stage):
@@ -73,7 +84,9 @@ class EndpointFitProblem:
         tilt_bound=5.0,
         endpoint_bound=2.0,
         clearance_margin_mm=0.0,
-        thread_positions="variable",
+        thread_positions=None,
+        geometry_mode=None,
+        nominal_geometry=None,
     ):
         self.bank = Path(bank)
         data = load_measurement(measurement_path)
@@ -84,7 +97,11 @@ class EndpointFitProblem:
         self.f = self.model.f
         self.fit_threads = tuple(fit_threads)
         self.tilt_bound = tilt_bound
-        self.thread_positions = validate_thread_positions(thread_positions)
+        self.geometry_mode = resolve_geometry_mode(geometry_mode, thread_positions)
+        self.thread_positions = "fixed" if self.geometry_mode == "tFix" else "variable"
+        self.free_indices = list(FREE_PARAMETERS[self.geometry_mode])
+        self.nominal = nominal_parameters(nominal_geometry)
+        self._fixed_disk_solution = None
         self.endpoint_bound = 0.0 if self.thread_positions == "fixed" else endpoint_bound
         self.clearance_margin_mm = float(clearance_margin_mm)
         require_analysis_band(data["frequency_hz"], "3D measurement input")
@@ -236,11 +253,14 @@ class EndpointFitProblem:
         ]
 
     def bounds(self):
-        return (
+        bounds = (
             [(-2, 2), (-4, 4), (-6, 6)]
             + [(-self.tilt_bound, self.tilt_bound)] * 6
             + [(-self.endpoint_bound, self.endpoint_bound)] * 8
         )
+        if self.geometry_mode == "dFix":
+            bounds[:9] = [(value, value) for value in self.nominal[:9]]
+        return bounds
 
     def feasible(self, q, tol=1e-6):
         bounds = np.asarray(self.bounds())
@@ -267,7 +287,13 @@ class EndpointFitProblem:
         if self.thread_positions == "fixed" and np.any(q[9:] != 0):
             raise ValueError("Fixed-thread geometry requires all endpoint shifts to be exactly zero")
         m = self.model
-        sol = m.solve_tilted(NOM_DISKS_MM + q[:3], q[3:9].reshape(3, 2) * 0.001)
+        if self.geometry_mode == "dFix" and not np.array_equal(q[:9], self.nominal[:9]):
+            raise ValueError("Fixed-disk geometry requires nominal disk positions and slopes")
+        sol = self._fixed_disk_solution
+        if sol is None:
+            sol = m.solve_tilted(NOM_DISKS_MM + q[:3], q[3:9].reshape(3, 2) * 0.001)
+            if self.geometry_mode == "dFix":
+                self._fixed_disk_solution = sol
         endpoints = NOM_Z_MM[:, None] + q[9:].reshape(4, 2)
         waves = []
         templates = []
@@ -408,11 +434,12 @@ def summarize(p, q, details):
     pooled = lambda a: float(np.sqrt(np.mean(a[p.eligible] ** 2)))
     rec = dict(
         family="disk_tilts_threads",
+        geometry_mode=p.geometry_mode,
         thread_positions=p.thread_positions,
-        geometry_parameter_count=9 if p.thread_positions == "fixed" else 17,
-        fitted_parameter_order=((NAMES[:9] if p.thread_positions == "fixed" else NAMES)
+        geometry_parameter_count=len(p.free_indices),
+        fitted_parameter_order=([NAMES[i] for i in p.free_indices]
                                 if details.get("geometry_refitted", False) else []),
-        fitted_parameter_count=((9 if p.thread_positions == "fixed" else 17)
+        fitted_parameter_count=(len(p.free_indices)
                                 if details.get("geometry_refitted", False) else 0),
         parameter_order=NAMES,
         parameters=q.tolist(),
@@ -498,9 +525,10 @@ def summarize(p, q, details):
     )
     arr = dict(
         frequency_hz=p.f,
+        geometry_mode=p.geometry_mode,
         thread_positions=p.thread_positions,
-        geometry_parameter_count=9 if p.thread_positions == "fixed" else 17,
-        fitted_parameter_count=((9 if p.thread_positions == "fixed" else 17)
+        geometry_parameter_count=len(p.free_indices),
+        fitted_parameter_count=(len(p.free_indices)
                                 if details.get("geometry_refitted", False) else 0),
         reflection_preprocessing=p.preprocessing_metadata["reflection_preprocessing"],
         aperture_treatment=APERTURE_TREATMENT,
@@ -569,13 +597,11 @@ def summarize(p, q, details):
 def fit_full_tilt(problem, initial=None, *, maxiter=180, callback=None, scale_fit_stage="after_geometry"):
     """One constrained SLSQP start; use several explicit starts for a search.
 
-    The default starts from the nominal parallel geometry. A supplied 17-vector
-    uses mm for disk/endpoint shifts and mrad for disk slopes, in NAMES order.
-    Fixed threads have equal zero bounds. SciPy removes those eight coordinates
-    before SLSQP finite differences and restores zeros in the returned vector.
+    Start from the nominal geometry. Equal bounds hold the chosen coordinates
+    fixed during SLSQP. All vectors are in NAMES order, in mm and mrad.
     """
     validate_scale_fit_stage(scale_fit_stage)
-    initial = np.zeros(17) if initial is None else np.asarray(initial, dtype=float)
+    initial = problem.nominal.copy() if initial is None else np.asarray(initial, dtype=float)
     if initial.shape != (17,) or not problem.feasible(initial):
         raise ValueError("Initial geometry must be a feasible 17-vector")
     if not np.any(problem.eligible):
