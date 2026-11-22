@@ -8,6 +8,10 @@ In a 3D analysis, search for **magnitude and phase** to see the accepted
 and rejected Gaussian fits and the measured bead response compared with
 the model before and after scaling.
 
+With **Time gate** set to **On**, search for **total reflection** to see
+the delay response, the complex frequency spectrum, and the four thread
+profiles of :math:`\Gamma` before and after gating.
+
 .. raw:: html
 
    <div id="plot-gallery" aria-busy="true">

@@ -52,8 +52,18 @@ def measurement_diagnostics(run_dir, profiles):
     np.testing.assert_allclose(apply_time_gate(before, frequency, gate), after, rtol=1e-11, atol=1e-15)
     delay, window = time_gate_window(frequency, gate)
     return dict(frequency_hz=frequency, band_index=band, before=before, after=after,
+                raw_gamma=raw, gated_gamma=gated,
                 delay_ns=delay, window=window, gate=gate,
                 thread_index=thread, signed_line_m=position)
+
+
+def _traces(data, observable):
+    """Select the before/after arrays, matching math label and export suffix."""
+    if observable == "gamma":
+        return data["raw_gamma"], data["gated_gamma"], r"\Gamma", "_gamma"
+    if observable == "delta_gamma":
+        return data["before"], data["after"], r"\Delta\Gamma", ""
+    raise ValueError("Choose observable='gamma' or 'delta_gamma'")
 
 
 def _sample(data, thread, position_mm):
@@ -66,12 +76,12 @@ def _sample(data, thread, position_mm):
 
 
 def delay_figure(
-    data, *, thread=3, position_mm=0.0, dynamic_range_db=80,
+    data, *, thread=3, position_mm=0.0, dynamic_range_db=80, observable="delta_gamma",
     title="Time gating | T{thread_index} | s = {position_mm:.1f} mm",
     overview_title="Full delay period | {minimum_GHz:g}–{maximum_GHz:g} GHz source sweep",
     zoom_title="Gate region | {start_ns:g}–{stop_ns:g} ns | {taper_ns:g} ns cosine edges",
     x_label=r"Delay $\tau$ [ns]",
-    y_label=r"$20\log_{10}|\mathrm{IFFT}(\Delta\Gamma)|$ [dB]",
+    y_label=r"$20\log_{10}|\mathrm{IFFT}({symbol})|$ [dB]",
     window_y_label=r"Gate $h(\tau)$",
     before_label="Before gate", after_label="After gate", window_label="Time window",
 ):
@@ -80,11 +90,10 @@ def delay_figure(
     context.update(minimum_GHz=data["frequency_hz"][0] / 1e9,
                    maximum_GHz=data["frequency_hz"][-1] / 1e9,
                    start_ns=gate.start_ns, stop_ns=gate.stop_ns, taper_ns=gate.taper_ns)
-    response = np.fft.ifft(data["before"][index])
-    magnitude = np.abs(response)
+    ungated, gated, symbol, suffix = _traces(data, observable)
     tiny = np.finfo(float).tiny
-    before = 20 * np.log10(np.maximum(magnitude, tiny))
-    after = 20 * np.log10(np.maximum(magnitude * data["window"], tiny))
+    before = 20 * np.log10(np.maximum(np.abs(np.fft.ifft(ungated[index])), tiny))
+    after = 20 * np.log10(np.maximum(np.abs(np.fft.ifft(gated[index])), tiny))
     after[data["window"] == 0] = np.nan  # A zero response has no finite dB value.
     figure, axes = plt.subplots(2, 1, figsize=(10, 7), sharey=True, layout="constrained")
     high = float(np.max(before))
@@ -103,78 +112,83 @@ def delay_figure(
         window_axis.set(ylim=(-.03, 1.08), ylabel=render_text(window_y_label))
         window_axis.tick_params(axis="y", colors="#9A5B00")
         axis.set(xlim=limits, ylim=(high - dynamic_range_db, high + 5),
-                 xlabel=render_text(x_label), ylabel=render_text(y_label),
+                 xlabel=render_text(x_label), ylabel=render_text(y_label, symbol=symbol),
                  title=render_text(subtitle, **context))
         axis.grid(alpha=.15)
     axes[0].legend(handles=[raw_line, kept_line, window_line], loc="upper right", fontsize=8)
     figure.suptitle(render_text(title, **context))
-    return entry(figure, f"time_gate_delay_T{thread}", "Delay-domain time gate",
-                 "Absolute discrete inverse-FFT amplitudes of the full-sweep bead-dependent reflection. "
-                 "The lower panel resolves the cosine edges; the windowed response is zero outside the gate.")
+    signal = "total measured reflection" if observable == "gamma" else "bead-dependent reflection"
+    return entry(figure, f"time_gate_delay_T{thread}{suffix}", f"Delay-domain time gate | {signal}",
+                 f"Absolute inverse-FFT amplitudes of the full-sweep {signal}. "
+                 "The lower panel resolves the cosine edges of the time window.")
 
 
 def spectrum_figure(
-    data, *, thread=3, position_mm=0.0,
+    data, *, thread=3, position_mm=0.0, observable="delta_gamma",
     title="Effect of time gating | T{thread_index} | s = {position_mm:.1f} mm",
     x_label="Frequency [GHz]",
-    real_y_label=r"Re $\Delta\Gamma$", imaginary_y_label=r"Im $\Delta\Gamma$",
+    real_y_label=r"$\mathrm{Re}\,{symbol}$", imaginary_y_label=r"$\mathrm{Im}\,{symbol}$",
     before_label="Before gate", after_label="After gate",
 ):
     index, context = _sample(data, thread, position_mm)
+    ungated, gated, symbol, suffix = _traces(data, observable)
     band = data["band_index"]
     frequency = data["frequency_hz"][band] / 1e9
     figure, axes = plt.subplots(2, 1, figsize=(9, 6.5), sharex=True, sharey=True, layout="constrained")
     for axis, component, label in zip(axes, (np.real, np.imag), (real_y_label, imaginary_y_label)):
-        axis.plot(frequency, component(data["before"][index, band]), color="0.55", lw=1.2,
+        axis.plot(frequency, component(ungated[index, band]), color="0.55", lw=1.2,
                   label=render_text(before_label))
-        axis.plot(frequency, component(data["after"][index, band]), color=THREAD_COLORS[thread], lw=1.6,
+        axis.plot(frequency, component(gated[index, band]), color=THREAD_COLORS[thread], lw=1.6,
                   label=render_text(after_label))
         axis.axhline(0, color="0.8", lw=.7)
-        axis.set(xlim=(20, 22), ylabel=render_text(label))
+        axis.set(xlim=(frequency[0], frequency[-1]), ylabel=render_text(label, symbol=symbol))
         axis.grid(alpha=.15)
     axes[0].legend(fontsize=9)
     axes[-1].set_xlabel(render_text(x_label))
     figure.suptitle(render_text(title, **context))
-    return entry(figure, f"time_gate_spectrum_T{thread}", "Complex reflection before and after gating",
-                 "Real and imaginary parts of the same measured bead response, with the endpoint baseline "
-                 "subtracted before and after applying the saved gate. Both panels use the same y scale.")
+    signal = "total measured reflection" if observable == "gamma" else "baseline-subtracted bead response"
+    return entry(figure, f"time_gate_spectrum_T{thread}{suffix}", f"Complex {signal} before and after gating",
+                 f"Real and imaginary parts of the {signal} in the analysis band before and after the "
+                 "full-sweep gate. Both panels use the same y scale.")
 
 
 def thread_profiles_figure(
-    data, frequency_GHz=20.795, *, share_y=False,
+    data, frequency_GHz=20.795, *, share_y=False, observable="delta_gamma",
     title="Effect of time gating along the threads | {frequency_GHz:.3f} GHz",
-    panel_title="T{thread_index}", x_label=r"$s$ [mm]", y_label=r"$|\Delta\Gamma|$",
+    panel_title="T{thread_index}", x_label=r"$s$ [mm]", y_label=r"$|{symbol}|$",
     before_label="Before gate", after_label="After gate",
 ):
     band = data["band_index"]
     k = int(band[np.argmin(abs(data["frequency_hz"][band] - frequency_GHz * 1e9))])
     if abs(data["frequency_hz"][k] - frequency_GHz * 1e9) > 1:
         raise ValueError("Choose an acquired frequency")
+    ungated, gated, symbol, suffix = _traces(data, observable)
+    before, after = abs(ungated[:, k]), abs(gated[:, k])
     context = dict(frequency_GHz=data["frequency_hz"][k] / 1e9)
     figure, axes = plt.subplots(2, 2, figsize=(10, 7), sharex=True, sharey=share_y, layout="constrained")
     for thread, axis in enumerate(axes.flat):
         rows = np.flatnonzero(data["thread_index"] == thread)
         rows = rows[np.argsort(data["signed_line_m"][rows])]
         x = data["signed_line_m"][rows] * 1000
-        axis.plot(x, abs(data["before"][rows, k]), ".-", color="0.6", lw=.9, ms=3,
+        axis.plot(x, before[rows], ".-", color="0.6", lw=.9, ms=3,
                   label=render_text(before_label))
-        axis.plot(x, abs(data["after"][rows, k]), ".-", color=THREAD_COLORS[thread], lw=1.3, ms=3,
+        axis.plot(x, after[rows], ".-", color=THREAD_COLORS[thread], lw=1.3, ms=3,
                   label=render_text(after_label))
-        axis.set(xlabel=render_text(x_label), ylabel=render_text(y_label),
+        axis.set(xlabel=render_text(x_label), ylabel=render_text(y_label, symbol=symbol),
                  title=render_text(panel_title, thread_index=thread))
         if not share_y:
-            peak = max(float(np.max(abs(data["before"][rows, k]))),
-                       float(np.max(abs(data["after"][rows, k]))))
+            peak = max(before[rows].max(), after[rows].max())
             axis.set_ylim(0, 1.08 * peak if peak else 1)
         axis.tick_params(labelbottom=True)
         axis.legend(loc="upper left", fontsize=8)
         axis.grid(alpha=.15)
     if share_y:
-        peak = max(float(np.max(abs(data["before"][:, k]))), float(np.max(abs(data["after"][:, k]))))
+        peak = max(before.max(), after.max())
         axes.flat[0].set_ylim(0, 1.08 * peak if peak else 1)
     figure.suptitle(render_text(title, **context))
     stem = "time_gate_thread_profiles_" + f"{context['frequency_GHz']:.3f}".replace(".", "p")
-    return entry(figure, stem, "Measured profiles before and after gating",
-                 "All acquired points on T0–T3 at the same frequency, after endpoint baseline subtraction. "
+    signal = "total reflection" if observable == "gamma" else "baseline-subtracted bead response"
+    return entry(figure, stem + suffix, f"Measured {signal} profiles before and after gating",
+                 f"Magnitude of the {signal} at all acquired points on T0–T3 at the same frequency. "
                  + ("The panels share both axis scales. " if share_y else "The panels share x and use individual y ranges. ")
                  + "Lines connect the measured samples.")

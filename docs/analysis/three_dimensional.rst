@@ -61,14 +61,15 @@ endpoint measurements; subtraction retains their residual measurement noise.
 2.1. Optional first-return time gate
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Apply a fixed delay window to the complex full-sweep response, using the
-same window for every bead position and thread:
+Apply the same delay window to the measured complex reflection
+:math:`\Gamma=S_{22}` at every bead position and thread, before
+subtracting the endpoint baseline. The gated reflection is
 
 .. math::
 
-   \Delta\Gamma^{\mathrm{gate}}_{ji}(\nu)
+   \Gamma^{\mathrm{gate}}_{ji}(\nu)
       =\mathcal F\!\left[h(\tau)
-          \mathcal F^{-1}\{\Delta\Gamma_{ji}(\nu)\}\right].
+          \mathcal F^{-1}\{\Gamma_{ji}\}(\tau)\right](\nu).
 
 Here :math:`\tau` is delay relative to the measurement reference. The current
 raw sweep covers 12–22 GHz at 5 MHz spacing, giving a delay interval of
@@ -86,15 +87,21 @@ raw sweep covers 12–22 GHz at 5 MHz spacing, giving a delay interval of
       0,&\tau\geq45\,\mathrm{ns}.
    \end{cases}
 
-The full complex response is filtered; its phase is retained. The fixed
-endpoint fit and gate are linear operations acting on different axes, so
-filtering the reflection first and then fitting its endpoint baseline gives
-the same baseline-subtracted result. Retain the original raw samples for
-comparison and record the gate and source-sweep settings.
+After gating the full sweep, retain 20–22 GHz and fit the endpoint baseline
+to :math:`\Gamma^{\mathrm{gate}}` at each retained frequency. The bead response is
 
-After gating, retain 20–22 GHz and repeat frequency selection using the
-prepared reflection. The selected frequency count may change; counts quoted
-for ungated datasets do not describe gated inputs.
+.. math::
+
+   \Delta\Gamma^{\mathrm{gate}}_{ji}
+      =\Gamma^{\mathrm{gate}}_{ji}-\Gamma^{\mathrm{gate}}_{\mathrm{bg},ji}.
+
+Fitting the same endpoints is linear across bead positions, and the common
+gate is linear across frequency. The operations therefore commute on the full
+sweep. Repeating frequency selection on :math:`\Gamma^{\mathrm{gate}}`
+can change which frequencies enter the geometry fit.
+The `total-reflection plots <plot_gallery.html#config=sbp_3d_scale_during_gated_tVar&search=total+reflection>`_
+show the measured delay response, frequency spectrum and thread profiles
+before and after gating.
 
 This option defines a first-return de-embedding comparison with the
 intrinsic booster model. The model prediction itself is unchanged: the

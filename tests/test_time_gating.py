@@ -9,12 +9,14 @@ import unittest
 from unittest.mock import patch
 
 import h5py
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
 from src.time_gating import TimeGate, apply_time_gate, time_gate_window, preprocessing_metadata
 from src.analysis_3d_inputs import endpoint_background, prepare_measurement, load_measurement
 from src.analysis_3d_plots import load as load_plot
+from src import time_gating_plots
 from src import run_3d
 
 
@@ -81,6 +83,9 @@ class TimeGateTests(unittest.TestCase):
             keep = (f>=20e9)&(f<=22e9)
             np.testing.assert_array_equal(a['raw_observed_S22'], raw[:, keep])
             np.testing.assert_allclose(a['observed_S22'], shape[:, None]*wanted[keep], atol=1e-12)
+            diagnostics = time_gating_plots.measurement_diagnostics(root, a)
+            np.testing.assert_array_equal(diagnostics['raw_gamma'], raw)
+            np.testing.assert_allclose(diagnostics['gated_gamma'], shape[:, None]*wanted, atol=1e-12)
             self.assertEqual(a['reflection_preprocessing'].item(), 'time_gate')
             self.assertEqual(a['time_gate_source_frequency_count'], 2001)
             self.assertEqual(preprocessing_metadata(a)['time_gate_stop_ns'], 45.)
@@ -91,6 +96,43 @@ class TimeGateTests(unittest.TestCase):
             np.savez(root/'incomplete.npz', **a)
             with self.assertRaisesRegex(ValueError, 'original raw samples'):
                 load_measurement(root/'incomplete.npz')
+
+    def test_total_reflection_figures_include_background_and_have_separate_exports(self):
+        f, wave = sweep()
+        gate = TimeGate()
+        delay, window = time_gate_window(f, gate)
+        threads = np.repeat(np.arange(4), 2)
+        positions = np.tile([.01, 0.], 4)
+        bead = (1 + positions[:, None]) * wave(250)
+        raw = bead + .8j*wave(80) + .5*wave(300)
+        gated = apply_time_gate(raw, f, gate)
+        band = np.flatnonzero(f >= 20e9)
+        data = dict(raw_gamma=raw, gated_gamma=gated, before=bead, after=bead,
+                    thread_index=threads, signed_line_m=positions, frequency_hz=f,
+                    band_index=band, delay_ns=delay, window=window, gate=gate)
+        k = np.flatnonzero(f == 20.795e9)[0]
+        for observable, before, after in [('gamma', raw, gated), ('delta_gamma', bead, bead)]:
+            with self.subTest(observable=observable):
+                options = {'observable': observable} if observable == 'gamma' else {}
+                spectrum = time_gating_plots.spectrum_figure(data, **options)
+                profiles = time_gating_plots.thread_profiles_figure(data, 20.795, **options)
+                delays = time_gating_plots.delay_figure(data, **options)
+                for item in (spectrum, profiles, delays):
+                    self.addCleanup(plt.close, item['figure'])
+                    self.assertEqual(item['stem'].endswith('_gamma'), observable == 'gamma')
+                    self.assertEqual(r'\Delta' in item['figure'].axes[0].get_ylabel(), observable == 'delta_gamma')
+                for i, values in enumerate((before, after)):
+                    for axis, component in zip(spectrum['figure'].axes, (np.real, np.imag)):
+                        np.testing.assert_allclose(axis.lines[i].get_ydata(), component(values[-1, band]))
+                    for t, axis in enumerate(profiles['figure'].axes):
+                        # Inputs on each thread run in descending position order.
+                        np.testing.assert_allclose(axis.lines[i].get_ydata(), abs(values[threads == t, k][::-1]))
+                    line = delays['figure'].axes[0].lines[i]
+                    expected = abs(np.fft.ifft(values[-1]))
+                    keep = expected > 1e-10
+                    np.testing.assert_allclose(line.get_ydata()[keep], 20*np.log10(expected[keep]), atol=1e-10)
+                    if i == 1:
+                        self.assertTrue(np.isnan(line.get_ydata()[window == 0]).all())
 
     def test_rejects_unrecorded_gating(self):
         with self.assertRaisesRegex(ValueError, 'metadata'):
