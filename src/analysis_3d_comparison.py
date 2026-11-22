@@ -5,13 +5,82 @@ import json
 import numpy as np
 import matplotlib.pyplot as plt
 
-from .geometry_modes import saved_geometry_mode
+from .geometry_modes import GEOMETRY_MODES, saved_geometry_mode
 from .analysis_3d_plots import load, entry
+from .analysis_3d_reports import geometry_rms_grid
+from .time_gating import preprocessing_metadata
 
 STYLES = {
     "profiled": ("Scale fitted during geometry", "#0072B2"),
     "after_geometry": ("Scale fitted after geometry", "#D55E00"),
 }
+
+
+def nominal_geometry_rms_figure(report, root=".", *, title="RMS bead-response residual"):
+    """Show the nominal frequency residuals and compare geometry objectives across configurations."""
+    nominal = report.nominal_result
+    quality = float(report.result["profile_quality_threshold"])
+    gate = preprocessing_metadata(report.result)["time_gate_enabled"]
+    scale = "during" if report.case == "scale_during" else "after"
+    current_mode = report.metadata["geometry_mode"]
+    grid = geometry_rms_grid(quality, root)
+    rows = [(policy, mode) for policy in ("during", "after") for mode in GEOMETRY_MODES
+            if (gate, policy, mode) in grid]
+
+    fig, axes = plt.subplot_mosaic([["spectrum", "spectrum"], ["off", "on"]], figsize=(8, 6.6),
+                                   height_ratios=(1, 1.05), layout="constrained")
+    spectrum = axes["spectrum"]
+    use = nominal["eligible"].astype(bool)
+    frequencies = nominal["frequency_hz"][use] / 1e9
+    for key, stage, marker, label in (
+        ("geometry_relative_residual", "after_geometry", "o", r"Unscaled ($c_\nu=1$)"),
+        ("relative_residual", "profiled", "s", r"With fitted $c_\nu$"),
+    ):
+        values = 100 * nominal[key][use]
+        rms = np.sqrt(np.mean(values**2))
+        spectrum.scatter(frequencies, values, s=19, marker=marker, color=STYLES[stage][1],
+                         label=f"{label} · RMS {rms:.1f}%", zorder=3)
+    spectrum.axhline(100, ls="--", lw=1, color="0.45", label="Zero response (100%)")
+    spectrum.set(title=f"Nominal geometry | gate {'on' if gate else 'off'} | {use.sum()} selected frequencies",
+                 xlabel="Frequency [GHz]", ylabel="Relative residual [%]", ylim=(0, None))
+    spectrum.legend(fontsize=8.5)
+    fig.suptitle(f"{title} | q < {quality:.2f}")
+
+    largest_rms = max(max(nom, fit) for _, nom, fit in grid.values())
+    xmax = 1.15 * (100 * max(1, largest_rms))
+    y = np.arange(len(rows))
+    for panel_gate, key in ((False, "off"), (True, "on")):
+        ax = axes[key]
+        counts, nominal_rms, fitted_rms = np.asarray(
+            [grid[panel_gate, policy, mode] for policy, mode in rows]).T
+        nominal_rms, fitted_rms = 100 * nominal_rms, 100 * fitted_rms
+        count_label = f"{int(counts[0])} frequencies" if np.all(counts == counts[0]) else "per-fit frequency selections"
+        if panel_gate == gate:
+            i = rows.index((scale, current_mode))
+            highlight = ax.axhspan(i - .43, i + .43, color="#f7edce", zorder=0,
+                                   label="This configuration")
+        ax.axvline(100, color="0.45", ls="--", lw=1)
+        ax.hlines(y, fitted_rms, nominal_rms, color="0.65", lw=1.2)
+        nom_points = ax.scatter(nominal_rms, y, marker="o", s=38, facecolor="white",
+                                edgecolor="#354d5d", zorder=3, label="Nominal geometry")
+        fit_points = ax.scatter(fitted_rms, y, marker="s", s=27, color="#354d5d",
+                                zorder=3, label="Fitted geometry")
+        for i, (nom, fit) in enumerate(zip(nominal_rms, fitted_rms)):
+            ax.annotate(f"{nom:.1f}", (nom, i), (5, 0), textcoords="offset points", va="center", fontsize=8)
+            ax.annotate(f"{fit:.1f}", (fit, i), (-5, 0), textcoords="offset points", va="center", ha="right", fontsize=8)
+        ax.set(yticks=y, yticklabels=[f"Scale {policy} · {mode}" for policy, mode in rows],
+               xlim=(0, xmax), ylim=(len(rows) - .5, -.5), xlabel="RMS residual [%]",
+               title=f"Geometry fit | gate {key} | {count_label}")
+        ax.grid(visible=False, axis="y")
+        if panel_gate:
+            ax.tick_params(axis="y", left=False, labelleft=False)
+    fig.legend(handles=[nom_points, fit_points, highlight], loc="outside lower center", ncol=3,
+               frameon=False, fontsize=9)
+    return entry(fig, "nominal_geometry_rms", "Nominal geometry RMS",
+                 "The upper panel shows the nominal complex residual at each selected frequency. "
+                 "The lower panels compare the RMS at nominal and fitted geometry. Scale-after uses "
+                 "unit scale at both geometries. Scale-during fits a common complex scale at each "
+                 "frequency at each geometry. Each selected frequency has equal weight.")
 
 
 def validate_comparison(cases):

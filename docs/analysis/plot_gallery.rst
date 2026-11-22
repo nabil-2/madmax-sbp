@@ -18,6 +18,11 @@ Search for **residuals before scaling** to see the mismatch across all four
 threads and for each thread individually. The dashed line at 100% marks
 the residual for a model that predicts zero bead response.
 
+In any current :math:`q<0.30` configuration, search for **nominal geometry RMS**.
+The upper panel shows the nominal residual at each selected frequency, before
+scaling and with a fitted scale. The lower panels compare nominal and fitted
+RMS for all twelve geometry fits. Each row uses the scale policy of that fit.
+
 With **Time gate** set to **On**, search for **total reflection** to see
 the delay response, the complex frequency spectrum, and the four thread
 profiles of :math:`\Gamma` before and after gating.

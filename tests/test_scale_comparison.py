@@ -1,9 +1,13 @@
 """Keep the two-method scientific comparison matched."""
 
 import copy
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 import numpy as np
 from src.analysis_3d_comparison import validate_comparison
+from src.analysis_3d_reports import comparison_directory, geometry_rms_grid
 from src.run_3d import nominal_parameters
 
 
@@ -47,6 +51,33 @@ class MatchedComparisonTests(unittest.TestCase):
                     cases["profiled"]["manifest"][key][0] = 0.1
                 with self.assertRaisesRegex(ValueError, "different"):
                     validate_comparison(cases)
+
+    def test_nominal_rms_uses_each_policy_on_the_same_selected_frequencies(self):
+        configurations = [dict(scale_mode=scale, quality_threshold=q, time_gate=False, geometry_mode="var")
+                          for q in (.20, .30) for scale in ("during", "after")]
+        cases = {"scale_during": {"scale_fit_stage": "profiled"},
+                 "scale_after": {"scale_fit_stage": "after_geometry"}}
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "config").mkdir()
+            (root / "config/analysis_3d_notebooks.json").write_text(json.dumps(
+                dict(cases=cases, configurations=configurations)))
+            arrays = dict(frequency_hz=[20e9, 21e9, 22e9], eligible=[True, False, True])
+            for case in cases.values():
+                folder = root / comparison_directory(False, .30, "var") / case["scale_fit_stage"]
+                (folder / "nominal_geometry").mkdir(parents=True)
+                for path, factor in ((folder / "nominal_geometry", 1.), (folder, .5)):
+                    np.savez(path / "disk_tilts_threads.npz", **arrays,
+                             geometry_relative_residual=factor*np.array([1., 99., 3.]),
+                             relative_residual=factor*np.array([.2, 80., .6]))
+            grid = geometry_rms_grid(.30, root)
+            self.assertEqual(set(grid), {(False, "after", "var"), (False, "during", "var")})
+            for scale, rms in (("after", np.sqrt(5)), ("during", np.sqrt(.2))):
+                np.testing.assert_allclose(grid[False, scale, "var"], (2, rms, rms/2))
+            np.savez(folder / "disk_tilts_threads.npz", frequency_hz=arrays["frequency_hz"],
+                     eligible=[True, True, False])
+            with self.assertRaisesRegex(ValueError, "frequency selection"):
+                geometry_rms_grid(.30, root)
 
     def test_reject_different_search_budget_or_candidate_pool(self):
         cases = self.cases()

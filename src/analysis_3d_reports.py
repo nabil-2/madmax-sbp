@@ -35,6 +35,31 @@ def comparison_directory(time_gate=False, quality_threshold=0.30, geometry_mode=
     return folder if mode == "var" else folder / mode
 
 
+def geometry_rms_grid(quality_threshold, root="."):
+    """Nominal and fitted RMS on the same selected frequencies under each fit's objective."""
+    root = Path(root)
+    catalog = json.loads((root / "config/analysis_3d_notebooks.json").read_text())
+    grid = {}
+    for config in catalog["configurations"]:
+        if config["quality_threshold"] != quality_threshold:
+            continue
+        scale, gate, mode = config["scale_mode"], config["time_gate"], saved_geometry_mode(config)
+        stage = catalog["cases"]["scale_" + scale]["scale_fit_stage"]
+        folder = root / comparison_directory(gate, quality_threshold, mode) / stage
+        # The nominal export records a unit-scale optimization objective for both policies.
+        key = "relative_residual" if scale == "during" else "geometry_relative_residual"
+        name = "disk_tilts_threads.npz"
+        with np.load(folder / "nominal_geometry" / name) as nominal, np.load(folder / name) as fitted:
+            use = nominal["eligible"].astype(bool)
+            if (not use.any() or not np.array_equal(use, fitted["eligible"])
+                    or not np.array_equal(nominal["frequency_hz"], fitted["frequency_hz"])):
+                raise ValueError(f"Nominal and fitted RMS need the same nonempty frequency selection in {folder}")
+            nominal_rms = np.sqrt(np.mean(nominal[key][use]**2))
+            fitted_rms = np.sqrt(np.mean(fitted[key][use]**2))
+            grid[gate, scale, mode] = (int(use.sum()), nominal_rms, fitted_rms)
+    return grid
+
+
 @dataclass
 class AnalysisReport:
     case: str
