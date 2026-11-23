@@ -7,7 +7,7 @@ import numpy as np
 
 from src.analysis_3d_diagnostics import raw_fit_figure, scale_effect_figures
 from src.analysis_3d_frequency_plots import gaussian_fit_examples
-from src.analysis_3d_plots import field_map_figures, field_map_vmax, phase_trace, residual_figures
+from src.analysis_3d_plots import combined_residual_figure, field_map_figures, field_map_vmax, phase_trace, residual_figures
 
 
 class ReflectionProfilePlots(unittest.TestCase):
@@ -88,6 +88,16 @@ class ReflectionProfilePlots(unittest.TestCase):
         marker, = [line for line in combined.lines if line.get_marker() == "D"]
         np.testing.assert_allclose(marker.get_xdata(), [20.825])
         np.testing.assert_allclose(marker.get_ydata(), 100 * relative(before, slice(None))[:1])
+
+        nominal = dict(frequency_hz=frequencies, eligible=result["eligible"],
+                       geometry_relative_residual=relative(-data, slice(None)))
+        only_combined = combined_residual_figure(nominal, unscaled_model=True, stem="nominal_residual_before_scaling")
+        self.addCleanup(plt.close, only_combined["figure"])
+        self.assertNotEqual(only_combined["stem"], unscaled[0]["stem"])
+        curve, selected, zero_model = only_combined["figure"].axes[0].lines
+        np.testing.assert_array_equal(curve.get_ydata(), [100, 100])
+        np.testing.assert_array_equal(selected.get_xdata(), frequencies[nominal["eligible"]] / 1e9)
+        np.testing.assert_array_equal(zero_model.get_ydata(), [100, 100])
 
     def test_unscaled_reflection_copy_uses_the_same_data_and_unit_scale_on_every_thread(self):
         threads = np.tile(np.arange(4), 3)

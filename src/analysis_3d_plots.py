@@ -1287,36 +1287,23 @@ def _unscaled_reflection_residual(result, positions):
                      out=np.full_like(signal_norm, np.nan), where=signal_norm > 0)
 
 
-def residual_figures(
+def combined_residual_figure(
     a,
     control=None,
     *,
+    stem=None,
     unscaled_model=False,
     profile_frequency_GHz=None,
     title_template="{case_title} | {residual_title}",
-    individual_title_template="{case_title} | individual-thread residuals{scaling_suffix}",
     x_label="Frequency [GHz]",
     combined_y_label="Relative residual [%]",
-    individual_y_label="Individual residual [%]",
     objective_label_template="Residual | T3–T0",
     fit_bins_label_template="{fit_bin_count} quality-selected bins",
     control_label="New fixed-thread tilts | same all-four objective",
-    thread_label_template="T{thread_index}{held_out}",
-    held_out_label=" | held out",
 ):
-    """Plot the normalized complex residual at the saved geometry, pooled and per thread."""
-    if unscaled_model:
-        combined_residual = a["geometry_relative_residual"]
-        individual_residuals = np.column_stack([
-            _unscaled_reflection_residual(a, a["thread_index"] == thread) for thread in range(4)
-        ])
-    else:
-        combined_residual = a["relative_residual"]
-        individual_residuals = a["relative_residual_by_thread"]
+    """Plot the pooled complex residual spectrum for the supplied geometry."""
+    combined_residual = a["geometry_relative_residual"] if unscaled_model else a["relative_residual"]
     combined_fig, combined_ax = plt.subplots(
-        figsize=(6.5, 3.6), layout="constrained"
-    )
-    individual_fig, individual_ax = plt.subplots(
         figsize=(6.5, 3.6), layout="constrained"
     )
     f = a["frequency_hz"] / 1e9
@@ -1348,61 +1335,31 @@ def residual_figures(
             ls="--",
             label=control_label,
         )
-    for t in range(4):
-        individual_ax.plot(
-            f,
-            100 * individual_residuals[:, t],
-            lw=1.2,
-            color=THREAD_COLORS[t],
-            label=render_text(
-                thread_label_template,
-                thread_index=t,
-                held_out=held_out_label if t not in FIT_THREADS else "",
-            ),
-        )
     if unscaled_model:
-        for ax in (combined_ax, individual_ax):
-            ax.axhline(100, color=GREY, lw=1, ls="--", zorder=1, label="Zero model (100%)")
+        combined_ax.axhline(100, color=GREY, lw=1, ls="--", zorder=1, label="Zero model (100%)")
     if profile_frequency_GHz is not None:
         i = at_frequency(a, profile_frequency_GHz)
         combined_ax.plot(f[i], 100 * combined_residual[i], marker="D", ls="none", ms=7,
                          mfc="none", mec="black", mew=1.3, zorder=4,
                          label=f"{f[i]:.3f} GHz ({100 * combined_residual[i]:.1f}%)")
     combined_ax.set(
+        xlim=(20, 22),
         ylim=(0, None if unscaled_model else 105),
         title=render_text(title_template, case_title=TITLE,
                           residual_title="residual before scaling" if unscaled_model else "fit quality"),
         ylabel=combined_y_label,
         xlabel=x_label,
     )
-    individual_ax.set(
-        yscale="log",
-        title=render_text(individual_title_template, case_title=TITLE,
-                          scaling_suffix=" before scaling" if unscaled_model else ""),
-        ylabel=individual_y_label,
-        xlabel=x_label,
-    )
-    if not unscaled_model:
-        individual_ax.set_ylim(1, 1e4)
-    for ax in (combined_ax, individual_ax):
-        ax.set_xlim(20, 22)
-        ax.grid(alpha=0.15)
+    combined_ax.grid(alpha=0.15)
     combined_ax.legend(fontsize=7.8, ncol=2)
-    individual_ax.legend(fontsize=7.8, ncol=3 if unscaled_model else 4, reverse=True)
     if unscaled_model:
-        return [
-            entry(combined_fig, "objective_before_scaling", "Residual before scaling",
-                  f"The unscaled model and the background-subtracted data use {SCOPE}. "
-                  f"Dots mark the {int(use.sum())} bins used to fit the geometry. "
-                  "The dashed line is the residual for a model that predicts zero bead response."),
-            entry(individual_fig, "individual_thread_residuals_before_scaling",
-                  "Individual-thread residuals before scaling",
-                  "Each thread's complex model error is normalized by its own measured bead response, "
-                  "with the scale fixed to one. The dashed line marks the zero-model residual."),
-        ]
-    combined = entry(
+        return entry(combined_fig, stem or "objective_before_scaling", "Residual before scaling",
+                     f"The unscaled model and the background-subtracted data use {SCOPE}. "
+                     f"Dots mark the {int(use.sum())} bins used to fit the geometry. "
+                     "The dashed line is the residual for a model that predicts zero bead response.")
+    return entry(
         combined_fig,
-        "objective_comparison",
+        stem or "objective_comparison",
         "Relative residual",
         "The normalized fit residual is displayed as a percentage; it is not a response scale factor. "
         f"The curve uses {SCOPE}; dots mark the {int(use.sum())} profile-quality-selected bins. "
@@ -1417,6 +1374,64 @@ def residual_figures(
         )
         + "Equal sample weights within a frequency give stronger signals more influence. A small pooled residual does not imply agreement on each weak thread.",
     )
+
+
+def residual_figures(
+    a,
+    control=None,
+    *,
+    unscaled_model=False,
+    profile_frequency_GHz=None,
+    title_template="{case_title} | {residual_title}",
+    individual_title_template="{case_title} | individual-thread residuals{scaling_suffix}",
+    x_label="Frequency [GHz]",
+    combined_y_label="Relative residual [%]",
+    individual_y_label="Individual residual [%]",
+    objective_label_template="Residual | T3–T0",
+    fit_bins_label_template="{fit_bin_count} quality-selected bins",
+    control_label="New fixed-thread tilts | same all-four objective",
+    thread_label_template="T{thread_index}{held_out}",
+    held_out_label=" | held out",
+):
+    """Plot the normalized complex residual at the saved geometry, pooled and per thread."""
+    combined = combined_residual_figure(
+        a, control, unscaled_model=unscaled_model, profile_frequency_GHz=profile_frequency_GHz,
+        title_template=title_template, x_label=x_label, combined_y_label=combined_y_label,
+        objective_label_template=objective_label_template, fit_bins_label_template=fit_bins_label_template,
+        control_label=control_label,
+    )
+    if unscaled_model:
+        individual_residuals = np.column_stack([
+            _unscaled_reflection_residual(a, a["thread_index"] == thread) for thread in range(4)
+        ])
+    else:
+        individual_residuals = a["relative_residual_by_thread"]
+    individual_fig, individual_ax = plt.subplots(figsize=(6.5, 3.6), layout="constrained")
+    f = a["frequency_hz"] / 1e9
+    for t in range(4):
+        individual_ax.plot(
+            f, 100 * individual_residuals[:, t], lw=1.2, color=THREAD_COLORS[t],
+            label=render_text(thread_label_template, thread_index=t,
+                              held_out=held_out_label if t not in FIT_THREADS else ""),
+        )
+    if unscaled_model:
+        individual_ax.axhline(100, color=GREY, lw=1, ls="--", zorder=1, label="Zero model (100%)")
+    individual_ax.set(
+        xlim=(20, 22), yscale="log",
+        title=render_text(individual_title_template, case_title=TITLE,
+                          scaling_suffix=" before scaling" if unscaled_model else ""),
+        ylabel=individual_y_label, xlabel=x_label,
+    )
+    if not unscaled_model:
+        individual_ax.set_ylim(1, 1e4)
+    individual_ax.grid(alpha=0.15)
+    individual_ax.legend(fontsize=7.8, ncol=3 if unscaled_model else 4, reverse=True)
+    if unscaled_model:
+        individual = entry(individual_fig, "individual_thread_residuals_before_scaling",
+                           "Individual-thread residuals before scaling",
+                           "Each thread's complex model error is normalized by its own measured bead response, "
+                           "with the scale fixed to one. The dashed line marks the zero-model residual.")
+        return [combined, individual]
     individual = entry(
         individual_fig,
         "individual_thread_residuals",

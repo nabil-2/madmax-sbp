@@ -21,7 +21,9 @@ reflection** to see the same T0–T3 measurements with both model overlays.
 The **unscaled model** uses the fitted geometry with :math:`c_\nu=1`.
 Search for **residuals before scaling** to see the mismatch across all four
 threads and for each thread individually. The dashed line at 100% marks
-the residual for a model that predicts zero bead response.
+the residual for a model that predicts zero bead response. Open **Combined
+residual at nominal geometry** for the same four-thread comparison with the
+disks and thread endpoints at their nominal positions and :math:`c_\nu=1`.
 
 In any current :math:`q<0.30` configuration, search for **nominal geometry RMS**.
 The upper panel shows the nominal residual at each selected frequency, before
