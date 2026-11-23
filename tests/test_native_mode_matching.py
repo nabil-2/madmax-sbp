@@ -399,10 +399,12 @@ class NativeJuliaTests(unittest.TestCase):
                 outside = model.X**2 + model.Y**2 > model.radius**2
                 self.assertEqual(maps["aperture_treatment"].item(), APERTURE_TREATMENT)
                 self.assertTrue(maps["electric_field_support"][:, :, outside].all())
-                for name in ("unperturbed_magnitude_V_per_m", "delta_gamma_magnitude"):
+                for name in ("unperturbed_magnitude_V_per_m", "delta_gamma_magnitude", "unscaled_delta_gamma_magnitude"):
                     values = maps[name][:, :, outside]
                     self.assertTrue(np.isfinite(values).all())
                     self.assertTrue((values.max(axis=-1) > 0).all())
+                scale = abs(problem.evaluate(q, fit_scale=True)["coefficient"][1])
+                np.testing.assert_allclose(maps["delta_gamma_magnitude"], scale * maps["unscaled_delta_gamma_magnitude"])
 
     def test_old_saved_scales_are_rejected_before_new_model_exports(self):
         from src.analysis_3d_exports import longitudinal_field_integrals

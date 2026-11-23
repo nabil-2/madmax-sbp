@@ -199,6 +199,7 @@ def midpoint_maps(p, q, folder, frequencies_hz=(20.795e9, 20.825e9, 21e9)):
     disks = s["disks_m"]
     slopes = q[3:9].reshape(3, 2) * 0.001
     proxy = np.zeros((len(indices), 4, *shape))
+    unscaled_delta_gamma = np.empty_like(proxy)
     unperturbed = proxy.copy()
     support = np.zeros_like(proxy, bool)
     electric_field_support = np.zeros_like(proxy, bool)
@@ -237,6 +238,7 @@ def midpoint_maps(p, q, folder, frequencies_hz=(20.795e9, 20.825e9, 21e9)):
             ep = waves[..., 1].conj()
             quadratic = m.de[k] * (em**2 + ep**2) + 2 * m.dc[k] * em * ep
             scale = np.sqrt(abs(r["coefficient"][k]))
+            unscaled_delta_gamma[j, t] = abs(p.kappa[k]) * abs(quadratic)
             proxy[j, t] = scale * np.sqrt(abs(quadratic))
             unperturbed[j, t] = scale * abs(em + ep)
             support[j, t] = ok
@@ -247,8 +249,8 @@ def midpoint_maps(p, q, folder, frequencies_hz=(20.795e9, 20.825e9, 21e9)):
                     if valid[j, t - 1]
                     else complex(np.nan, np.nan)
                 )
-    delta_gamma_magnitude = abs(p.kappa[indices])[:, None, None, None] * proxy**2
-    delta_gamma_magnitude[~electric_field_support] = np.nan
+    unscaled_delta_gamma[~electric_field_support] = np.nan
+    delta_gamma_magnitude = abs(r["coefficient"][indices])[:, None, None, None] * unscaled_delta_gamma
     proxy[~support] = np.nan
     unperturbed[~electric_field_support] = np.nan
     t0 = (
@@ -264,6 +266,7 @@ def midpoint_maps(p, q, folder, frequencies_hz=(20.795e9, 20.825e9, 21e9)):
         thread_midpoint_z_mm=midpoint * 1000,
         field_proxy_V_per_m=proxy,
         delta_gamma_magnitude=delta_gamma_magnitude,
+        unscaled_delta_gamma_magnitude=unscaled_delta_gamma,
         unperturbed_magnitude_V_per_m=unperturbed,
         support=support,
         electric_field_support=electric_field_support,
@@ -290,6 +293,7 @@ def midpoint_maps(p, q, folder, frequencies_hz=(20.795e9, 20.825e9, 21e9)):
         "support": "Full sampled grid with physical finite-disk and mirror clearance. No disk-radius signal cutoff is applied to any thread.",
         "electric_field_support": "The full sampled grid in air, excluding actual disk material inside its radius. No bead clearance or radius cutoff is applied to the unperturbed field.",
         "delta_gamma_magnitude": "Bead-response formula throughout the sampled air grid, including outside the disk radius. Where full bead clearance fails, this is a formal continuation rather than a realizable bead response.",
+        "unscaled_delta_gamma_magnitude": "Finite-bead reflection magnitude on the same air grid with the common complex scale set to one.",
         "aperture_treatment": APERTURE_TREATMENT,
         "forward_model": FORWARD_MODEL,
         "coherent_integral": "Unperturbed complex transverse integral at the illustrative horizontal section; valid only when the entire disk aperture lies in air. It is not a measurement integral along a sloped path.",

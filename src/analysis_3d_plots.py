@@ -983,31 +983,44 @@ def delta_gamma_maps(maps):
     return factor * maps["field_proxy_V_per_m"] ** 2
 
 
-def _field_map_support(maps, observable):
-    if (observable == "electric_field" and CASE == "disk_tilts_threads") or (
-        observable == "delta_gamma" and "delta_gamma_magnitude" in maps
-    ):
-        return maps.get("electric_field_support", maps["support"])
-    return maps["support"]
+def _field_section(maps, result, observable, frequency_GHz):
+    """Four horizontal planes, masked on the support of the selected observable."""
+    k = at_frequency(maps, frequency_GHz)
+    if observable == "electric_field":
+        full_air = CASE == "disk_tilts_threads"
+        values = maps["unperturbed_magnitude_V_per_m" if full_air else "field_proxy_V_per_m"][k]
+    elif observable == "unscaled_delta_gamma" and "unscaled_delta_gamma_magnitude" in maps:
+        values = maps["unscaled_delta_gamma_magnitude"][k]
+        full_air = True
+    elif observable in ("delta_gamma", "unscaled_delta_gamma"):
+        values = delta_gamma_maps(maps)[k]
+        full_air = "delta_gamma_magnitude" in maps
+        if observable == "unscaled_delta_gamma":
+            # Older exports store only |c_nu * DeltaGamma_sim| on these planes.
+            if result is None:
+                raise ValueError("The fitted result is required to unscale this saved reflection map.")
+            scale = abs(result["quadratic_scale"][at_frequency(result, frequency_GHz)])
+            if not np.isfinite(scale) or scale == 0:
+                raise ValueError(f"Regenerate the field map at {frequency_GHz:g} GHz to recover "
+                                 "the unscaled reflection for a zero or nonfinite fitted scale.")
+            values = values / scale
+    else:
+        raise ValueError("Choose electric_field, delta_gamma or unscaled_delta_gamma for horizontal sections.")
+    support = maps.get("electric_field_support", maps["support"]) if full_air else maps["support"]
+    if values.shape != support[k].shape or values.shape[0] != 4:
+        raise ValueError("Maps must contain all four thread midpoint planes")
+    return np.where(support[k], values, np.nan)
 
 
-def field_map_vmax(maps, *, observable="electric_field", frequencies_GHz=None):
-    """Largest displayed value across selected frequencies and four threads."""
-    if observable not in ("electric_field", "delta_gamma"):
-        raise ValueError("Choose electric_field or delta_gamma for horizontal sections.")
-    field_key = (
-        "unperturbed_magnitude_V_per_m"
-        if CASE == "disk_tilts_threads" else "field_proxy_V_per_m"
-    )
-    field = delta_gamma_maps(maps) if observable == "delta_gamma" else maps[field_key]
+def _section_vmax(maps, sections):
     window = (abs(maps["x_m"][:, None]) <= 0.205) & (abs(maps["y_m"][None, :]) <= 0.205)
+    return max(float(np.nanmax(section[:, window])) for section in sections)
+
+
+def field_map_vmax(maps, *, observable="electric_field", frequencies_GHz=None, result=None):
+    """Largest displayed value across selected frequencies and four threads."""
     frequencies = FREQUENCIES if frequencies_GHz is None else tuple(frequencies_GHz)
-    support = _field_map_support(maps, observable)
-    return max(
-        float(np.nanmax(np.where(support[at_frequency(maps, f)],
-                                 field[at_frequency(maps, f)], np.nan)[:, window]))
-        for f in frequencies
-    )
+    return _section_vmax(maps, (_field_section(maps, result, observable, f) for f in frequencies))
 
 
 def field_map_figures(
@@ -1028,9 +1041,8 @@ def field_map_figures(
     show_threads=True,
 ):
     """Horizontal midpoint-plane sections; ``show_threads=False`` omits the projected thread paths."""
-    if observable not in ("electric_field", "delta_gamma"):
-        raise ValueError("Choose electric_field or delta_gamma for horizontal sections.")
-    reflection = observable == "delta_gamma"
+    reflection = observable in ("delta_gamma", "unscaled_delta_gamma")
+    unscaled = observable == "unscaled_delta_gamma"
     frequencies = FREQUENCIES if frequencies_GHz is None else tuple(frequencies_GHz)
     cmap = ("cividis" if reflection else "viridis") if cmap is None else cmap
     x, y = maps["x_m"] * 1000, maps["y_m"] * 1000
@@ -1054,30 +1066,21 @@ def field_map_figures(
         rtol=0,
     )
     unperturbed = CASE == "disk_tilts_threads"
-    field_key = (
-        "unperturbed_magnitude_V_per_m"
-        if unperturbed and not reflection else "field_proxy_V_per_m"
-    )
-    field = delta_gamma_maps(maps) if reflection else maps[field_key]
-    support = _field_map_support(maps, observable)
-    if field.shape != support.shape or field.shape[1] != 4:
-        raise ValueError("Maps must contain all four thread midpoint planes")
-    vmax = field_map_vmax(maps, observable=observable, frequencies_GHz=frequencies) if vmax is None else float(vmax)
+    sections = [_field_section(maps, a, observable, f) for f in frequencies]
+    vmax = _section_vmax(maps, sections) if vmax is None else float(vmax)
     if not np.isfinite(vmax) or vmax <= 0:
         raise ValueError("The field colour-scale maximum must be positive and finite.")
     suffix = "" if show_threads else "_no_threads"
     entries = []
-    for f in frequencies:
-        k = at_frequency(maps, f)
+    for f, section in zip(frequencies, sections):
         fig, axs = plt.subplots(
             2, 2, figsize=(6.5, 6.4), layout="constrained", sharex=True, sharey=True
         )
         for t, ax in enumerate(axs.flat):
-            plane = np.where(support[k, t], field[k, t], np.nan)
             display = ax.pcolormesh(
                 x,
                 y,
-                plane.T,
+                section[t].T,
                 shading="auto",
                 cmap=cmap,
                 vmin=0,
@@ -1111,23 +1114,30 @@ def field_map_figures(
         if colour_label is None:
             colour_label = r"$|\Delta\Gamma|$" if reflection else "$|E|$ [V/m]"
         fig.colorbar(display, ax=axs, shrink=0.84, label=colour_label)
-        fig.suptitle(
-            render_text(title_template, case_title=TITLE, frequency_GHz=f),
-            fontsize=10.5,
-        )
+        title_values = dict(case_title=TITLE, frequency_GHz=f)
+        if unscaled and "quadratic_scale" in a:
+            title_values["scale_magnitude"] = abs(a["quadratic_scale"][at_frequency(a, f)])
+        fig.suptitle(render_text(title_template, **title_values), fontsize=10.5)
         if reflection:
+            response = ("The finite-bead response is shown with the common scale set to one. "
+                        if unscaled else "The finite-bead response includes the fitted common complex scale. ")
             figure = entry(
                 fig,
-                "transverse_delta_gamma_" + f"{f:.3f}".replace(".", "p") + suffix,
-                f"Predicted reflection-change magnitude | {f:.3f} GHz",
+                ("transverse_delta_gamma_unscaled_" if unscaled else "transverse_delta_gamma_")
+                + f"{f:.3f}".replace(".", "p") + suffix,
+                f"{'Unscaled predicted' if unscaled else 'Predicted'} reflection-change magnitude | {f:.3f} GHz",
                 "Colours show the dimensionless magnitude of the predicted bead-induced complex reflection change. "
-                "The finite-bead directional-wave response and common complex response scale are the same as in the 3D fit at this geometry; fixed endpoint-derived backgrounds are excluded. "
+                + response + "Both predictions exclude the fixed endpoint-derived background. "
                 "All four horizontal thread-midpoint sections share one colour scale" + (", path overlays" if show_threads else "") + " and disk-radius circles. "
                 "The formula is displayed throughout the sampled air region; within one bead radius of a disk it is a formal continuation rather than a realizable bead-response prediction. Physical bead-clearance constraints in the fit are unchanged.",
             )
+            source = "delta_gamma_magnitude" if "delta_gamma_magnitude" in maps else "field_proxy_V_per_m"
+            if unscaled and "unscaled_delta_gamma_magnitude" in maps:
+                source = "unscaled_delta_gamma_magnitude"
             figure.update(
-                source_array=("delta_gamma_magnitude" if "delta_gamma_magnitude" in maps else "field_proxy_V_per_m"),
-                quantity="abs(kappa) * abs(c * Q)",
+                source_array=source,
+                quantity="abs(kappa) * abs(Q)" if unscaled else "abs(kappa) * abs(c * Q)",
+                common_scale_applied=not unscaled,
                 units="dimensionless",
                 colour_limits=[0.0, float(vmax)],
                 finite_bead_response_applied=True,
@@ -1152,7 +1162,7 @@ def field_map_figures(
                 caption,
             )
             figure.update(
-                source_array=field_key,
+                source_array="unperturbed_magnitude_V_per_m",
                 quantity="sqrt(abs(c)) * abs(E_in + E_out)",
                 units="V/m",
                 colour_limits_V_per_m=[0.0, float(vmax)],

@@ -7,10 +7,45 @@ import numpy as np
 
 from src.analysis_3d_diagnostics import raw_fit_figure, scale_effect_figures
 from src.analysis_3d_frequency_plots import gaussian_fit_examples
-from src.analysis_3d_plots import phase_trace, residual_figures
+from src.analysis_3d_plots import field_map_figures, field_map_vmax, phase_trace, residual_figures
 
 
 class ReflectionProfilePlots(unittest.TestCase):
+    def test_unscaled_reflection_sections_use_the_scale_at_the_map_frequency(self):
+        frequency = 20.825
+        raw = np.arange(1., 17.).reshape(1, 4, 2, 2)
+        air = np.ones_like(raw, dtype=bool)
+        air[:, 1, 0, 0] = False
+        xy = np.zeros((4, 2, 2))
+        z = np.zeros((4, 2))
+        maps = dict(frequency_hz=np.array([frequency * 1e9]), x_m=np.array([-.1, .1]),
+                    y_m=np.array([-.1, .1]), thread_endpoint_xy_m=xy, thread_endpoint_z_mm=z,
+                    thread_midpoint_z_mm=z.mean(axis=1), disk_slopes=np.zeros((3, 2)),
+                    disk_nearface_z_m=np.zeros(3), electric_field_support=air,
+                    support=np.zeros_like(air), delta_gamma_magnitude=5*raw)
+        result = dict(frequency_hz=np.array([20e9, frequency * 1e9]), quadratic_scale=np.array([0j, 3+4j]),
+                      thread_endpoint_xy_m=xy, thread_endpoint_z_mm=z)
+        record = dict(thread_endpoint_z_mm=z, disk_slopes_mrad=np.zeros((3, 2)), disk_nearface_z_mm=np.zeros(3))
+        options = dict(frequencies_GHz=(frequency,), show_threads=False)
+        scaled, = field_map_figures(maps, result, record, observable="delta_gamma", **options)
+        unscaled, = field_map_figures(maps, result, record, observable="unscaled_delta_gamma",
+                                      title_template="Fitted multiplier {scale_magnitude:.2f}", **options)
+        self.assertNotEqual(scaled["stem"], unscaled["stem"])
+        self.assertEqual(unscaled["figure"]._suptitle.get_text(), "Fitted multiplier 5.00")
+        for item, multiplier in ((scaled, 5), (unscaled, 1)):
+            self.addCleanup(plt.close, item["figure"])
+            for t, axis in enumerate(item["figure"].axes[:4]):
+                mesh = axis.collections[0]
+                values = mesh.get_array().reshape(2, 2).T
+                np.testing.assert_allclose(values.filled(np.nan), np.where(air[0,t], multiplier*raw[0,t], np.nan))
+                self.assertEqual(mesh.get_clim(), (0, multiplier*raw.max()))
+        result["quadratic_scale"][:] = 0
+        with self.assertRaisesRegex(ValueError, "Regenerate the field map"):
+            field_map_vmax(maps, observable="unscaled_delta_gamma", frequencies_GHz=(frequency,), result=result)
+        maps["unscaled_delta_gamma_magnitude"] = raw
+        maps["delta_gamma_magnitude"][:] = 0
+        self.assertEqual(field_map_vmax(maps, observable="unscaled_delta_gamma", frequencies_GHz=(frequency,)), raw.max())
+
     def test_residual_copies_compare_the_same_measurements_before_and_after_scaling(self):
         threads = np.tile(np.arange(4), 2)
         frequencies = np.array([20.825e9, 21e9])

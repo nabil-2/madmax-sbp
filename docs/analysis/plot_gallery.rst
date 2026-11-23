@@ -11,6 +11,11 @@ the model before and after scaling.
 Use **Geometry** to choose ``var`` (fit disks and threads), ``tFix``
 (fit disks) or ``dFix`` (fit thread endpoints).
 
+Search for **fitted geometry: predicted reflection change** to compare the
+scaled and unscaled maps of :math:`|\Delta\Gamma|`. Each colour bar spans its
+four thread planes. The unscaled map uses :math:`c_\nu=1` and its title shows
+the fitted multiplier :math:`|c_\nu|` for comparison.
+
 With **Scale** set to **After geometry**, search for **background-subtracted
 reflection** to see the same T0–T3 measurements with both model overlays.
 The **unscaled model** uses the fitted geometry with :math:`c_\nu=1`.
