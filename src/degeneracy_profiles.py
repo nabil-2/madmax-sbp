@@ -8,6 +8,7 @@ import numpy as np
 from scipy.optimize import LinearConstraint, brentq, linprog, minimize
 
 from .analysis_3d import fit_complex_scale
+from .geometry_block_search import clearance_hull_rows
 from .degeneracy_3d import WORK, hardware, save_json
 
 
@@ -20,24 +21,7 @@ def geometry_inequalities(e):
     Every returned solution is also checked against the original inequalities.
     """
     p = e.problem
-    groups = {}
-    for i, (*face, position) in enumerate(p.clear_meta):
-        points = groups.setdefault(tuple(face), {})
-        if position not in points or p.clear_lower[i] > p.clear_lower[points[position]]:
-            points[position] = i
-    keep = []
-    for group in groups.values():
-        hull = []
-        for x, i in sorted(group.items()):
-            y = p.clear_lower[i]
-            while len(hull) >= 2:
-                xa, ya, _ = hull[-2]
-                xb, yb, _ = hull[-1]
-                if (yb-ya)*(x-xb) > (y-yb)*(xb-xa):
-                    break
-                hull.pop()
-            hull.append((x, y, i))
-        keep.extend(point[2] for point in hull)
+    keep = clearance_hull_rows(p)
     # Experiment.open emits lower clearance rows first and box bounds last.
     keep.extend(range(len(p.clear_meta), len(e.b)-2*e.n))
     return e.A[keep], e.b[keep]

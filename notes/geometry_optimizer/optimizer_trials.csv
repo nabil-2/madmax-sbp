@@ -1,0 +1,65 @@
+trial,case,method,start_source,final_rms_pct,evaluations,seconds,status,converged,message
+gated_dFix_after-grid-3301,gated_dFix_after,grid,"nominal, then fixed-disk endpoint grid",100.43196956607194,1123,322.3943585611414,0,True,The lower bound for the trust-region radius has been reached
+gated_dFix_after-grid-7321,gated_dFix_after,grid,"nominal, then fixed-disk endpoint grid",100.43196956607203,323,67.58965702704154,0,True,The lower bound for the trust-region radius has been reached
+gated_tFix_after-de-7321,gated_tFix_after,de,nominal-derived de ,99.98628561029149,837,638.5625340009574,0,True,The lower bound for the trust-region radius has been reached
+gated_tFix_after-dfols-point-8200,gated_tFix_after,dfols,Sobol disk pose 472,99.72997030018797,48,80.62303177616559,0,True,Success: rho has reached rhoend
+gated_tFix_after-dfols-point-8201,gated_tFix_after,dfols,Sobol disk pose 154,99.98628421431248,101,163.2973966600839,0,True,Success: rho has reached rhoend
+gated_tFix_after-dfols-point-8202,gated_tFix_after,dfols,Sobol disk pose 234,99.98628421431273,94,147.32777470699511,0,True,Success: rho has reached rhoend
+gated_tFix_after-dfols-point-8203,gated_tFix_after,dfols,Sobol disk pose 210,99.98628421431255,82,175.2674796169158,0,True,Success: rho has reached rhoend
+gated_tFix_after-dfols-point-9100,gated_tFix_after,dfols,projected feasible gap edges and faces,99.98011257169563,45,98.57267867983319,0,True,Success: rho has reached rhoend
+gated_tFix_after-dfols-point-9101,gated_tFix_after,dfols,projected feasible gap edges and faces,99.98628421431248,92,186.18279784498736,0,True,Success: rho has reached rhoend
+gated_tFix_after-dfols-point-9102,gated_tFix_after,dfols,projected feasible gap edges and faces,99.98628421442697,84,184.12017627898604,0,True,Success: rho has reached rhoend
+gated_tFix_after-dfols-space-1041,gated_tFix_after,dfols,nominal-derived dfols space,99.98628421431248,168,217.82549386820756,0,True,Success: rho has reached rhoend
+gated_tFix_after-slsqp-8200,gated_tFix_after,SLSQP,Sobol disk pose 472,99.04399353049197,183,173.73283044388518,,True,Optimization terminated successfully
+gated_tFix_after-slsqp-9100,gated_tFix_after,SLSQP,projected feasible gap edges and faces,99.899126844446,667,623.8582276809029,,True,Optimization terminated successfully
+gated_var_after-cma-nominal-1041,gated_var_after,cma,nominal-derived cma nominal,99.98574142690352,478,396.4669800568372,0,,{}
+gated_var_after-cobyqa-7321,gated_var_after,cobyqa,nominal-derived cobyqa ,99.985503438162,301,258.68854942102917,5,False,The maximum number of function evaluations has been exceeded
+gated_var_after-de-7321,gated_var_after,de,nominal-derived de ,99.98518960936791,1219,434.09077476197854,5,False,The maximum number of function evaluations has been exceeded
+gated_var_after-dfols-nominal-1041,gated_var_after,dfols,nominal-derived dfols nominal,99.96654436385566,482,193.73130922601558,1,False,Warning (max evals): Objective has been called MAXFUN times
+gated_var_after-dfols-point-8200,gated_var_after,dfols,Sobol disk pose 382,99.05229659086184,132,177.25824674707837,0,True,Success: rho has reached rhoend
+gated_var_after-dfols-point-8201,gated_var_after,dfols,Sobol disk pose 472,99.4722463829353,128,177.78292980208062,0,True,Success: rho has reached rhoend
+gated_var_after-dfols-point-8202,gated_var_after,dfols,Sobol disk pose 190,99.29293828988554,113,149.49069836409763,0,True,Success: rho has reached rhoend
+gated_var_after-dfols-point-8203,gated_var_after,dfols,Sobol disk pose 414,99.49628393931232,117,154.85467657493427,0,True,Success: rho has reached rhoend
+gated_var_after-dfols-point-8290,gated_var_after,dfols,diagnostic existing geometry data/3d/time_gated/quality_q0p20/scale_comparison/after_geometry/disk_tilts_threads.npz,96.69210865383393,141,215.4541320570279,0,True,Success: rho has reached rhoend
+gated_var_after-dfols-point-8291,gated_var_after,dfols,independent refinement of saved diagnostic geometry,96.68021376060744,145,226.31485695787705,0,True,Success: rho has reached rhoend
+gated_var_after-dfols-point-9100,gated_var_after,dfols,projected feasible gap edges and faces,97.80251481975827,204,254.0639670449309,0,True,Success: rho has reached rhoend
+gated_var_after-dfols-point-9101,gated_var_after,dfols,projected feasible gap edges and faces,99.61780794853395,77,106.41628265497275,0,True,Success: rho has reached rhoend
+gated_var_after-dfols-point-9102,gated_var_after,dfols,projected feasible gap edges and faces,99.77216712451886,602,978.9597493340261,1,False,Warning (max evals): Objective has been called MAXFUN times
+gated_var_after-dfols-point-9103,gated_var_after,dfols,projected feasible gap edges and faces,99.7508846388904,602,1174.1063179508783,1,False,Warning (max evals): Objective has been called MAXFUN times
+gated_var_after-dfols-profile-1041,gated_var_after,dfols,archived boost-profile point,98.43473654448668,209,266.1699209329672,0,True,Success: rho has reached rhoend
+gated_var_after-gap-7321,gated_var_after,gap,nominal-derived gap ,99.61782272790595,557,211.9559247160796,5,False,The maximum number of function evaluations has been exceeded
+gated_var_after-slsqp-8200,gated_var_after,SLSQP,Sobol disk pose 382,96.89772659926686,1800,1328.667135950178,,False,function evaluation limit
+gated_var_after-slsqp-8290,gated_var_after,SLSQP,diagnostic existing geometry data/3d/time_gated/quality_q0p20/scale_comparison/after_geometry/disk_tilts_threads.npz,96.7021712849555,1800,1268.7472399990074,,False,function evaluation limit
+gated_var_after-slsqp-9100,gated_var_after,SLSQP,projected feasible gap edges and faces,97.10416287098488,642,507.07134651206434,,True,Optimization terminated successfully
+ungated_dFix_after-grid-3301,ungated_dFix_after,grid,"nominal, then fixed-disk endpoint grid",109.18637344560629,1122,390.5096842390485,0,True,The lower bound for the trust-region radius has been reached
+ungated_dFix_after-grid-7321,ungated_dFix_after,grid,"nominal, then fixed-disk endpoint grid",109.1863734456061,322,78.87906964798458,0,True,The lower bound for the trust-region radius has been reached
+ungated_tFix_after-de-7321,ungated_tFix_after,de,nominal-derived de ,97.67935898083692,1057,974.1496020178311,5,False,The maximum number of function evaluations has been exceeded
+ungated_tFix_after-dfols-point-8200,ungated_tFix_after,dfols,Sobol disk pose 486,98.52528914773974,241,166.42123207706027,0,True,Success: rho has reached rhoend
+ungated_tFix_after-dfols-point-8201,ungated_tFix_after,dfols,Sobol disk pose 103,97.74323636371413,256,157.838494325988,0,True,Success: rho has reached rhoend
+ungated_tFix_after-dfols-point-8202,ungated_tFix_after,dfols,Sobol disk pose 193,97.6578674553931,317,421.76630479097366,0,True,Success: rho has reached rhoend
+ungated_tFix_after-dfols-point-8203,ungated_tFix_after,dfols,Sobol disk pose 334,98.33689822335965,361,454.5234178919345,0,True,Success: rho has reached rhoend
+ungated_tFix_after-dfols-point-9100,ungated_tFix_after,dfols,projected feasible gap edges and faces,98.33689783798268,237,396.87074815900996,0,True,Success: rho has reached rhoend
+ungated_tFix_after-dfols-point-9101,ungated_tFix_after,dfols,projected feasible gap edges and faces,99.07409701338771,518,738.5559877359774,0,True,Success: rho has reached rhoend
+ungated_tFix_after-dfols-point-9102,ungated_tFix_after,dfols,projected feasible gap edges and faces,98.53002096877937,294,494.59022312704474,0,True,Success: rho has reached rhoend
+ungated_tFix_after-dfols-point-9103,ungated_tFix_after,dfols,projected feasible gap edges and faces,97.7432393088737,456,707.6796271139756,0,True,Success: rho has reached rhoend
+ungated_tFix_after-dfols-space-1041,ungated_tFix_after,dfols,nominal-derived dfols space,98.52528886959007,451,601.6702264552005,0,True,Success: rho has reached rhoend
+ungated_tFix_after-slsqp-8202,ungated_tFix_after,SLSQP,Sobol disk pose 193,97.7805811605903,717,666.538403543178,,True,Optimization terminated successfully
+ungated_tFix_after-slsqp-9100,ungated_tFix_after,SLSQP,projected feasible gap edges and faces,98.35206223069578,1187,1283.9296909379773,,True,Optimization terminated successfully
+ungated_var_after-cma-nominal-1041,ungated_var_after,cma,nominal-derived cma nominal,98.46485190607322,478,218.14082846906967,0,,{}
+ungated_var_after-cobyqa-7321,ungated_var_after,cobyqa,nominal-derived cobyqa ,98.63748167114949,301,304.5729022859596,5,False,The maximum number of function evaluations has been exceeded
+ungated_var_after-de-7321,ungated_var_after,de,nominal-derived de ,98.32328733512608,1219,532.0974758828525,5,False,The maximum number of function evaluations has been exceeded
+ungated_var_after-dfols-nominal-1041,ungated_var_after,dfols,nominal-derived dfols nominal,99.40625963767488,482,270.2510168349836,1,False,Warning (max evals): Objective has been called MAXFUN times
+ungated_var_after-dfols-point-8200,ungated_var_after,dfols,Sobol disk pose 486,98.25574231058836,502,354.7153957821429,1,False,Warning (max evals): Objective has been called MAXFUN times
+ungated_var_after-dfols-point-8201,ungated_var_after,dfols,Sobol disk pose 103,97.42995359531908,502,383.100465079071,1,False,Warning (max evals): Objective has been called MAXFUN times
+ungated_var_after-dfols-point-8202,ungated_var_after,dfols,Sobol disk pose 193,97.65677812858,502,346.907019051956,1,False,Warning (max evals): Objective has been called MAXFUN times
+ungated_var_after-dfols-point-8203,ungated_var_after,dfols,Sobol disk pose 334,98.3565344909033,502,284.43275085208006,1,False,Warning (max evals): Objective has been called MAXFUN times
+ungated_var_after-dfols-point-8290,ungated_var_after,dfols,diagnostic existing geometry data/3d/quality_q0p30/scale_comparison/tFix/after_geometry/disk_tilts_threads.npz,97.93449373701645,192,288.44865193008445,0,True,Success: rho has reached rhoend
+ungated_var_after-dfols-point-9100,ungated_var_after,dfols,projected feasible gap edges and faces,97.37177785198492,498,937.6689212420024,0,True,Success: rho has reached rhoend
+ungated_var_after-dfols-point-9101,ungated_var_after,dfols,projected feasible gap edges and faces,97.44350219062343,602,1246.9504734729417,1,False,Warning (max evals): Objective has been called MAXFUN times
+ungated_var_after-dfols-point-9102,ungated_var_after,dfols,projected feasible gap edges and faces,98.4390348173369,602,1180.3454600330442,1,False,Warning (max evals): Objective has been called MAXFUN times
+ungated_var_after-dfols-point-9103,ungated_var_after,dfols,projected feasible gap edges and faces,98.43159203512369,602,1237.5959652748425,1,False,Warning (max evals): Objective has been called MAXFUN times
+ungated_var_after-dfols-profile-1041,ungated_var_after,dfols,archived boost-profile point,97.49832629429882,482,770.6583253741264,1,False,Warning (max evals): Objective has been called MAXFUN times
+ungated_var_after-gap-7321,ungated_var_after,gap,nominal-derived gap ,98.80993466116017,557,258.2496140729636,5,False,The maximum number of function evaluations has been exceeded
+ungated_var_after-slsqp-8201,ungated_var_after,SLSQP,Sobol disk pose 103,97.68520247804342,1169,1011.8481265590526,,True,Optimization terminated successfully
+ungated_var_after-slsqp-8290,ungated_var_after,SLSQP,diagnostic existing geometry data/3d/quality_q0p30/scale_comparison/tFix/after_geometry/disk_tilts_threads.npz,97.91967282124799,659,609.072133973008,,True,Optimization terminated successfully
+ungated_var_after-slsqp-9100,ungated_var_after,SLSQP,projected feasible gap edges and faces,97.69503201462139,1787,1823.4074365529232,,True,Optimization terminated successfully

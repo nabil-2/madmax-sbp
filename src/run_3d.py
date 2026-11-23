@@ -27,7 +27,7 @@ from .analysis_3d import (
     THREAD_POSITION_MODES,
 )
 from .geometry_modes import GEOMETRY_MODES, geometry_mode as resolve_geometry_mode
-from .geometry_search import fit_geometry_search, DEFAULT_SEARCH_SEED
+from .geometry_search import fit_block_search, fit_geometry_search, DEFAULT_SEARCH_SEED
 from .analysis_3d_exports import (
     conditional_bands,
     midpoint_maps,
@@ -309,6 +309,7 @@ def run(
     restarts=2,
     search_samples=64,
     search_seed=DEFAULT_SEARCH_SEED,
+    search_strategy="auto",
     data_dir="data/3d",
     thread_positions=None,
     geometry_mode=None,
@@ -349,16 +350,20 @@ def run(
         write_json(output / "checkpoint.json", checkpoint)
         print(json.dumps(checkpoint), flush=True)
 
-    opt = fit_geometry_search(
-        problem,
-        initial,
-        maxiter=maxiter,
-        callback=progress,
-        scale_fit_stage=stage,
-        restarts=restarts,
-        samples=search_samples,
-        seed=search_seed,
+    use_legacy_options = (restarts, search_samples, search_seed) != (2, 64, DEFAULT_SEARCH_SEED)
+    if search_strategy not in ("auto", "legacy", "blocks"):
+        raise ValueError(f"Unknown geometry search strategy {search_strategy!r}")
+    if search_strategy == "blocks" and use_legacy_options:
+        raise ValueError("The restarts, search-samples and search-seed options configure the legacy search")
+    use_blocks = search_strategy == "blocks" or (
+        search_strategy == "auto" and problem.profile_quality_threshold == .30 and not use_legacy_options
     )
+    if use_blocks:
+        opt = fit_block_search(problem, stage, maxiter=maxiter, callback=progress)
+    else:
+        opt = fit_geometry_search(problem, initial, maxiter=maxiter, callback=progress,
+                                  scale_fit_stage=stage, restarts=restarts, samples=search_samples,
+                                  seed=search_seed)
     details = dict(
         geometry_refitted=True,
         success=bool(opt.success),
@@ -413,6 +418,9 @@ def main():
         help="Single-mode output directory; default data/3d/scale_comparison/MODE",
     )
     parser.add_argument("--maxiter", type=int, default=180)
+    parser.add_argument("--search-strategy", choices=("auto", "legacy", "blocks"), default="auto",
+                        help="Use the wider nominal-derived multistart search for the current q < 0.30 grid. "
+                             "Explicit legacy search settings select the original search in auto mode.")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--geometry-mode", choices=GEOMETRY_MODES,
                        help="var fits disks and threads, tFix fits disks, dFix fits threads")
@@ -501,6 +509,8 @@ def main():
                     str(Path(args.output_dir or default_output) / stage),
                     "--maxiter",
                     str(args.maxiter),
+                    "--search-strategy",
+                    args.search_strategy,
                     "--restarts",
                     str(args.restarts),
                     "--search-samples",
@@ -520,6 +530,7 @@ def main():
             restarts=args.restarts,
             search_samples=args.search_samples,
             search_seed=args.search_seed,
+            search_strategy=args.search_strategy,
             data_dir=args.data_dir,
             geometry_mode=mode,
         )

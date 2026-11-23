@@ -40,7 +40,7 @@ uv run jupyter lab
 Or use Python 3.11 or newer:
 
 ```bash
-python -m pip install numpy scipy h5py matplotlib pandas tqdm jupyterlab ipykernel
+python -m pip install numpy scipy h5py matplotlib pandas tqdm jupyterlab ipykernel DFO-LS quadprog
 python -m jupyter lab
 ```
 
@@ -350,10 +350,9 @@ Dataset entry points are in `config/analysis_3d_notebooks.json`.
 [The scale-fit comparison notebook](notebooks/3d_analysis/sbp_3d_scale_comparison_var.ipynb) overlays both
 current procedures, with matching input checks, boost curves, complex residuals,
 scales, fitted geometry, field maps and an advantages/disadvantages table.
-Its two fits use the **same nominal reference and search budget**: a nominal
-local fit followed by two refinements of screened, nominal-derived proposals.
-Each policy selects by its own residual, without using a target boost or saved
-historical geometry. The full reports'
+Both policies start from the same nominal geometry and screen the same feasible disk
+and thread configurations. Each policy ranks and refines candidates with its own
+complex bead-response residual. The full reports'
 rendered plots include
 boost curves, raw measurement spectra and dB traces, the actual incident-beam profile,
 frequency-selection diagnostics, complex chord fits and backgrounds, field
@@ -450,9 +449,10 @@ apertures still enter source and stack propagation. Field maps exclude actual
 material and apply physical bead clearance separately. Transverse integrals
 still use radius 150 mm as their integration domain.
 
-Both production options start from the same nominal geometry, explore the same
-deterministic proposal pool with two additional local fits, fit the 17
-parameters at 23 quality-selected frequencies and evaluate all 401 bins.
+The current q < 0.30 grid uses 44 selected frequencies without the gate and 37
+with the gate. Both scale policies use those frequencies for a given gate
+and evaluate the fitted geometry on all 401 bins. The archived ungated
+q < 0.20 comparison used 23 selected frequencies and three local starts.
 Conditional bands use 1,000 residual block-bootstrap draws with geometry fixed.
 The comparison keeps measurement, beam, disk faces, bounds and optimizer
 settings identical. The default remains `after_geometry`; both current
@@ -509,15 +509,17 @@ gate must retain its response. It does not simulate the filter's action on
 intrinsic ringdown. Preserve an ungated comparison and check gate-width
 sensitivity before interpreting a gated result as a full-setup boost.
 
-The default `var` search screens 16 common thread-offset sign combinations and
-64 Sobol proposals. `tFix` screens the same 64 disk proposals with all thread
-shifts held at zero. `dFix` screens the 16 thread-offset sign combinations and
-64 Sobol proposals varying the eight individual endpoint heights. Each includes the
-nominal candidate, projects proposals onto the feasible region along segments
-from nominal geometry, and refines two distinct low-loss proposals alongside
-the nominal local fit. Use `--restarts 0`
-to reproduce the original single nominal-start procedure. Search settings,
-every local result and the selected start are recorded in each run manifest.
+For q < 0.30, the default optimizer retains the nominal local fit and both
+legacy restarts. With movable disks it also screens 512 Sobol disk poses and
+the edges and faces of the feasible gap region. It refines four interior and
+two boundary starts with SLSQP and tries residual-vector trust-region refinement
+on three of those starts. With fixed disks it screens a 33-by-33 endpoint grid
+per thread and refines its best combination. Both scale policies use the same
+search design. Every finalist is scored on the original physical constraints
+and full complex geometry objective. Use `--search-strategy legacy` for the
+earlier search or `--restarts 0` for a single nominal start. Slurm case plans can
+request the wider search with `"search_strategy": "blocks"`.
+[Benchmark, residuals and boost spectra](notes/geometry_optimizer/README.md)
 
 The current input preparation keeps all 330 raw measurement points
 (`EXCLUDE_TRANSIENTS=False`); the previous six-point exclusion can be selected

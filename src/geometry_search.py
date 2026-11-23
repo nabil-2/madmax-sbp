@@ -210,3 +210,129 @@ def fit_geometry_search(
         ],
     )
     return result
+
+
+def refine_feasible_start(problem, initial, stage, *, maxiter=180, callback=None):
+    """Retain the lowest full-objective evaluation satisfying every original bound."""
+    best = np.asarray(initial).copy()
+    best_loss = problem.loss(best, scale_fit_stage=stage)
+
+    def objective(q):
+        nonlocal best, best_loss
+        value = problem.loss(q, scale_fit_stage=stage)
+        if value < best_loss and problem.feasible(q, tol=2e-8):
+            best, best_loss = np.copy(q), value
+        return value
+
+    local = fit_full_tilt(problem, initial, scale_fit_stage=stage, maxiter=maxiter,
+                          callback=callback, objective=objective)
+    if problem.feasible(local.x, tol=2e-8) and local.fun < best_loss:
+        best, best_loss = local.x.copy(), local.fun
+    exact = problem.loss(best, scale_fit_stage=stage)
+    np.testing.assert_allclose(exact, best_loss, rtol=2e-10, atol=1e-13)
+    return dict(initial_parameters=np.asarray(initial).tolist(), parameters=best.tolist(),
+                loss=float(exact), success=bool(local.success), status=int(local.status),
+                terminal_parameters=local.x.tolist(), terminal_loss=float(local.fun),
+                message=str(local.message), iterations=int(local.nit), evaluations=int(local.nfev),
+                gradient_evaluations=int(local.njev))
+
+
+def refine_search_route(problem, initial, stage, family, *, maxiter=180, callback=None):
+    """Use the scalar solver alone or initialize it with a residual-vector trust region."""
+    if not family.startswith("residual_"):
+        return refine_feasible_start(problem, initial, stage, maxiter=maxiter, callback=callback)
+    from .geometry_residual_solver import residual_refinement
+
+    residual = residual_refinement(problem, initial, stage)
+    polish = refine_feasible_start(problem, residual["parameters"], stage, maxiter=maxiter, callback=callback)
+    completed = [run for run in (residual, polish) if run["success"]]
+    winner = min(completed or [residual, polish], key=lambda r: r["loss"])
+    return dict(winner, initial_parameters=np.asarray(initial).tolist(), iterations=polish["iterations"],
+                evaluations=residual["evaluations"] + polish["evaluations"],
+                gradient_evaluations=polish["gradient_evaluations"], residual_solver=residual, polish=polish)
+
+
+def block_starts(problem, stage):
+    """Build the wider, matched search design solely from the nominal setup."""
+    from .geometry_block_search import (
+        BLOCK_SEED, disk_screen, distinct_disk_starts, fixed_disk_screen, gap_face_poses, sobol_disk_poses,
+    )
+    initial = problem.nominal
+    baseline = screen_nominal_candidates(problem, initial, scale_fit_stage=stage)
+    starts = [("legacy_0", initial)]
+    for i, j in enumerate(baseline["selected_indices"], 1):
+        starts.append((f"legacy_{i}", baseline["parameters"][j]))
+    fields = len(baseline["losses"])
+    digest = hashlib.sha256(baseline["candidate_pool_sha256"].encode())
+    if problem.geometry_mode == "dFix":
+        rows, checksum, calls = fixed_disk_screen(problem, [stage])
+        starts.append(("grid_0", np.asarray(rows[stage]["q"])))
+        digest.update(checksum.encode())
+        fields += calls
+    else:
+        for name, poses, endpoints, n_starts in (
+            ("sobol", sobol_disk_poses(problem), 8, 4),
+            ("face", gap_face_poses(problem), 6, 2),
+        ):
+            rows, checksum, calls = disk_screen(problem, poses, stage, seed=BLOCK_SEED, count=endpoints)
+            digest.update(checksum.encode())
+            fields += calls
+            for i, row in enumerate(distinct_disk_starts(rows, n_starts)):
+                starts.append((f"{name}_{i}", np.asarray(row["q"])))
+        alternatives = [(f"residual_{name}", q) for name, q in starts if name in ("sobol_0", "sobol_1", "face_0")]
+        starts.extend(alternatives)
+    return starts, dict(seed=BLOCK_SEED, samples=1089 if problem.geometry_mode == "dFix" else 512,
+                        restarts=len(starts)-1, loss_tie_tolerance=1e-8,
+                        nominal_parameters=initial.tolist(), candidate_pool_sha256=digest.hexdigest(),
+                        coarse_evaluations=fields)
+
+
+def continue_feasible_route(problem, initial, stage, *, maxiter=180):
+    """Change local solver at a promising unfinished point before one final polish."""
+    if problem.geometry_mode == "dFix":
+        return refine_feasible_start(problem, initial, stage, maxiter=maxiter)
+    from .geometry_residual_solver import residual_refinement
+
+    residual = residual_refinement(problem, initial, stage, budget=500, radius=.04)
+    if residual["success"]:
+        return dict(residual, iterations=0)
+    polish = refine_feasible_start(problem, residual["parameters"], stage, maxiter=maxiter)
+    return dict(polish, initial_parameters=np.asarray(initial).tolist(),
+                evaluations=residual["evaluations"] + polish["evaluations"], residual_solver=residual)
+
+
+def continuation_index(losses, converged, tolerance=1e-8):
+    """Give one more local solve to the best unfinished route if it beats every converged fit."""
+    best_finished = min((v for v, ok in zip(losses, converged) if ok), default=np.inf)
+    pending = [i for i, (v, ok) in enumerate(zip(losses, converged))
+               if not ok and np.isfinite(v) and v < best_finished - tolerance]
+    return min(pending, key=lambda i: losses[i], default=None)
+
+
+def fit_block_search(problem, stage, *, maxiter=180, callback=None):
+    """Run the nominal-start controls and the new constrained multistart fit serially."""
+    from scipy.optimize import OptimizeResult
+
+    starts, design = block_starts(problem, validate_scale_fit_stage(stage))
+    runs = []
+    for index, (family, q) in enumerate(starts):
+        hook = None if callback is None else lambda x: callback(x, start_index=index)
+        local = refine_search_route(problem, q, stage, family, maxiter=maxiter, callback=hook)
+        runs.append(dict(local, family=family))
+    index = continuation_index([r["loss"] for r in runs], [r["success"] for r in runs])
+    if index is not None:
+        parent = runs[index]
+        continuation = continue_feasible_route(problem, np.asarray(parent["parameters"]), stage, maxiter=maxiter)
+        continuation.update(family="continue_" + parent["family"], parent=parent["family"])
+        runs.append(continuation)
+    eligible = [i for i, run in enumerate(runs) if run["success"] and np.isfinite(run["loss"]) and run["loss"] < 1e3]
+    if not eligible:
+        raise RuntimeError("No local refinement converged to a feasible geometry")
+    minimum = min(runs[i]["loss"] for i in eligible)
+    best = next(i for i in eligible if runs[i]["loss"] <= minimum + design["loss_tie_tolerance"])
+    winner = runs[best]
+    search = dict(design, policy="Nominal controls plus feasible disk-gap and thread-end search",
+                  selected_start=best, minimum_converged_loss=minimum, starts=runs)
+    return OptimizeResult(x=np.asarray(winner["parameters"]), fun=winner["loss"], success=True,
+                          status=winner["status"], message=winner["message"], nit=winner["iterations"],
+                          nfev=winner["evaluations"], njev=winner["gradient_evaluations"], search=search)

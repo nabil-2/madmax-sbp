@@ -19,7 +19,8 @@ import numpy as np
 from .analysis_3d import EndpointFitProblem, fit_full_tilt
 from .analysis_3d_inputs import prepare_measurement, load_measurement
 from .analysis_3d_frequency_plots import selection_diagnostics
-from .geometry_search import screen_nominal_candidates, DEFAULT_SEARCH_SEED
+from .geometry_search import (block_starts, continuation_index, continue_feasible_route, refine_search_route,
+                              screen_nominal_candidates, DEFAULT_SEARCH_SEED)
 from .julia_physics import backend_info
 from .run_3d import export_analysis, input_fingerprints, nominal_parameters
 from .time_gating import TimeGate, preprocessing_metadata
@@ -104,8 +105,13 @@ def screen(case, plan):
     info = hardware()
     initial = nominal_parameters(plan["geometry"])
     began = time.perf_counter()
-    screened = screen_nominal_candidates(problem, initial, scale_fit_stage=case["scale_fit_stage"])
-    screened = {k: v.tolist() if isinstance(v, np.ndarray) else v for k, v in screened.items()}
+    if case.get("search_strategy", "legacy") == "blocks":
+        starts, design = block_starts(problem, case["scale_fit_stage"])
+        screened = dict(design, block_design=design, families=[name for name, _ in starts],
+                        parameters=[q.tolist() for _, q in starts], selected_indices=list(range(1, len(starts))))
+    else:
+        screened = screen_nominal_candidates(problem, initial, scale_fit_stage=case["scale_fit_stage"])
+        screened = {k: v.tolist() if isinstance(v, np.ndarray) else v for k, v in screened.items()}
     screened.update(info, nominal_parameters=initial.tolist(), seconds=time.perf_counter() - began,
                     input_fingerprints=input_fingerprints(case["data_directory"]),
                     source_sha256=plan["source_sha256"])
@@ -121,6 +127,8 @@ def fit(case, plan, index):
     if index:
         screened = json.loads((output / "screen.json").read_text())
         assert screened["input_fingerprints"] == fingerprints
+        if not 1 <= index <= len(screened["selected_indices"]):
+            raise ValueError(f"Start {index} is outside this search design")
         initial = np.asarray(screened["parameters"][screened["selected_indices"][index - 1]])
     output /= f"start_{index}"
     began = time.perf_counter()
@@ -136,15 +144,24 @@ def fit(case, plan, index):
         write_json(output / "checkpoint.json", record)
         print(json.dumps(record), flush=True)
 
-    result = fit_full_tilt(problem, initial, maxiter=180, callback=progress, scale_fit_stage=stage)
-    record = dict(info, success=bool(result.success), message=str(result.message), status=int(result.status),
-                  parameters=result.x.tolist(), initial_parameters=initial.tolist(), initial_loss=float(initial_loss),
-                  final_loss=float(result.fun), iterations=int(result.nit),
-                  function_evaluations=int(result.nfev), gradient_evaluations=int(result.njev),
+    if case.get("search_strategy", "legacy") == "blocks":
+        family = screened["families"][index] if index else "legacy_0"
+        local = refine_search_route(problem, initial, stage, family, callback=progress)
+        q = np.asarray(local["parameters"])
+        record = dict(info, success=local["success"], status=local["status"], message=local["message"],
+                      final_loss=local["loss"], iterations=local["iterations"],
+                      function_evaluations=local["evaluations"], gradient_evaluations=local["gradient_evaluations"])
+    else:
+        result = fit_full_tilt(problem, initial, maxiter=180, callback=progress, scale_fit_stage=stage)
+        q = result.x
+        record = dict(info, success=bool(result.success), status=int(result.status), message=str(result.message),
+                      final_loss=float(result.fun), iterations=int(result.nit),
+                      function_evaluations=int(result.nfev), gradient_evaluations=int(result.njev))
+    record.update(parameters=q.tolist(), initial_parameters=initial.tolist(), initial_loss=float(initial_loss),
                   fit_seconds=time.perf_counter() - began, geometry_refitted=True,
                   scale_fit_stage=stage, profile_quality_threshold=case["quality_threshold"],
                   fit_frequency_count=len(problem.f), input_fingerprints=fingerprints,
-                  source_sha256=plan["source_sha256"], feasible=problem.feasible(result.x),
+                  source_sha256=plan["source_sha256"], feasible=problem.feasible(q),
                   preprocessing=problem.preprocessing_metadata)
     record["geometry_mode"] = problem.geometry_mode
     record["thread_positions"] = problem.thread_positions
@@ -156,31 +173,53 @@ def fit(case, plan, index):
 def export(case, plan):
     output = Path(case["output_directory"])
     screened = json.loads((output / "screen.json").read_text())
-    runs = [json.loads((output / f"start_{i}/complete.json").read_text()) for i in range(3)]
+    count = 1 + len(screened["selected_indices"])
+    runs = [json.loads((output / f"start_{i}/complete.json").read_text()) for i in range(count)]
     for run in runs:
         assert run["input_fingerprints"] == input_fingerprints(case["data_directory"])
         assert run["source_sha256"] == plan["source_sha256"]
+    families = list(screened.get("families", (f"legacy_{i}" for i in range(count))))
+    if "block_design" in screened:
+        parent = continuation_index([r["final_loss"] for r in runs], [r["success"] and r["feasible"] for r in runs])
+        if parent is not None:
+            problem = open_problem(case, plan["geometry"])
+            began = time.perf_counter()
+            local = continue_feasible_route(problem, runs[parent]["parameters"], case["scale_fit_stage"])
+            continued = dict(runs[parent], **hardware())
+            continued.update(parameters=local["parameters"], initial_parameters=local["initial_parameters"],
+                             final_loss=local["loss"], initial_loss=runs[parent]["final_loss"],
+                             status=local["status"], success=local["success"], iterations=local["iterations"],
+                             message=local["message"], function_evaluations=local["evaluations"],
+                             gradient_evaluations=local["gradient_evaluations"], fit_seconds=time.perf_counter()-began,
+                             feasible=problem.feasible(np.array(local["parameters"]), tol=2e-8))
+            families.append("continue_" + families[parent])
+            runs.append(continued)
     eligible = [i for i, run in enumerate(runs) if run["success"] and run["feasible"] and np.isfinite(run["final_loss"])]
     if not eligible:
-        raise RuntimeError("None of the three starts converged to a feasible geometry")
+        raise RuntimeError("No search start converged to a feasible geometry")
     minimum = min(runs[i]["final_loss"] for i in eligible)
     best = next(i for i in eligible if runs[i]["final_loss"] <= minimum + 1e-8)
     details = dict(runs[best])
-    details.update(hardware(), starts=3, iterations=sum(r["iterations"] for r in runs),
+    design = screened.get("block_design")
+    if design is None:
+        design = dict(policy="Nominal first, deterministic nominal-derived proposals, lowest converged residual",
+                      seed=DEFAULT_SEARCH_SEED, samples=64, restarts=count-1, loss_tie_tolerance=1e-8,
+                      nominal_parameters=screened["nominal_parameters"], coarse_evaluations=len(screened["losses"]),
+                      candidate_pool_sha256=screened["candidate_pool_sha256"])
+    else:
+        design = dict(design, policy="Nominal controls plus feasible disk-gap and thread-end search")
+    details.update(hardware(), starts=len(runs), iterations=sum(r["iterations"] for r in runs),
                    selected_local_iterations=runs[best]["iterations"],
-                   function_evaluations=sum(r["function_evaluations"] for r in runs) + len(screened["losses"]),
+                   function_evaluations=sum(r["function_evaluations"] for r in runs) + design["coarse_evaluations"],
                    initial_parameters=screened["nominal_parameters"], initial_loss=runs[0]["initial_loss"],
                    fit_seconds=sum(r["fit_seconds"] for r in runs) + screened["seconds"],
                    fit_timing="Sum of parallel starts and screening",
-                   search=dict(
-                       policy="Nominal first, deterministic nominal-derived proposals, lowest converged residual",
-                       seed=DEFAULT_SEARCH_SEED, samples=64, restarts=2, selected_start=best,
-                       loss_tie_tolerance=1e-8, minimum_converged_loss=minimum,
-                       nominal_parameters=screened["nominal_parameters"], coarse_evaluations=len(screened["losses"]),
-                       candidate_pool_sha256=screened["candidate_pool_sha256"],
-                       starts=[dict(initial_parameters=r["initial_parameters"], success=r["success"],
-                                    message=r["message"], loss=r["final_loss"], parameters=r["parameters"],
-                                    iterations=r["iterations"], evaluations=r["function_evaluations"]) for r in runs]))
+                   search=dict(design, selected_start=best, minimum_converged_loss=minimum,
+                               starts=[dict(initial_parameters=r["initial_parameters"], success=r["success"],
+                                            message=r["message"], loss=r["final_loss"], parameters=r["parameters"],
+                                            iterations=r["iterations"], evaluations=r["function_evaluations"],
+                                            family=families[i])
+                                       for i, r in enumerate(runs)]))
     target = Path(case["result_directory"])
     report = export_analysis(runs[best]["parameters"], details, target, output / "export",
                              geometry=plan["geometry"], data_dir=case["data_directory"])
@@ -193,7 +232,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("prepare", "screen", "fit", "export"))
     parser.add_argument("name", help="Dataset or case key from the plan")
-    parser.add_argument("index", nargs="?", type=int, choices=(0, 1, 2))
+    parser.add_argument("index", nargs="?", type=int)
     parser.add_argument("--plan", default="outputs/3d_variants/plan.json")
     args = parser.parse_args()
     plan = json.loads(Path(args.plan).read_text())
@@ -206,7 +245,7 @@ def main():
     elif args.action == "screen":
         screen(plan["cases"][args.name], plan)
     elif args.action == "fit":
-        if args.index is None:
+        if args.index is None or args.index < 0:
             parser.error("fit requires a start index")
         fit(plan["cases"][args.name], plan, args.index)
     else:

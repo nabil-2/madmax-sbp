@@ -20,24 +20,20 @@ The displacement column gives the extremes of the sampled shifts within 5% RMS o
 
 | Gate | Geometry | Scale fit | Weakest change [% RMS/mm] | Displacement within 5% [mm] | Lowest measured RMS [%] | Saved boost | Boosts within +1 pp | Qualifying targets |
 |---|---|---|---:|---:|---:|---:|---:|---:|
-| Off | `var` | During | 0.348 | +0.000 | 40.622 | 499.7 | 349.8 to 649.6 | 6/8 |
-| Off | `var` | After | 0.377 | +0.000 | 97.600 | 176.8 | 123.8 to 499.7 | 8/8 |
-| Off | `tFix` | During | 2.47 | -0.212 to +0.000 | 42.547 | 95.9 | 86.3 to 124.6 | 4/8 |
-| Off | `tFix` | After | 3.78 | +0.000 to +0.212 | 97.942 | 274.3 | 95.9 to 356.6 | 8/8 |
-| Off | `dFix` | During | 0.468 | +0.000 | 64.249 | 548.9 | 494.1 to 645.7 | 4/8 |
+| Off | `var` | During | 0.445 | +0.000 to +0.112 | 40.520 | 515.7 | 361.0 to 670.4 | 5/8 |
+| Off | `var` | After | 0.232 | -0.223 to +0.000 | 97.406 | 43.6 | 30.5 to 515.7 | 8/8 |
+| Off | `tFix` | During | 2.47 | +0.000 | 42.547 | 95.9 | 86.3 to 124.6 | 4/8 |
+| Off | `tFix` | After | 1.55 | +0.000 | 97.614 | 35.5 | 24.9 to 95.9 | 8/8 |
+| Off | `dFix` | During | 0.478 | +0.000 | 64.249 | 548.8 | 493.9 to 645.6 | 4/8 |
 | Off | `dFix` | After | 0.595 | +0.000 | 109.186 | 893.5 | 893.5 | 1/6 |
-| On | `var` | During | 0.269 | +0.000 | 25.636 | 286.2 | 200.4 to 372.1 | 5/8 |
-| On | `var` | After | 0.139 | +0.000 | 99.051 | 9.2 | 6.5 to 286.2 | 8/8 |
-| On | `tFix` | During | 3.38 | +0.000 | 34.171 | 115.9 | 40.6 to 150.7 | 6/8 |
-| On | `tFix` | After | 0.0354 | +0.000 | 99.963 | 5.0 | 3.5 to 115.9 | 8/8 |
-| On | `dFix` | During | 0.316 | +0.000 | 58.240 | 265.7 | 239.2 to 312.1 | 4/8 |
-| On | `dFix` | After | 0.279 | +0.000 | 100.433 | 430.5 | 301.3 to 430.5 | 5/6 |
+| On | `var` | During | 0.269 | +0.000 | 25.480 | 286.3 | 200.4 to 372.2 | 5/8 |
+| On | `var` | After | 0.0995 | +0.000 | 95.711 | 20.4 | 18.4 to 26.6 | 4/8 |
+| On | `tFix` | During | 4.41 | +0.000 | 31.710 | 29.3 | 20.5 to 38.1 | 5/8 |
+| On | `tFix` | After | 10.8 | +0.000 | 98.120 | 153.6 | 88.4 to 199.6 | 5/8 |
+| On | `dFix` | During | 0.312 | +0.000 | 58.240 | 265.7 | 239.1 to 311.6 | 4/8 |
+| On | `dFix` | After | 0.236 | +0.000 | 100.432 | 428.7 | 300.1 to 428.7 | 5/6 |
 
-Independent forward evaluations verified all 220 constrained profile points. Direct steps of 0.0001 mm along the weakest directions reproduced the local singular values to within 0.92% at both reference geometries for both scale treatments.
-
-For ungated `dFix` with scale during, the start from the fitted geometry reached 392.1695 at a target of 392.0688 after continuation. The other start reached 392.0688 and supplied the independently verified point.
-
-The gated fixed-thread scale-after fit required an extra feasibility search at a target boost of 3.4770. The paired starting geometry first stalled at a higher boost. A line segment between geometries visited from that same seed crossed the target. Starting there, the constrained fit converged at 3.4770 with 99.9877% measured-trace RMS.
+Independent forward evaluations verified all 220 constrained profile points. At least one start reached each target. Across both starts per point, 427 of 440 met the constraint and local convergence criteria. Direct steps of 0.0001 mm along the weakest directions reproduced the local singular values to within 1.02% across the two reference geometries and scale treatments.
 
 ## Reproduce the checks
 

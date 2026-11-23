@@ -432,10 +432,15 @@ include **T0–T3**.
 
 Both options define the same nominal geometry as the search reference, use
 the same selected frequencies and impose the same bounds and clearance constraints.
-The loss is nonconvex: a converged local fit need not be the best feasible fit.
-After the nominal local fit, examine feasible perturbations of the nominal
-geometry and refine distinct low-loss candidates. From the converged feasible
-solutions :math:`g^{(k)}`, retain
+The loss is nonconvex. In addition to fitting from nominal geometry, sample
+permitted gap changes, disk tilts and thread endpoints. At fixed disks, a
+thread's simulated trace depends only on its two endpoints, so traces from
+different threads can be combined. Score these combinations with the chosen
+loss, including its shared scale only for scale during. Refine candidates
+from distinct gap configurations and from the boundary of the permitted
+region. For fixed disks, refine the best combination from a grid of endpoint
+pairs. Let :math:`g^{(k)}` be the lowest-loss feasible geometry evaluated in
+each converged local search. Select
 
 .. math::
 

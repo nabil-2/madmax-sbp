@@ -23,13 +23,13 @@ Ungated fits use 44 selected frequencies; gated fits use 37. The gate is 20–45
 
 ## Fixed-disk results
 
-The residual below is the pooled relative RMS of the complex bead response after applying the fitted scale on the selected frequencies. The unscaled boost at 20.825 GHz is 50.65 for all four cases. Moving a thread changes where its beads sample the field and therefore can change the fitted scale. Both T2 endpoints reach the lower allowed shift of −2.00 mm in all four fits.
+The unscaled boost at 20.825 GHz is 50.65 in all four cases. Moving a thread changes where its beads sample the field, which can change the fitted scale. Both T2 endpoints reached their lower shift bound of −2.00 mm in all four fits. The residual column uses the fitted scale on the selected frequencies.
 
 | Time gate | Scale fit | Post-scale RMS | Scaled boost at 20.825 GHz | Peak scaled boost | Peak frequency |
 |---|---|---:|---:|---:|---:|
-| Off | During | 64.25% | 548.94 | 548.94 | 20.825 GHz |
+| Off | During | 64.25% | 548.82 | 548.82 | 20.825 GHz |
 | Off | After | 69.81% | 893.52 | 893.52 | 20.825 GHz |
-| On | During | 58.25% | 265.74 | 285.30 | 20.855 GHz |
-| On | After | 64.63% | 430.45 | 459.25 | 20.850 GHz |
+| On | During | 58.24% | 265.70 | 285.24 | 20.855 GHz |
+| On | After | 65.33% | 428.74 | 458.73 | 20.855 GHz |
 
-[Residuals and boost for all twelve fits](../../notes/threads_fixed_comparison.md)
+[Residuals and boost for all twelve fits](../../notes/threads_fixed_comparison.md) · [Optimizer comparison and spectra](../../notes/geometry_optimizer/README.md)

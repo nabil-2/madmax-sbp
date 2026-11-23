@@ -594,7 +594,7 @@ def summarize(p, q, details):
     return rec, arr
 
 
-def fit_full_tilt(problem, initial=None, *, maxiter=180, callback=None, scale_fit_stage="after_geometry"):
+def fit_full_tilt(problem, initial=None, *, maxiter=180, callback=None, scale_fit_stage="after_geometry", objective=None):
     """One constrained SLSQP start; use several explicit starts for a search.
 
     Start from the nominal geometry. Equal bounds hold the chosen coordinates
@@ -616,7 +616,7 @@ def fit_full_tilt(problem, initial=None, *, maxiter=180, callback=None, scale_fi
             "This full-tilt fitting wrapper requires T0–T3; held-out endpoints are unidentifiable"
         )
     return minimize(
-        lambda q: problem.loss(q, scale_fit_stage=scale_fit_stage),
+        objective if objective is not None else lambda q: problem.loss(q, scale_fit_stage=scale_fit_stage),
         initial,
         method="SLSQP",
         bounds=problem.bounds(),

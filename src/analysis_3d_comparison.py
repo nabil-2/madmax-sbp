@@ -286,7 +286,7 @@ def comparison_figures(cases, *, legacy=None, frequency_GHz=20.825):
                 fig,
                 "scaled_boost" + ("_zoom" if zoom else ""),
                 "Scaled boost comparison",
-                "Both current analyses use identical inputs and nominal-derived search budgets. Shading is the conditional 16–84% scale-bootstrap interval at fixed geometry; geometry uncertainty is excluded. Historical: best of three starts, with a different sample/frequency policy.",
+                "Both fits use the same measured inputs and search design. Shading covers the 16th to 84th percentiles of the fitted-scale bootstrap at fixed geometry. The historical fit used three starts and a different selection of samples and frequencies.",
             )
         )
     fig, ax = plt.subplots(figsize=(10, 4.8))
