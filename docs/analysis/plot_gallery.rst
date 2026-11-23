@@ -26,9 +26,11 @@ residual at nominal geometry** for the same four-thread comparison with the
 disks and thread endpoints at their nominal positions and :math:`c_\nu=1`.
 
 In any current :math:`q<0.30` configuration, search for **nominal geometry RMS**.
-The upper panel shows the nominal residual at each selected frequency, before
-scaling and with a fitted scale. The lower panels compare nominal and fitted
-RMS for all twelve geometry fits. Each row uses the scale policy of that fit.
+Open **comparison across fits** for the nominal and fitted RMS in all twelve
+geometry fits. The two columns show measurements without and with time gating.
+Rows show whether disks and thread endpoints were fixed or fitted and when the
+scale factor entered the fit. Open **residual by frequency** to see the nominal model at
+each selected frequency with the scale fixed at one and with the scale fitted.
 
 With **Time gate** set to **On**, search for **total reflection** to see
 the delay response, the complex frequency spectrum, and the four thread
