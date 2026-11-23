@@ -253,20 +253,16 @@ def post_scale_residual_figure(
     for stage, (_, color) in STYLES.items():
         result = cases[stage]["result"]
         frequency = result["frequency_hz"] / 1e9
-        selected = result["eligible"].astype(bool)
         residual = 100 * result["relative_residual"]
         label = scale_during_label if stage == "profiled" else scale_after_label
         axis.plot(frequency, residual, color=color, label=label)
-        axis.scatter(frequency[selected], residual[selected], color=color, s=16,
-                     edgecolors="white", linewidths=0.4, zorder=3)
     axis.set(xlabel=x_label, ylabel=y_label, title=title, ylim=(0, 105), xlim=(20, 22))
     axis.legend()
     figure.tight_layout()
     return entry(
         figure, "post_scale_residuals", "Post-scale residual comparison",
         "Both fitted geometries are compared using the same post-scale complex residual. "
-        "Dots mark their common quality-selected fit frequencies. These are the same curves "
-        "as the lower panel of the two-panel residual comparison.",
+        "These curves also appear in the lower panel of the two-panel residual comparison.",
     )
 
 
@@ -274,7 +270,6 @@ def comparison_figures(cases, *, legacy=None, frequency_GHz=20.825):
     validate_comparison(cases)
     entries = []
     f = cases["after_geometry"]["result"]["frequency_hz"] / 1e9
-    selected = cases["after_geometry"]["result"]["eligible"]
     for zoom in (False, True):
         fig, ax = plt.subplots(figsize=(10, 4.8))
         for stage, (label, color) in STYLES.items():
@@ -344,15 +339,6 @@ def comparison_figures(cases, *, legacy=None, frequency_GHz=20.825):
         a = cases[stage]["result"]
         for ax, key in zip(axes, ("geometry_relative_residual", "relative_residual")):
             ax.plot(f, 100 * a[key], color=color, label=label)
-            ax.scatter(
-                f[selected],
-                100 * a[key][selected],
-                color=color,
-                s=16,
-                edgecolors="white",
-                linewidths=0.4,
-                zorder=3,
-            )
     axes[0].set(
         yscale="log",
         ylabel="Unscaled residual [%]",
@@ -372,10 +358,11 @@ def comparison_figures(cases, *, legacy=None, frequency_GHz=20.825):
             fig,
             "complex_residuals",
             "Unscaled and post-scale residuals",
-            "Both residual definitions are evaluated for both geometries. Dots mark the common quality-selected fit frequencies. The upper panel uses a logarithmic y axis. The two optimizers minimize different objectives.",
+            "Both residual definitions are evaluated for both geometries. The upper panel uses a logarithmic y axis. The two optimizers minimize different objectives.",
         )
     )
     fig, axes = plt.subplots(2, 1, figsize=(10, 7), sharex=True)
+    selected = cases["after_geometry"]["result"]["eligible"]
     for stage, (label, color) in STYLES.items():
         c = cases[stage]["result"]["quadratic_scale"]
         axes[0].plot(f, abs(c), color=color, label=label)

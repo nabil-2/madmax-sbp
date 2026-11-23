@@ -1274,7 +1274,7 @@ def scale_factor_figure(
         "Magnitude of the saved common complex reflection-response coefficient. "
         "This dimensionless factor multiplies the geometry-only boost: beta_scaled² = |c| beta_geometry². "
         "The corresponding field-amplitude multiplier is sqrt(|c|). "
-        f"Dots mark the same {int(use.sum())} quality-selected bins as in the residual plot. "
+        f"Dots mark the {int(use.sum())} frequencies selected for the geometry fit. "
         "No additional fit or normalization is applied.",
     )
 
@@ -1293,38 +1293,40 @@ def combined_residual_figure(
     *,
     stem=None,
     unscaled_model=False,
+    nominal_result=None,
     profile_frequency_GHz=None,
     title_template="{case_title} | {residual_title}",
     x_label="Frequency [GHz]",
     combined_y_label="Relative residual [%]",
     objective_label_template="Residual | T3–T0",
-    fit_bins_label_template="{fit_bin_count} quality-selected bins",
+    fit_bins_label_template=None,
     control_label="New fixed-thread tilts | same all-four objective",
 ):
-    """Plot the pooled complex residual spectrum for the supplied geometry."""
-    combined_residual = a["geometry_relative_residual"] if unscaled_model else a["relative_residual"]
+    """Plot the pooled residual and, if supplied, the same residual at nominal geometry."""
+    key = "geometry_relative_residual" if unscaled_model else "relative_residual"
+    combined_residual = a[key]
+    if nominal_result is not None and not np.array_equal(nominal_result["frequency_hz"], a["frequency_hz"]):
+        raise ValueError("Nominal and fitted residuals must use the same frequency grid.")
     combined_fig, combined_ax = plt.subplots(
         figsize=(6.5, 3.6), layout="constrained"
     )
     f = a["frequency_hz"] / 1e9
-    use = a["eligible"].astype(bool)
+    if nominal_result is not None:
+        combined_ax.plot(f, 100 * nominal_result[key], color="#0072B2", ls="-.",
+                         label="Nominal geometry")
     combined_ax.plot(
         f,
         100 * combined_residual,
         color=COLOR,
         label=render_text(objective_label_template, scope=SCOPE),
     )
-    combined_ax.plot(
-        f[use],
-        100 * combined_residual[use],
-        "o",
-        color="#E69F00",
-        ms=5,
-        markeredgecolor="white",
-        markeredgewidth=0.6,
-        zorder=3,
-        label=render_text(fit_bins_label_template, fit_bin_count=int(use.sum())),
-    )
+    if fit_bins_label_template:
+        use = a["eligible"].astype(bool)
+        combined_ax.plot(
+            f[use], 100 * combined_residual[use], "o", color="#E69F00", ms=5,
+            markeredgecolor="white", markeredgewidth=0.6, zorder=3,
+            label=render_text(fit_bins_label_template, fit_bin_count=int(use.sum())),
+        )
     if control is not None:
         control_residual = (_unscaled_reflection_residual(control, slice(None)) if unscaled_model
                             else control["all_thread_residual"])
@@ -1351,18 +1353,17 @@ def combined_residual_figure(
         xlabel=x_label,
     )
     combined_ax.grid(alpha=0.15)
-    combined_ax.legend(fontsize=7.8, ncol=2)
+    combined_ax.legend(fontsize=7.8, ncol=3 if nominal_result is not None else 2)
     if unscaled_model:
         return entry(combined_fig, stem or "objective_before_scaling", "Residual before scaling",
                      f"The unscaled model and the background-subtracted data use {SCOPE}. "
-                     f"Dots mark the {int(use.sum())} bins used to fit the geometry. "
                      "The dashed line is the residual for a model that predicts zero bead response.")
     return entry(
         combined_fig,
         stem or "objective_comparison",
         "Relative residual",
         "The normalized fit residual is displayed as a percentage; it is not a response scale factor. "
-        f"The curve uses {SCOPE}; dots mark the {int(use.sum())} profile-quality-selected bins. "
+        f"The curve uses {SCOPE}. "
         + (
             "T0 is a held-out prediction and does not determine the common coefficient. "
             if len(FIT_THREADS) == 3
@@ -1388,7 +1389,7 @@ def residual_figures(
     combined_y_label="Relative residual [%]",
     individual_y_label="Individual residual [%]",
     objective_label_template="Residual | T3–T0",
-    fit_bins_label_template="{fit_bin_count} quality-selected bins",
+    fit_bins_label_template=None,
     control_label="New fixed-thread tilts | same all-four objective",
     thread_label_template="T{thread_index}{held_out}",
     held_out_label=" | held out",

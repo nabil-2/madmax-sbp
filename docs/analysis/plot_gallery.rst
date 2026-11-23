@@ -24,6 +24,8 @@ threads and for each thread individually. The dashed line at 100% marks
 the residual for a model that predicts zero bead response. Open **Combined
 residual at nominal geometry** for the same four-thread comparison with the
 disks and thread endpoints at their nominal positions and :math:`c_\nu=1`.
+Open **Nominal and fitted geometry** to see both unscaled residual curves on
+the same axes across 20–22 GHz.
 
 In any current :math:`q<0.30` configuration, search for **nominal geometry RMS**.
 Open **comparison across fits** for the nominal and fitted RMS in all twelve

@@ -76,7 +76,7 @@ class ReflectionProfilePlots(unittest.TestCase):
             pooled, individual = [item["figure"].axes[0] for item in entries]
             expected = 100 * relative(error, slice(None))
             np.testing.assert_allclose(pooled.lines[0].get_ydata(), expected)
-            np.testing.assert_allclose(pooled.lines[1].get_ydata(), expected[:1])
+            self.assertFalse(any(line.get_marker() == "o" for line in pooled.lines))
             for t in range(4):
                 np.testing.assert_allclose(individual.lines[t].get_ydata(), 100 * relative(error, threads == t))
         for item in unscaled:
@@ -94,10 +94,23 @@ class ReflectionProfilePlots(unittest.TestCase):
         only_combined = combined_residual_figure(nominal, unscaled_model=True, stem="nominal_residual_before_scaling")
         self.addCleanup(plt.close, only_combined["figure"])
         self.assertNotEqual(only_combined["stem"], unscaled[0]["stem"])
-        curve, selected, zero_model = only_combined["figure"].axes[0].lines
+        curve, zero_model = only_combined["figure"].axes[0].lines
         np.testing.assert_array_equal(curve.get_ydata(), [100, 100])
-        np.testing.assert_array_equal(selected.get_xdata(), frequencies[nominal["eligible"]] / 1e9)
         np.testing.assert_array_equal(zero_model.get_ydata(), [100, 100])
+
+        overlay = combined_residual_figure(result, nominal_result=nominal, unscaled_model=True,
+                                           objective_label_template="Fitted geometry")
+        self.addCleanup(plt.close, overlay["figure"])
+        nominal_curve, fitted_curve, zero_model = overlay["figure"].axes[0].lines
+        self.assertEqual([nominal_curve.get_label(), fitted_curve.get_label()], ["Nominal geometry", "Fitted geometry"])
+        for actual, original in ((nominal_curve, curve), (fitted_curve, combined.lines[0])):
+            np.testing.assert_array_equal(actual.get_xdata(), original.get_xdata())
+            np.testing.assert_array_equal(actual.get_ydata(), original.get_ydata())
+            self.assertEqual(actual.get_marker(), "None")
+        np.testing.assert_array_equal(zero_model.get_ydata(), [100, 100])
+        with self.assertRaisesRegex(ValueError, "frequency grid"):
+            combined_residual_figure(result, nominal_result=dict(nominal, frequency_hz=frequencies[::-1]),
+                                     unscaled_model=True)
 
     def test_unscaled_reflection_copy_uses_the_same_data_and_unit_scale_on_every_thread(self):
         threads = np.tile(np.arange(4), 3)
