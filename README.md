@@ -96,7 +96,9 @@ for disks 1 and 2 and assigns the remaining address (`192.168.3.5`) to disk 3.
 Omitting the block or setting it to `null` disables IDS recording.
 
 Acquisition reads the three absolute optical positions per disk over TCP port
-9090. An idle IDS starts measuring automatically. A device already measuring
+9090. A read-only mode query selects the RPC namespace independently for each
+device (`ids` on firmware 1.7.9 and `sen` on 2.0.0). An idle IDS starts
+measuring automatically. A device already measuring
 keeps its reference and continues measuring after the scan. During homing,
 travel, settling and VNA sweeps, a background sampler polls the three devices
 in disk order. `sample_interval_s` sets the target interval between rounds

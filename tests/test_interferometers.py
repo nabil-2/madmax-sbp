@@ -10,7 +10,7 @@ from threading import Event
 from unittest.mock import MagicMock, patch
 
 from src.acquisition import MeasurementConfig, VnaMeasurement, acquire, create_demo_config
-from src.interferometers import DISKS, POSITION_FILE
+from src.interferometers import DISKS, IDS3010, POSITION_FILE
 
 
 class InterferometerScanTests(unittest.TestCase):
@@ -28,7 +28,7 @@ class InterferometerScanTests(unittest.TestCase):
         self.fail_in_sweep = False
 
     def connect(self, endpoint, timeout):
-        """Emulate the SEN v2 wire replies, with distinguishable positions per axis."""
+        """Emulate firmware 1.7.9 on disks 1/2 and 2.0.0 on disk 3."""
         address, port = endpoint
         self.assertEqual(port, 9090)
         self.assertGreater(timeout, 0)
@@ -38,8 +38,18 @@ class InterferometerScanTests(unittest.TestCase):
 
         def reply(_size):
             packet = json.loads(connection.sendall.call_args.args[0])
-            self.assertEqual((packet["jsonrpc"], packet["api"], packet["pid"]), ("2.0", 2, "sen"))
-            method = packet["method"].removeprefix("com.attocube.sen.")
+            self.assertEqual((packet["jsonrpc"], packet["api"]), ("2.0", 2))
+            namespace = "sen" if disk == 3 else "ids"
+            prefix = f"com.attocube.{namespace}."
+            if not packet["method"].startswith(prefix):
+                commands.append(packet["method"])
+                error = {"code": -32601, "message": "Method not found"}
+                return json.dumps({"jsonrpc": "2.0", "id": packet["id"], "error": error}).encode()
+            if namespace == "sen":
+                self.assertEqual(packet["pid"], "sen")
+            else:
+                self.assertNotIn("pid", packet)
+            method = packet["method"].removeprefix(prefix)
             commands.append(method)
             if method == "system.getCurrentMode":
                 idle = disk == 2 and "system.startMeasurement" not in commands
@@ -95,8 +105,24 @@ class InterferometerScanTests(unittest.TestCase):
             self.assertEqual(times, sorted(times))
             for axis in (1, 2, 3):
                 self.assertEqual(int(rows[1][f"{disk}_axis_{axis}_pm"]), i * 100 + axis)
+            rejected = [cmd for cmd in self.commands[self.addresses[disk]] if cmd.startswith("com.")]
+            self.assertEqual(rejected, ["com.attocube.sen.system.getCurrentMode"] if i < 3 else [])
             for method in ("system.startMeasurement", "system.stopMeasurement"):
                 self.assertEqual(self.commands[self.addresses[disk]].count(method), int(i == 2))
+
+    def test_namespace_probe_propagates_unrelated_errors(self):
+        for reply in (
+            {"id": 1, "error": {"code": -32603, "message": "Internal error"}},
+            {"id": 999, "error": {"code": -32601, "message": "Method not found"}},
+        ):
+            with self.subTest(reply=reply), patch("socket.create_connection") as connect:
+                sock = connect.return_value
+                reader = sock.makefile.return_value.__enter__.return_value
+                reader.readline.return_value = json.dumps(reply).encode()
+                with self.assertRaisesRegex(RuntimeError, r"com\.attocube\.sen\.system\.getCurrentMode"):
+                    with IDS3010.measuring(self.addresses["disk_1"]):
+                        self.fail("unexpected connection")
+                sock.sendall.assert_called_once()
 
     def test_device_failure_preserves_complete_rows_and_closes_run(self):
         self.fail_in_sweep = True

@@ -38,34 +38,46 @@ def timestamp_utc():
     return datetime.now(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
 
 
+class _MethodNotFound(RuntimeError):
+    """The device rejected this particular JSON-RPC method (-32601)."""
+
+
 class IDS3010:
-    """attocube SEN JSON-RPC v2 over TCP, with one outstanding request per device."""
+    """attocube JSON-RPC v2 over TCP, with one namespace per device."""
 
     def __init__(self, address, connection, reader):
         self.address = address
         self.connection = connection
         self.reader = reader
         self.request_id = 0
+        self.namespace = "sen"
 
     def request(self, method):
         self.request_id += 1
+        rpc_method = f"com.attocube.{self.namespace}.{method}"
         request = {
             "jsonrpc": "2.0",
             "api": 2,
-            "pid": "sen",
             "id": self.request_id,
-            "method": f"com.attocube.sen.{method}",
+            "method": rpc_method,
         }
+        if self.namespace == "sen":
+            request["pid"] = "sen"
         try:
             self.connection.sendall(json.dumps(request).encode("ascii"))
             response = json.loads(self.reader.readline(65536))
-            if response.get("id") != self.request_id or "error" in response:
+            if response.get("id") != self.request_id:
                 raise ValueError(f"unexpected RPC response {response}")
+            if "error" in response:
+                error = response["error"]
+                if error.get("code") == -32601:
+                    raise _MethodNotFound(f"IDS3010 {self.address}, {rpc_method}: {error}")
+                raise ValueError(f"RPC error {error}")
             status, *values = response["result"]
             if status not in (0, "null"):
                 raise ValueError(f"device status {status}")
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
-            raise RuntimeError(f"IDS3010 {self.address}, {method}: {exc}") from exc
+            raise RuntimeError(f"IDS3010 {self.address}, {rpc_method}: {exc}") from exc
         return values
 
     @classmethod
@@ -77,7 +89,13 @@ class IDS3010:
             raise ConnectionError(f"Cannot connect to IDS3010 at {address}:9090: {exc}") from exc
         with sock, sock.makefile("rb") as reader, ExitStack() as cleanup:
             device = cls(address, sock, reader)
-            (mode,) = device.request("system.getCurrentMode")
+            try:
+                (mode,) = device.request("system.getCurrentMode")
+            except _MethodNotFound:
+                # Legacy firmware (e.g. 1.7.9) exposes com.attocube.ids.*.
+                # Probe only with this read before issuing any start/stop command.
+                device.namespace = "ids"
+                (mode,) = device.request("system.getCurrentMode")
             if mode == "system idle":
                 device.request("system.startMeasurement")
                 cleanup.callback(device.request, "system.stopMeasurement")
