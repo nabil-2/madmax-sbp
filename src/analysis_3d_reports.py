@@ -12,7 +12,7 @@ import numpy as np
 from .analysis_3d_plots import load
 from .time_gating import preprocessing_metadata
 from .analysis_3d import NOM_Z_MM, nominal_parameters
-from .geometry_modes import geometry_mode as resolve_geometry_mode, saved_geometry_mode
+from .geometry_modes import GEOMETRY_MODES, geometry_mode as resolve_geometry_mode, saved_geometry_mode
 
 
 def variant_input_directory(time_gate=False, quality_threshold=0.30):
@@ -35,8 +35,8 @@ def comparison_directory(time_gate=False, quality_threshold=0.30, geometry_mode=
     return folder if mode == "var" else folder / mode
 
 
-def geometry_rms_grid(quality_threshold, root="."):
-    """Nominal and fitted RMS on the same selected frequencies under each fit's objective."""
+def geometry_rms_grid(quality_threshold, root=".", *, geometry_modes=GEOMETRY_MODES, include_postfit_scale=False):
+    """Read nominal and fitted RMS, optionally including both scaled residuals for the scale-after fits."""
     root = Path(root)
     catalog = json.loads((root / "config/analysis_3d_notebooks.json").read_text())
     grid = {}
@@ -44,6 +44,8 @@ def geometry_rms_grid(quality_threshold, root="."):
         if config["quality_threshold"] != quality_threshold:
             continue
         scale, gate, mode = config["scale_mode"], config["time_gate"], saved_geometry_mode(config)
+        if mode not in geometry_modes:
+            continue
         stage = catalog["cases"]["scale_" + scale]["scale_fit_stage"]
         folder = root / comparison_directory(gate, quality_threshold, mode) / stage
         # The nominal export records a unit-scale optimization objective for both policies.
@@ -56,7 +58,12 @@ def geometry_rms_grid(quality_threshold, root="."):
                 raise ValueError(f"Nominal and fitted RMS need the same nonempty frequency selection in {folder}")
             nominal_rms = np.sqrt(np.mean(nominal[key][use]**2))
             fitted_rms = np.sqrt(np.mean(fitted[key][use]**2))
-            grid[gate, scale, mode] = (int(use.sum()), nominal_rms, fitted_rms)
+            count = int(use.sum())
+            grid[gate, scale, mode] = (count, nominal_rms, fitted_rms)
+            if include_postfit_scale and scale == "after":
+                scaled_nominal_rms = np.sqrt(np.mean(nominal["relative_residual"][use]**2))
+                scaled_fitted_rms = np.sqrt(np.mean(fitted["relative_residual"][use]**2))
+                grid[gate, "after_scaled", mode] = (count, scaled_nominal_rms, scaled_fitted_rms)
     return grid
 
 
@@ -90,6 +97,11 @@ class AnalysisReport:
         unscaled = np.linalg.norm(y - a["template_S22"], axis=1) / np.linalg.norm(y, axis=1)
         use = a["eligible"]
         peak = int(np.argmax(a["beta2_conditional"]))
+        stages = ""
+        if self.metadata.get("geometry_mode") == "seq":
+            thread_rms = np.sqrt(self.geometry["fit_details"]["thread_fit"]["final_loss"])
+            disk_rms = np.sqrt(np.mean(a["geometry_fit_relative_residual"][use]**2))
+            stages = f"Geometry-fit RMS after fitting the threads: {100*thread_rms:.2f}%. After fitting the disks: {100*disk_rms:.2f}%.\n\n"
         return (
             f"**Dataset: {self.label}.** {preprocessing}"
             f"{len(a['trace_index'])} fitted samples; {use.sum()} selected frequencies; "
@@ -99,6 +111,7 @@ class AnalysisReport:
             f"Peak boost: {a['beta2_conditional'][peak]:.2f} at "
             f"{a['frequency_hz'][peak]/1e9:.3f} GHz.\n\n"
             f"{self.metadata['description']}\n\n"
+            f"{stages}"
             f"Saved data: `{self.folder}`. Plots use this dataset's own fit, "
             "beam, frequency selection, nominal comparison and field exports."
         )
@@ -141,11 +154,13 @@ def load_report(case, root=".", *, time_gate=None, quality_threshold=None, geome
                 break
     meta["label"] += " | " + mode
     meta["geometry_mode"] = mode
-    meta["thread_positions"] = "fixed" if mode == "tFix" else "variable"
+    meta["thread_positions"] = "fixed" if mode in ("tFix", "seq") else "variable"
     if mode == "tFix":
         meta["description"] += " Disk positions and tilts are fitted with all thread endpoints at nominal z."
     if mode == "dFix":
         meta["description"] += " The disks retain their nominal positions and tilts. The fit varies the eight thread endpoint z positions."
+    if mode == "seq":
+        meta["description"] += " First dFix fits the eight thread endpoints with nominal disks. Then the nine disk coordinates are fitted with those endpoints fixed."
     folder = root / meta["data_directory"]
     if explicit and not (folder / "run_manifest.json").is_file():
         raise FileNotFoundError(f"No completed analysis for this combination at {folder}")
@@ -158,6 +173,12 @@ def load_report(case, root=".", *, time_gate=None, quality_threshold=None, geome
         np.testing.assert_array_equal(a["thread_endpoint_z_mm"], np.repeat(NOM_Z_MM[:, None], 2, axis=1))
     if mode == "dFix":
         np.testing.assert_array_equal(a["parameters"][:9], nominal_parameters(geometry)[:9])
+    if mode == "seq":
+        manifest = json.loads((folder / "run_manifest.json").read_text())
+        with np.load(folder.parent.parent / "dFix" / folder.name / "disk_tilts_threads.npz") as parent:
+            np.testing.assert_array_equal(manifest["initial_parameters"], parent["parameters"])
+            np.testing.assert_array_equal(a["thread_endpoint_z_mm"], parent["thread_endpoint_z_mm"])
+            np.testing.assert_array_equal(a["parameters"][9:], parent["parameters"][9:])
     profiles = load(folder / "measurement_inputs.npz")
     if preprocessing_metadata(a) != preprocessing_metadata(profiles):
         raise ValueError("Report result and measurement inputs use different time gating")

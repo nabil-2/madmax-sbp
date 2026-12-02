@@ -290,8 +290,8 @@ def disk_screen(problem, poses, stage, *, seed=BLOCK_SEED, count=8, indices=None
     """Return one ranked endpoint combination per feasible disk pose (or the fixed endpoints)."""
     validate_scale_fit_stage(stage)
     scores = ThreadScores(problem)
-    fixed = problem.geometry_mode == "tFix"
-    if problem.geometry_mode not in ("var", "tFix"):
+    fixed = problem.geometry_mode in ("tFix", "seq")
+    if problem.geometry_mode not in ("var", "tFix", "seq"):
         raise ValueError("Disk screening requires movable disks")
     (disk_rows, rhs), groups = endpoint_geometry(problem)
     records = []

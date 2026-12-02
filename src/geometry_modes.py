@@ -1,8 +1,9 @@
 """Geometry choices for the 3D analysis and its reports."""
 
-GEOMETRY_MODES = ("var", "tFix", "dFix")
+GEOMETRY_MODES = ("var", "tFix", "dFix", "seq")
 THREAD_POSITION_MODES = ("variable", "fixed")
-FREE_PARAMETERS = {"var": tuple(range(17)), "tFix": tuple(range(9)), "dFix": tuple(range(9, 17))}
+FREE_PARAMETERS = {"var": tuple(range(17)), "tFix": tuple(range(9)), "dFix": tuple(range(9, 17)),
+                   "seq": tuple(range(9))}
 
 
 def geometry_mode(mode=None, thread_positions=None):
@@ -14,7 +15,7 @@ def geometry_mode(mode=None, thread_positions=None):
     name = aliases.get(name, name)
     if name not in GEOMETRY_MODES:
         raise ValueError(f"geometry mode must be one of {GEOMETRY_MODES}")
-    if thread_positions is not None and ((name == "tFix") != (thread_positions == "fixed")):
+    if thread_positions is not None and ((name in ("tFix", "seq")) != (thread_positions == "fixed")):
         raise ValueError("Conflicting geometry mode and thread positions")
     return name
 

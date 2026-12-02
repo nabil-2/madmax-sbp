@@ -52,7 +52,7 @@ def residual_refinement(problem, initial, stage, *, budget=600, radius=0.09, see
     import dfols
 
     validate_scale_fit_stage(stage)
-    if problem.geometry_mode not in ("var", "tFix") or not problem.feasible(initial, tol=1e-7):
+    if problem.geometry_mode not in ("var", "tFix", "seq") or not problem.feasible(initial, tol=1e-7):
         raise ValueError("This refinement requires movable disks and a feasible starting geometry")
     from_geometry, to_geometry, project, _, _, _ = search_coordinates(problem)
     x0 = project(from_geometry(initial))

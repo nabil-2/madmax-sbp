@@ -142,6 +142,27 @@ def input_fingerprints(data_dir="data/3d"):
     }
 
 
+def sequential_parent(data_dir, stage, geometry):
+    """Read the completed dFix fit for these inputs and this scale policy."""
+    folder = Path(data_dir) / "scale_comparison" / "dFix" / stage
+    path = folder / "run_manifest.json"
+    manifest = json.loads(path.read_text())
+    if (manifest.get("stage") != "complete" or not manifest.get("success")
+            or manifest["geometry_mode"] != "dFix" or manifest["scale_fit_stage"] != stage):
+        raise ValueError(f"seq requires a completed matching dFix fit in {folder}")
+    actual = {Path(k).resolve(): v for k, v in input_fingerprints(data_dir).items()}
+    recorded = {Path(k).resolve(): v for k, v in manifest["input_fingerprints"].items()}
+    if actual != recorded:
+        raise ValueError(f"The dFix fit used different measurement, beam, bank or surface inputs: {folder}")
+    with np.load(folder / "disk_tilts_threads.npz") as saved:
+        q = saved["parameters"]
+        np.testing.assert_array_equal(q, manifest["parameters"])
+        np.testing.assert_array_equal(q[:9], nominal_parameters(geometry)[:9])
+        return dict(result_directory=str(folder), manifest_sha256=digest(path),
+                    scale_fit_stage=stage, final_loss=manifest["final_loss"],
+                    endpoint_shifts_mm=q[9:].tolist(), thread_endpoint_z_mm=saved["thread_endpoint_z_mm"].tolist())
+
+
 def export_analysis(
     parameters,
     details,
@@ -175,8 +196,19 @@ def export_analysis(
         Path("config/full_tilt_geometry.json").read_text()
     )
     measurement, beam = data / "measurement_inputs.npz", data / "beam_prior.npz"
+    fixed_shifts = None
+    if mode == "seq":
+        parent = sequential_parent(data, stage, geometry)
+        if parent != details.get("thread_fit"):
+            raise ValueError("The dFix fit changed since the sequential disk fit started")
+        fixed_shifts = parent["endpoint_shifts_mm"]
+        np.testing.assert_array_equal(np.asarray(parameters)[9:], fixed_shifts)
+        np.testing.assert_allclose(details["initial_loss"], parent["final_loss"], rtol=1e-7, atol=1e-9)
+        if details["final_loss"] > parent["final_loss"] + 1e-8:
+            raise ValueError("The sequential disk fit worsened its dFix starting objective")
     selected = selected_problem or EndpointFitProblem(
-        data / "bank_fit", measurement, beam, geometry_mode=mode, nominal_geometry=geometry
+        data / "bank_fit", measurement, beam, geometry_mode=mode, nominal_geometry=geometry,
+        fixed_thread_shifts_mm=fixed_shifts,
     )
     if selected.geometry_mode != mode:
         raise ValueError("Selected problem and fit details have different geometry modes")
@@ -187,7 +219,8 @@ def export_analysis(
     _, fit_arrays = save_result(selected, q, output / "selected", details)
     final_loss = selected.loss(q, scale_fit_stage=stage)
     np.testing.assert_allclose(final_loss, details["final_loss"], rtol=1e-7, atol=1e-9)
-    dense = EndpointFitProblem(data / "bank_full401", measurement, beam, geometry_mode=mode, nominal_geometry=geometry)
+    dense = EndpointFitProblem(data / "bank_full401", measurement, beam, geometry_mode=mode,
+                               nominal_geometry=geometry, fixed_thread_shifts_mm=fixed_shifts)
     details["export_frequency_count"] = len(dense.f)
     record, arrays = save_result(dense, q, result, details)
     ix = np.searchsorted(dense.f, selected.f)
@@ -260,6 +293,10 @@ def export_analysis(
         preprocessing=preprocessing_metadata(raw),
         transients_excluded=bool(raw.get("transients_excluded", True)),
     )
+    for name in ("measurement_inputs.npz", "beam_prior.npz", "incident_beam_profile.npz"):
+        source, target = data / name, result / name
+        if not target.exists() or not source.samefile(target):
+            shutil.copy2(source, target)
     write_json(output / "complete.json", report)
     write_json(result / "run_manifest.json", report)
     print(json.dumps(report), flush=True)
@@ -326,11 +363,19 @@ def run(
         result_root /= mode
     result = Path(result_dir) if result_dir else result_root / stage
     geometry = json.loads(Path("config/full_tilt_geometry.json").read_text())
+    parent = None
+    if mode == "seq":
+        if not (data / "scale_comparison" / "dFix" / stage / "run_manifest.json").is_file():
+            run(output / "thread_fit", maxiter, scale_fit_stage=stage, geometry_mode="dFix",
+                data_dir=data, restarts=restarts, search_samples=search_samples,
+                search_seed=search_seed, search_strategy=search_strategy)
+        parent = sequential_parent(data, stage, geometry)
     problem = EndpointFitProblem(
         data / "bank_fit", data / "measurement_inputs.npz", data / "beam_prior.npz",
         geometry_mode=mode, nominal_geometry=geometry,
+        fixed_thread_shifts_mm=parent["endpoint_shifts_mm"] if parent else None,
     )
-    initial = nominal_parameters(geometry)
+    initial = problem.nominal.copy()
     loss = lambda q: problem.loss(q, scale_fit_stage=stage)
     initial_loss = loss(initial)
     began = time.perf_counter()
@@ -389,6 +434,8 @@ def run(
         slurm_job=os.environ.get("SLURM_JOB_ID"),
         fit_frequency_count=len(problem.f),
     )
+    if parent:
+        details.update(thread_fit=parent, start_name="Disk fit starting at the completed dFix geometry")
     write_json(output / "optimization.json", dict(details, parameters=opt.x.tolist()))
     if not opt.success:
         raise RuntimeError("Geometry fit did not converge; see optimization.json")
@@ -423,7 +470,7 @@ def main():
                              "Explicit legacy search settings select the original search in auto mode.")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--geometry-mode", choices=GEOMETRY_MODES,
-                       help="var fits disks and threads, tFix fits disks, dFix fits threads")
+                       help="var fits disks and threads, tFix fits disks, dFix fits threads, seq fits threads then disks")
     group.add_argument("--thread-positions", choices=THREAD_POSITION_MODES,
                         help="Fit endpoint z positions, or hold all endpoints at nominal positions")
     parser.add_argument("--data-dir", help="Input/modal-bank directory; default data/3d, or data/3d/time_gated with --time-gate")

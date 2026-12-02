@@ -10,7 +10,7 @@ import hashlib
 import json
 import re
 
-from .geometry_modes import GEOMETRY_MODES, saved_geometry_mode
+from .geometry_modes import saved_geometry_mode
 
 
 COLLECTIONS = [
@@ -51,7 +51,7 @@ def notebook_sources(root):
             scale=entry["scale_mode"], gate=entry["time_gate"], geometry=tag, q=q,
             label=f"3D | scale {entry['scale_mode']} | gate {gate} | {tag} | q < {q:.2f}",
         ))
-    for tag in GEOMETRY_MODES:
+    for tag in dict.fromkeys(source["geometry"] for source in sources):
         sources.append(dict(
             notebook=f"notebooks/3d_analysis/sbp_3d_scale_comparison_{tag}.ipynb",
             collection="comparison", scale="both", gate=False, geometry=tag, q=.30,

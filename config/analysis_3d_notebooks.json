@@ -194,6 +194,34 @@
       "time_gate": true,
       "quality_threshold": 0.3,
       "geometry_mode": "dFix"
+    },
+    {
+      "notebook": "notebooks/3d_analysis/sbp_3d_scale_during_ungated_seq.ipynb",
+      "scale_mode": "during",
+      "time_gate": false,
+      "quality_threshold": 0.3,
+      "geometry_mode": "seq"
+    },
+    {
+      "notebook": "notebooks/3d_analysis/sbp_3d_scale_after_ungated_seq.ipynb",
+      "scale_mode": "after",
+      "time_gate": false,
+      "quality_threshold": 0.3,
+      "geometry_mode": "seq"
+    },
+    {
+      "notebook": "notebooks/3d_analysis/sbp_3d_scale_during_gated_seq.ipynb",
+      "scale_mode": "during",
+      "time_gate": true,
+      "quality_threshold": 0.3,
+      "geometry_mode": "seq"
+    },
+    {
+      "notebook": "notebooks/3d_analysis/sbp_3d_scale_after_gated_seq.ipynb",
+      "scale_mode": "after",
+      "time_gate": true,
+      "quality_threshold": 0.3,
+      "geometry_mode": "seq"
     }
   ]
 }

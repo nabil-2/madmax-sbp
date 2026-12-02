@@ -48,19 +48,25 @@ def nominal_geometry_rms_figure(
     geometry_labels=None,
     scale_labels=("Scale factor during fit", "Scale factor after fit"),
     gate_labels=("Without time gating", "With time gating"),
+    include_postfit_scale=False,
 ):
-    """Compare the geometry-fit residuals across all configurations at one quality threshold."""
+    """Compare nominal and fitted RMS for the geometry modes listed in geometry_labels."""
     if geometry_labels is None:
         geometry_labels = {
             "var": "Disks and thread endpoints fitted",
             "tFix": "Disks fitted, thread endpoints fixed",
             "dFix": "Disks fixed, thread endpoints fitted",
+            "seq": "Thread endpoints fitted first, then disks",
         }
     quality = float(report.result["profile_quality_threshold"])
-    grid = geometry_rms_grid(quality, root)
-    # Each scale policy gets a heading followed by its available geometry choices.
+    grid = geometry_rms_grid(quality, root, geometry_modes=geometry_labels,
+                             include_postfit_scale=include_postfit_scale)
+    during_label, after_label = scale_labels
+    groups = [("during", during_label), ("after", after_label)]
+    if include_postfit_scale:
+        groups = [("after", "no scaling"), ("after_scaled", after_label), ("during", during_label)]
     labels, rows, headings = [], [], []
-    for policy, label in zip(("during", "after"), scale_labels):
+    for policy, label in groups:
         headings.append(len(labels))
         labels.append(label)
         for mode in GEOMETRY_MODES:
@@ -68,7 +74,8 @@ def nominal_geometry_rms_figure(
                 rows.append((len(labels), policy, mode))
                 labels.append(geometry_labels[mode])
 
-    fig, axes = plt.subplots(1, 2, figsize=(13.2, 6.3), sharex=True, sharey=True,
+    height = 7.2 if include_postfit_scale else 6.3
+    fig, axes = plt.subplots(1, 2, figsize=(13.2, height), sharex=True, sharey=True,
                              layout="constrained")
     largest_rms = max(max(nom, fit) for _, nom, fit in grid.values())
     xmax = 1.15 * 100 * max(1, largest_rms)
@@ -78,11 +85,12 @@ def nominal_geometry_rms_figure(
         y, counts, nominal, fitted = np.asarray(data).T
         nominal, fitted = 100 * nominal, 100 * fitted
         ax.hlines(y, fitted, nominal, color="#91a2ad", lw=1.7)
+        nominal_line = ax.vlines(nominal, y - 0.5, y + 0.5, color="#354d5d",
+                                 linestyles="--", lw=1.1, zorder=1)
         nominal_points = ax.scatter(nominal, y, marker="o", s=67, facecolor="white",
                                     edgecolor="#354d5d", linewidth=1.5, zorder=3, label="Nominal geometry")
         fitted_points = ax.scatter(fitted, y, marker="s", s=46, color="#0072B2",
                                    zorder=4, label="Fitted geometry")
-        zero = ax.axvline(100, color="0.45", ls="--", lw=1.1, label="Zero predicted bead response (100%)")
         for row, nom, fit in zip(y, nominal, fitted):
             side = 1 if nom >= fit else -1
             for value, direction in ((nom, side), (fit, -side)):
@@ -100,10 +108,16 @@ def nominal_geometry_rms_figure(
     for index in headings:
         axes[0].get_yticklabels()[index].set_fontweight("bold")
     fig.suptitle(title, fontsize=16)
-    fig.legend(handles=[nominal_points, fitted_points, zero], loc="outside lower center",
-               ncol=3, frameon=False, fontsize=11)
-    return entry(fig, "nominal_geometry_rms", title,
-                 "Each row compares the same selected frequencies before and after fitting the geometry. "
+    fig.legend([(nominal_line, nominal_points), fitted_points],
+               [nominal_points.get_label(), fitted_points.get_label()],
+               loc="outside lower center", ncol=2, frameon=False, fontsize=11)
+    caption = ("Each row compares the same selected frequencies before and after fitting the geometry. "
+               "The dashed line marks the nominal RMS for that row. ")
+    if include_postfit_scale:
+        return entry(fig, "nominal_geometry_rms_scaled_and_unscaled", title, caption +
+                     "The unscaled section shows the scale-after geometries at unit scale. In both scaled "
+                     "sections, each geometry uses its own complex scale fitted at each frequency.")
+    return entry(fig, "nominal_geometry_rms", title, caption +
                  "When the scale is fitted during geometry optimization, both RMS values include it. "
                  "When the scale is fitted afterwards, both values use a scale factor of one.")
 
@@ -112,7 +126,8 @@ def validate_comparison(cases):
     """Reject comparisons that change the measured samples or frequency mask."""
     reference = cases["after_geometry"]["result"]
     other = cases["profiled"]["result"]
-    if saved_geometry_mode(reference) != saved_geometry_mode(other):
+    mode = saved_geometry_mode(reference)
+    if mode != saved_geometry_mode(other):
         raise ValueError("Scale-fit comparison has different geometry modes")
     for key in (
         "frequency_hz",
@@ -136,17 +151,22 @@ def validate_comparison(cases):
     if (searches[0] is None) != (searches[1] is None):
         raise ValueError("Scale-fit comparison uses different geometry search policies")
     if searches[0] is not None:
-        for key in (
-            "seed",
-            "samples",
-            "restarts",
-            "candidate_pool_sha256",
-            "loss_tie_tolerance",
-        ):
+        keys = ["seed", "samples", "loss_tie_tolerance"]
+        if mode != "seq":
+            keys.extend(("restarts", "candidate_pool_sha256"))
+        for key in keys:
             if searches[0].get(key) != searches[1].get(key):
                 raise ValueError(f"Scale-fit comparison has different search {key}")
     starts = [cases[stage]["manifest"]["initial_parameters"] for stage in STYLES]
-    if not np.array_equal(*starts):
+    if mode == "seq":
+        np.testing.assert_array_equal(starts[0][:9], starts[1][:9])
+        for stage, initial in zip(STYLES, starts):
+            parent = cases[stage]["manifest"]["thread_fit"]
+            if parent["scale_fit_stage"] != stage:
+                raise ValueError("The sequential thread fit uses a different scale policy")
+            np.testing.assert_array_equal(initial[9:], parent["endpoint_shifts_mm"])
+            np.testing.assert_array_equal(cases[stage]["result"]["parameters"][9:], initial[9:])
+    elif not np.array_equal(*starts):
         raise ValueError("Scale-fit comparison has different nominal starts")
     if saved_geometry_mode(reference) == "dFix":
         for stage, initial in zip(STYLES, starts):

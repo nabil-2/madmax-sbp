@@ -12,7 +12,8 @@ UNIT, FREE, OTHER, INK = "#0072B2", "#CC5500", "#009E73", "#222831"
 
 def sensitivity_figure(record):
     fig, axes = plt.subplots(1, 2, figsize=(9, 4.0), sharey=True, layout="constrained")
-    for ax, ref, title in zip(axes, ("nominal", "fit"), ("Nominal geometry", "Fitted geometry")):
+    initial_title = "After the thread fit" if record.get("alternate_start") == "dFix" else "Nominal geometry"
+    for ax, ref, title in zip(axes, ("nominal", "fit"), (initial_title, "Fitted geometry")):
         data = record["local"][ref]
         rank = np.arange(len(data["unit_s"]))+1
         ax.semilogy(rank, 100*np.array(data["unit_s"]), "o-", color=UNIT, ms=3.8, label=r"Fixed $c_\nu=1$")
@@ -55,10 +56,11 @@ def _best(record, kind):
     return pts, np.array([p["x"] for p in pts]), 100*np.array([p["rms"] for p in pts])
 
 
-def _starts(ax, points, offset=0., transform_x=lambda x: x):
+def _starts(ax, points, record, offset=0., transform_x=lambda x: x):
     unfinished = []
+    alternate = "Start at dFix geometry" if record.get("alternate_start") == "dFix" else "Start at other scale-policy fit"
     for seed, label, marker, color in (("fit", "Start at this fit", "o", UNIT),
-                                       ("peer", "Start at other scale-policy fit", "^", OTHER)):
+                                       ("peer", alternate, "^", OTHER)):
         xx, yy = [], []
         for point in points:
             for run in point["starts"]:
@@ -91,7 +93,7 @@ def displacement_figure(record, kind):
     fig, ax = plt.subplots(figsize=(7, 4.3), layout="constrained")
     ax.axhline(5, color="0.55", ls=":", label="5% example tolerance")
     ax.plot(x+cx, y, ".-", lw=1.6, ms=6, color=INK, label="Lowest feasible RMS found")
-    _starts(ax, points, transform_x=lambda v: v+cx)
+    _starts(ax, points, record, transform_x=lambda v: v+cx)
     ax.axvline(cx, color="0.5", lw=.8, ls="--")
     lo, hi = record["profiles"][kind]["feasible_limits"]
     margin = .025*max(np.ptp(x), .1)
@@ -121,7 +123,7 @@ def boost_figure(record):
     best = min(y.min(), 100*record["saved_rms"])
     for panel in (ax, zoom):
         panel.plot(x, y, ".-", lw=1.6, ms=5, color=INK, label="Lowest feasible RMS found")
-        _starts(panel, points)
+        _starts(panel, points, record)
         panel.scatter(record["fit_boost"], 100*record["saved_rms"], s=85,
                       marker="*", color=FREE, label="Saved geometry", zorder=4)
         panel.axhline(best+1, color=".48", ls=":", lw=1.2, label="Lowest RMS + 1 percentage point")
@@ -182,7 +184,8 @@ def result_text(record):
         for point in profile["points"]:
             for s in point["starts"]:
                 if not (s["converged"] and s["feasible"]):
-                    seed = "paired geometry" if s["start"] == "peer" else "saved geometry"
+                    alternate = "dFix geometry" if record.get("alternate_start") == "dFix" else "paired geometry"
+                    seed = alternate if s["start"] == "peer" else "saved geometry"
                     txt += (f"\n\nFor the {kind} target {point['x']:.4g}, the start from the {seed} "
                             f"stopped at {s['achieved']:.4g} with {100*s['rms']:.3f}% RMS. "
                             f"The independently verified result for this target gives {100*point['rms']:.3f}% RMS.")

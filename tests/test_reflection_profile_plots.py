@@ -6,11 +6,47 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from src.analysis_3d_diagnostics import raw_fit_figure, scale_effect_figures
-from src.analysis_3d_frequency_plots import gaussian_fit_examples
-from src.analysis_3d_plots import combined_residual_figure, field_map_figures, field_map_vmax, phase_trace, residual_figures
+from src.analysis_3d_frequency_plots import gaussian_fit_examples, selection_example_settings
+from src.analysis_3d_plots import (
+    NOMINAL_RESIDUAL_STYLE, combined_residual_figure, field_map_figures,
+    field_map_vmax, phase_trace, residual_figures, scale_factor_components_figure,
+    scale_factor_figure,
+)
 
 
 class ReflectionProfilePlots(unittest.TestCase):
+    def test_boost_scale_views_use_the_original_complex_coefficient(self):
+        frequency = np.array([20., 20.5, 21., 21.5, 22.])
+        magnitude = np.array([2., 3., 0., 4., 1.])
+        degrees = np.array([170., -170., 0., 90., -45.])
+        result = dict(frequency_hz=frequency * 1e9,
+                      quadratic_scale=magnitude * np.exp(1j * np.deg2rad(degrees)))
+        original = scale_factor_figure(result)
+        polar = scale_factor_figure(result, magnitude_phase=True)
+        for item in (original, polar):
+            self.addCleanup(plt.close, item["figure"])
+            axis = item["figure"].axes[0]
+            self.assertEqual(axis.get_ylabel(), r"Scale factor $|c_\nu|$")
+            np.testing.assert_array_equal(axis.lines[0].get_xdata(), frequency)
+            np.testing.assert_allclose(axis.lines[0].get_ydata(), magnitude)
+        self.assertEqual(len(original["figure"].axes), 1)
+        self.assertNotEqual(original["stem"], polar["stem"])
+        _, phase_axis = polar["figure"].axes
+        x, y = phase_axis.lines[0].get_data()
+        np.testing.assert_allclose(x, [20., np.nan, 20.5, 21., 21.5, 22.])
+        np.testing.assert_allclose(y, [170., np.nan, -170., np.nan, 90., -45.])
+
+        components = scale_factor_components_figure(result)
+        self.addCleanup(plt.close, components["figure"])
+        self.assertNotIn(components["stem"], (original["stem"], polar["stem"]))
+        real_ax, imaginary_ax = components["figure"].axes
+        self.assertEqual(real_ax.get_ylim(), imaginary_ax.get_ylim())
+        real_line, imaginary_line = real_ax.lines[0], imaginary_ax.lines[0]
+        for line in (real_line, imaginary_line):
+            np.testing.assert_array_equal(line.get_xdata(), frequency)
+        reconstructed = real_line.get_ydata() + 1j * imaginary_line.get_ydata()
+        np.testing.assert_array_equal(reconstructed, result["quadratic_scale"])
+
     def test_unscaled_reflection_sections_use_the_scale_at_the_map_frequency(self):
         frequency = 20.825
         raw = np.arange(1., 17.).reshape(1, 4, 2, 2)
@@ -91,7 +127,8 @@ class ReflectionProfilePlots(unittest.TestCase):
 
         nominal = dict(frequency_hz=frequencies, eligible=result["eligible"],
                        geometry_relative_residual=relative(-data, slice(None)))
-        only_combined = combined_residual_figure(nominal, unscaled_model=True, stem="nominal_residual_before_scaling")
+        only_combined = combined_residual_figure(nominal, unscaled_model=True, stem="nominal_residual_before_scaling",
+                                                 objective_style=NOMINAL_RESIDUAL_STYLE)
         self.addCleanup(plt.close, only_combined["figure"])
         self.assertNotEqual(only_combined["stem"], unscaled[0]["stem"])
         curve, zero_model = only_combined["figure"].axes[0].lines
@@ -106,11 +143,32 @@ class ReflectionProfilePlots(unittest.TestCase):
         for actual, original in ((nominal_curve, curve), (fitted_curve, combined.lines[0])):
             np.testing.assert_array_equal(actual.get_xdata(), original.get_xdata())
             np.testing.assert_array_equal(actual.get_ydata(), original.get_ydata())
+            self.assertEqual(actual.get_color(), original.get_color())
+            self.assertEqual(actual.get_linestyle(), original.get_linestyle())
             self.assertEqual(actual.get_marker(), "None")
         np.testing.assert_array_equal(zero_model.get_ydata(), [100, 100])
         with self.assertRaisesRegex(ValueError, "frequency grid"):
             combined_residual_figure(result, nominal_result=dict(nominal, frequency_hz=frequencies[::-1]),
                                      unscaled_model=True)
+
+    def test_scaled_fitted_residual_with_unscaled_nominal_reference(self):
+        frequencies = np.array([20.825e9, 21e9])
+        nominal = dict(frequency_hz=frequencies, geometry_relative_residual=np.array([1.8, 1.2]),
+                       relative_residual=np.array([.5, .4]))
+        fitted = dict(frequency_hz=frequencies, geometry_relative_residual=np.array([1.1, .9]),
+                      relative_residual=np.array([.3, .2]))
+        plot = combined_residual_figure(fitted, nominal_result=nominal, unscaled_nominal=True,
+                                        objective_label_template="Fitted geometry (scaled)")
+        self.addCleanup(plt.close, plot["figure"])
+        axis = plot["figure"].axes[0]
+        baseline, after, zero_model = axis.lines
+        for line, label, values in ((baseline, "Nominal geometry (unscaled)", [180, 120]),
+                                    (after, "Fitted geometry (scaled)", [30, 20])):
+            self.assertEqual(line.get_label(), label)
+            np.testing.assert_array_equal(line.get_xdata(), frequencies / 1e9)
+            np.testing.assert_allclose(line.get_ydata(), values)
+        np.testing.assert_array_equal(zero_model.get_ydata(), [100, 100])
+        self.assertGreater(axis.get_ylim()[1], max(baseline.get_ydata()))
 
     def test_unscaled_reflection_copy_uses_the_same_data_and_unit_scale_on_every_thread(self):
         threads = np.tile(np.arange(4), 3)
@@ -152,6 +210,22 @@ class ReflectionProfilePlots(unittest.TestCase):
         np.testing.assert_allclose(x, [0, np.nan, 1, 2, 3, 4])
         np.testing.assert_allclose(y, [179, np.nan, -178, -90, np.nan, 25])
 
+    def test_gaussian_examples_use_valid_frequencies_for_each_gate(self):
+        frequencies = np.array([20.785, 20.860, 20.940, 20.955])
+        q = np.full((4, 4), .09)
+        q[2:, 2] = [.431, .318]
+        accepted = q < .30
+        metrics = dict(threshold=.30, q=q, accepted=accepted, selected=accepted[:, 1:].all(axis=1))
+        profiles = dict(frequency_hz=frequencies * 1e9)
+        self.assertEqual(selection_example_settings(profiles, metrics), (2, 20.860, 20.940))
+        profiles["time_gate_enabled"] = True
+        self.assertEqual(selection_example_settings(profiles, metrics), (2, 20.785, 20.955))
+        # If the preferred rejected bin becomes accepted, use a true rejection.
+        q[-1, 2] = .10
+        metrics["accepted"] = q < .30
+        metrics["selected"] = metrics["accepted"][:, 1:].all(axis=1)
+        self.assertEqual(selection_example_settings(profiles, metrics), (2, 20.785, 20.940))
+
     def test_gaussian_magnitude_and_phase_match_the_cartesian_curves(self):
         observed = np.array([[2+1j, 1+2j], [3+1j, 3+2j], [2-1j, 2+3j]])
         profiles = dict(
@@ -170,6 +244,11 @@ class ReflectionProfilePlots(unittest.TestCase):
         for item in (polar, original):
             self.addCleanup(plt.close, item["figure"])
         self.assertNotEqual(original["stem"], polar["stem"])
+        magnitude_left, magnitude_right, phase_left, phase_right = polar["figure"].axes
+        for left, right in ((magnitude_left, magnitude_right), (phase_left, phase_right)):
+            self.assertTrue(left.get_shared_y_axes().joined(left, right))
+            self.assertEqual(left.get_ylim(), right.get_ylim())
+        self.assertFalse(magnitude_left.get_shared_y_axes().joined(magnitude_left, phase_left))
         for column, axis in enumerate(original["figure"].axes):
             magnitude, phase = polar["figure"].axes[column::2]
             for i in range(2):  # Measured samples and the complete fitted curve
@@ -185,7 +264,7 @@ class ReflectionProfilePlots(unittest.TestCase):
         template = np.array([1+2j, 2+2j, 3-1j])
         background = np.array([1-2j, 2-1j, 3+1j])
         scale = -2+1j
-        result = dict(frequency_hz=np.array([20.825e9]), quadratic_scale=np.array([scale]),
+        result = dict(frequency_hz=np.array([20.800e9]), quadratic_scale=np.array([scale]),
                       thread_index=np.full(3, 3), signed_line_m=np.array([.02, -.01, 0]),
                       observed_S22=(measured+background)[None, :],
                       fitted_background=background[None, :], template_S22=template[None, :])

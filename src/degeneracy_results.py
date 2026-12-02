@@ -155,6 +155,8 @@ def collect(e):
                   verification_device=verified["device"], verification_job=verified["job"],
                   starts_digest=verified["starts_digest"], anchors=verified["anchors"],
                   sensitivity_replay=verified["sensitivities"])
+    if e.mode == "seq":
+        output["alternate_start"] = "dFix"
     for ref in ("fit", "nominal"):
         with np.load(e.out/f"local_{ref}.npz") as a:
             assert a["signature"].item() == e.signature

@@ -10,13 +10,13 @@ outward electric fields at every bead's current :math:`(x,y,z)` position.
 Select a saved analysis
 -----------------------
 
-The twelve current notebooks in ``notebooks/3d_analysis/`` use q < 0.30 by
+The sixteen current notebooks in ``notebooks/3d_analysis/`` use q < 0.30 by
 default and cover time gate, scale policy and geometry combinations. Earlier q < 0.20 reports are
 in ``historical/``. The configuration is set in the first code cell:
 
 .. code-block:: python
 
-   GEOMETRY_MODE = "var"       # "var", "tFix" or "dFix"
+   GEOMETRY_MODE = "var"       # "var", "tFix", "dFix" or "seq"
    SCALE_MODE = "during"       # "during" or "after"
    TIME_GATE = False          # True or False
    QUALITY_THRESHOLD = 0.30    # default
@@ -26,14 +26,15 @@ six disk tilt components and eight thread endpoint heights. In ``tFix``,
 all endpoint shifts are fixed exactly to zero, leaving nine free disk
 parameters. In ``dFix``, all three disks retain their nominal positions and
 rigid tilts, together with their measured surface shapes. Only the eight
-thread endpoint positions along :math:`z` vary. All three cases use the same
+thread endpoint positions along :math:`z` vary. In ``seq``, the disk fit starts
+from the matching ``dFix`` result and holds its thread endpoints fixed. All four cases use the same
 measurement inputs, backgrounds, incident beam and clearance constraints.
 For ``dFix`` the unscaled boost spectrum is common to all four fits. Moving
 a thread changes where the bead samples the field, which can change the
 fitted complex scale and hence the scaled boost.
 
 The command-line option is ``--geometry-mode`` followed by ``var``,
-``tFix`` or ``dFix``. Each mode writes to a separate result folder.
+``tFix``, ``dFix`` or ``seq``. Each mode writes to a separate result folder.
 
 Rerun the notebook after changing them. Each combination loads its own
 measurement preprocessing, frequency selection, fitted geometry, boost and
@@ -276,7 +277,9 @@ supports; paths are straight, without sag. In ``var`` there are **17** shared
 parameters: three disk shifts, six disk slopes and eight endpoint shifts.
 In ``tFix``, both endpoint shifts are exactly zero for every thread, leaving
 **9** fitted disk parameters. In ``dFix``, the **8** endpoint shifts vary
-with the disk positions and tilts fixed. The same bead-position formula applies.
+with the disk positions and tilts fixed. In ``seq``, first fit those eight
+endpoint shifts with nominal disks. Hold their fitted values fixed while
+fitting the three disk positions and six tilts.
 
 **Region propagation and interface matching.** Label the mirror, six disk
 faces and the horizontal incident-field reference plane in increasing
@@ -425,8 +428,8 @@ where the field or bead response is evaluated.
 
 Use the baseline-subtracted measurements :math:`\Delta\Gamma_{j\nu}` from
 Section 2 and simulated bead responses :math:`t_{j\nu}(g)` from Section 6.
-Here :math:`g` contains the 17 (``var``), 9 (``tFix``) or 8 (``dFix``) fitted geometry
-parameters; each complex vector has
+Here :math:`g` contains the free geometry parameters in the current fit.
+Each complex vector has
 one entry per measured point on thread :math:`j`. All sums over :math:`j`
 include **T0–T3**.
 
@@ -449,6 +452,19 @@ each converged local search. Select
 
 Use the objective of the chosen scale policy for both candidate ranking and
 final selection. The boost is calculated after this selection.
+
+For ``seq``, write :math:`d` for the nine disk coordinates and :math:`h`
+for the eight thread endpoint shifts. With nominal disk coordinates
+:math:`d_0`, the two fits are
+
+.. math::
+
+   \widehat h = \underset{h}{\operatorname{argmin}}\,\mathcal L(d_0,h),
+   \qquad
+   \widehat d = \underset{d}{\operatorname{argmin}}\,\mathcal L(d,\widehat h).
+
+Both stages use the same gate, selected frequencies and scale policy. The
+reported geometry is :math:`(\widehat d,\widehat h)`.
 
 **Scale after geometry.** Hold :math:`c_\nu=1` throughout geometry fitting.
 Minimize the normalized residual:

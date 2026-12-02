@@ -85,7 +85,7 @@ and annotation templates are editable in their plot cells. The notebooks are
 committed with the rendered figures; the exports and large data are not.
 
 
-The :notebook:`twelve current reports <notebooks/3d_analysis/README.md>` use q < 0.30
+The :notebook:`sixteen current reports <notebooks/3d_analysis/README.md>` use q < 0.30
 and cover all time-gate, scale-policy and geometry combinations with the same plot sequence and their own
 saved inputs. Earlier q < 0.20 reports and the original historical analysis are
 in :notebook:`historical <notebooks/3d_analysis/historical/README.md>`. They also show raw dB traces, the prescribed

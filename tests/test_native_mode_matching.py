@@ -227,6 +227,20 @@ class NativeJuliaTests(unittest.TestCase):
             atol=2e-9,
         )
 
+    def test_sequential_disk_fit_keeps_the_nonzero_thread_shifts(self):
+        problem, q = self.bead_problem()
+        moved = q.copy()
+        moved[0] += 0.05
+        expected = problem.evaluate(moved)["template"]
+        problem.geometry_mode, problem.thread_positions = "seq", "fixed"
+        problem.tilt_bound, problem.endpoint_bound = 5.0, 0.0
+        problem.nominal = q.copy()
+        np.testing.assert_array_equal(problem.bounds()[9:], np.column_stack((q[9:], q[9:])))
+        np.testing.assert_allclose(problem.evaluate(moved)["template"], expected, rtol=1e-10)
+        moved[9:] = 0
+        with self.assertRaisesRegex(ValueError, "prescribed endpoint"):
+            problem.evaluate(moved)
+
     def test_fixed_disks_preserve_nominal_tilts_and_exact_moving_bead_response(self):
         problem, q = self.bead_problem()
         moved = q.copy()

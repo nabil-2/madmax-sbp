@@ -21,6 +21,7 @@ CASE = "disk_tilts_threads"
 FIT_THREADS = (0, 1, 2, 3)
 COLOR = "#AA3377"
 GREY = "#687782"
+NOMINAL_RESIDUAL_STYLE = {"color": "#0072B2", "linestyle": "-."}
 NOMINAL_DISKS = FIT_DISKS_MM = NOM_DISKS_MM
 NOMINAL_THREADS = FIT_THREADS_MM = NOM_Z_MM
 FREQUENCIES = (20.795, 20.825)
@@ -499,6 +500,10 @@ def geometry_figures(
     lower = FIT_THREADS_MM - NOMINAL_THREADS - bound
     upper = FIT_THREADS_MM - NOMINAL_THREADS + bound
     for t in range(4):
+        if record.get("geometry_mode") == "seq":
+            ax.hlines(shifts[t], [t - 0.2, t], [t, t + 0.2], color=GREY, lw=0.8, ls=":",
+                      label="Fixed during disk fit" if t == 0 else None)
+            continue
         ax.vlines(
             t,
             lower[t],
@@ -1249,33 +1254,84 @@ def scale_factor_figure(
     *,
     title="{case_title} | fitted scale factor",
     x_label="Frequency [GHz]",
-    y_label=r"Boost multiplier $|c_\nu|$",
+    y_label=r"Scale factor $|c_\nu|$",
     scale_label="Common scale, T0–T3",
-    fit_bins_label_template="{fit_bin_count} quality-selected bins",
+    fit_bins_label_template=None,
+    magnitude_phase=False,
+    phase_y_label=r"Phase $\arg(c_\nu)$ [°]",
 ):
-    """Plot the dimensionless multiplier used in beta_scaled² = abs(c) beta_geometry²."""
-    scale = abs(a["quadratic_scale"])
+    """Plot the boost scale |c|, optionally with the phase of the same fitted c."""
+    coefficient = a["quadratic_scale"]
+    scale = np.abs(coefficient)
     frequency = a["frequency_hz"] / 1e9
-    use = a["eligible"].astype(bool)
-    fig, ax = plt.subplots(figsize=(6.5, 3.6), layout="constrained")
+    if magnitude_phase:
+        fig, (ax, phase_ax) = plt.subplots(2, 1, figsize=(6.5, 5.4), sharex=True, layout="constrained")
+        phase_ax.plot(*phase_trace(frequency, coefficient), color=COLOR, marker=".", ms=2.5)
+        phase_ax.set(ylabel=render_text(phase_y_label), ylim=(-180, 180),
+                     yticks=[-180, -90, 0, 90, 180])
+    else:
+        fig, ax = plt.subplots(figsize=(6.5, 3.6), layout="constrained")
     ax.plot(frequency, scale, color=COLOR, label=render_text(scale_label))
-    ax.plot(
-        frequency[use], scale[use], "o", color="#E69F00", ms=5,
-        markeredgecolor="white", markeredgewidth=0.6, zorder=3,
-        label=render_text(fit_bins_label_template, fit_bin_count=int(use.sum())),
-    )
+    selection_caption = ""
+    if fit_bins_label_template:
+        selected = a["eligible"].astype(bool)
+        count = int(selected.sum())
+        ax.plot(
+            frequency[selected], scale[selected], "o", color="#E69F00", ms=5,
+            markeredgecolor="white", markeredgewidth=0.6, zorder=3,
+            label=render_text(fit_bins_label_template, fit_bin_count=count),
+        )
+        selection_caption = f"Dots mark the {count} frequencies selected for the geometry fit. "
     ax.set(xlim=(20, 22), ylim=(0, 1.18 * scale.max()),
-           xlabel=render_text(x_label), ylabel=render_text(y_label),
-           title=render_text(title, case_title=TITLE))
-    ax.grid(alpha=0.15)
+           ylabel=render_text(y_label), title=render_text(title, case_title=TITLE))
+    fig.axes[-1].set_xlabel(render_text(x_label))
+    for axis in fig.axes:
+        axis.grid(alpha=0.15)
     ax.legend(fontsize=7.8, ncol=2)
+    if magnitude_phase:
+        return entry(
+            fig, "boost_scale_factor_magnitude_phase", "Scale factor magnitude and phase",
+            f"{selection_caption}The magnitude multiplies the geometry-only boost. The phase rotates "
+            "the predicted complex bead response and is shown in degrees with line breaks at ±180°.",
+        )
     return entry(
         fig, "boost_scale_factor", "Boost scale factor",
         "Magnitude of the saved common complex reflection-response coefficient. "
         "This dimensionless factor multiplies the geometry-only boost: beta_scaled² = |c| beta_geometry². "
         "The corresponding field-amplitude multiplier is sqrt(|c|). "
-        f"Dots mark the {int(use.sum())} frequencies selected for the geometry fit. "
-        "No additional fit or normalization is applied.",
+        f"{selection_caption}No additional fit or normalization is applied.",
+    )
+
+
+def scale_factor_components_figure(
+    a,
+    *,
+    title="{case_title} | fitted scale factor",
+    x_label="Frequency [GHz]",
+    real_y_label=r"Real part $\mathrm{Re}(c_\nu)$",
+    imaginary_y_label=r"Imaginary part $\mathrm{Im}(c_\nu)$",
+    scale_label="Common scale, T0–T3",
+):
+    """Show the signed components of the fitted complex scale on matching axes."""
+    frequency = a["frequency_hz"] / 1e9
+    coefficient = a["quadratic_scale"]
+    fig, (real_ax, imaginary_ax) = plt.subplots(
+        2, 1, figsize=(6.5, 5.4), sharex=True, sharey=True, layout="constrained"
+    )
+    for axis, values, label in ((real_ax, coefficient.real, real_y_label),
+                                (imaginary_ax, coefficient.imag, imaginary_y_label)):
+        axis.plot(frequency, values, color=COLOR, label=render_text(scale_label))
+        axis.axhline(0, color=GREY, lw=0.7, zorder=1)
+        axis.set_ylabel(render_text(label))
+        axis.grid(alpha=0.15)
+    limit = max(abs(bound) for bound in real_ax.get_ylim())
+    real_ax.set(ylim=(-limit, limit), title=render_text(title, case_title=TITLE))
+    real_ax.legend(fontsize=7.8)
+    imaginary_ax.set(xlim=(20, 22), xlabel=render_text(x_label))
+    return entry(
+        fig, "boost_scale_factor_real_imaginary", "Scale factor real and imaginary parts",
+        "Both panels use the same vertical scale. The square root of the sum of the "
+        "squared components gives the magnitude applied to the boost.",
     )
 
 
@@ -1294,17 +1350,21 @@ def combined_residual_figure(
     stem=None,
     unscaled_model=False,
     nominal_result=None,
+    unscaled_nominal=False,
     profile_frequency_GHz=None,
     title_template="{case_title} | {residual_title}",
     x_label="Frequency [GHz]",
     combined_y_label="Relative residual [%]",
     objective_label_template="Residual | T3–T0",
+    objective_style=None,
     fit_bins_label_template=None,
     control_label="New fixed-thread tilts | same all-four objective",
 ):
-    """Plot the pooled residual and, if supplied, the same residual at nominal geometry."""
+    """Plot pooled residuals. Set unscaled_nominal to show the nominal model at unit scale."""
     key = "geometry_relative_residual" if unscaled_model else "relative_residual"
     combined_residual = a[key]
+    mixed_scaling = nominal_result is not None and unscaled_nominal and not unscaled_model
+    show_zero_model = unscaled_model or mixed_scaling
     if nominal_result is not None and not np.array_equal(nominal_result["frequency_hz"], a["frequency_hz"]):
         raise ValueError("Nominal and fitted residuals must use the same frequency grid.")
     combined_fig, combined_ax = plt.subplots(
@@ -1312,13 +1372,15 @@ def combined_residual_figure(
     )
     f = a["frequency_hz"] / 1e9
     if nominal_result is not None:
-        combined_ax.plot(f, 100 * nominal_result[key], color="#0072B2", ls="-.",
-                         label="Nominal geometry")
+        nominal_key = "geometry_relative_residual" if unscaled_nominal else key
+        combined_ax.plot(f, 100 * nominal_result[nominal_key],
+                         label="Nominal geometry (unscaled)" if mixed_scaling else "Nominal geometry",
+                         **NOMINAL_RESIDUAL_STYLE)
     combined_ax.plot(
         f,
         100 * combined_residual,
-        color=COLOR,
         label=render_text(objective_label_template, scope=SCOPE),
+        **(objective_style or {"color": COLOR}),
     )
     if fit_bins_label_template:
         use = a["eligible"].astype(bool)
@@ -1337,7 +1399,7 @@ def combined_residual_figure(
             ls="--",
             label=control_label,
         )
-    if unscaled_model:
+    if show_zero_model:
         combined_ax.axhline(100, color=GREY, lw=1, ls="--", zorder=1, label="Zero model (100%)")
     if profile_frequency_GHz is not None:
         i = at_frequency(a, profile_frequency_GHz)
@@ -1346,7 +1408,7 @@ def combined_residual_figure(
                          label=f"{f[i]:.3f} GHz ({100 * combined_residual[i]:.1f}%)")
     combined_ax.set(
         xlim=(20, 22),
-        ylim=(0, None if unscaled_model else 105),
+        ylim=(0, None if show_zero_model else 105),
         title=render_text(title_template, case_title=TITLE,
                           residual_title="residual before scaling" if unscaled_model else "fit quality"),
         ylabel=combined_y_label,
@@ -1354,6 +1416,11 @@ def combined_residual_figure(
     )
     combined_ax.grid(alpha=0.15)
     combined_ax.legend(fontsize=7.8, ncol=3 if nominal_result is not None else 2)
+    if mixed_scaling:
+        return entry(combined_fig, stem or "unscaled_nominal_and_scaled_fitted_residual",
+                     "Combined residual at unscaled nominal and scaled fitted geometry",
+                     "The nominal model uses unit scale. The fitted model uses its fitted complex scale "
+                     "at each frequency. Both curves use the same background-subtracted measurements.")
     if unscaled_model:
         return entry(combined_fig, stem or "objective_before_scaling", "Residual before scaling",
                      f"The unscaled model and the background-subtracted data use {SCOPE}. "

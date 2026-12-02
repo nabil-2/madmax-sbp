@@ -74,6 +74,11 @@ class MatchedComparisonTests(unittest.TestCase):
             self.assertEqual(set(grid), {(False, "after", "var"), (False, "during", "var")})
             for scale, rms in (("after", np.sqrt(5)), ("during", np.sqrt(.2))):
                 np.testing.assert_allclose(grid[False, scale, "var"], (2, rms, rms/2))
+            expanded = geometry_rms_grid(.30, root, geometry_modes=("var",), include_postfit_scale=True)
+            self.assertEqual(set(expanded) - set(grid), {(False, "after_scaled", "var")})
+            np.testing.assert_allclose(expanded[False, "after_scaled", "var"], (2, np.sqrt(.2), np.sqrt(.2)/2))
+            np.testing.assert_allclose(expanded[False, "after", "var"], (2, np.sqrt(5), np.sqrt(5)/2))
+            self.assertEqual(geometry_rms_grid(.30, root, geometry_modes=("tFix",), include_postfit_scale=True), {})
             np.savez(folder / "disk_tilts_threads.npz", frequency_hz=arrays["frequency_hz"],
                      eligible=[True, True, False])
             with self.assertRaisesRegex(ValueError, "frequency selection"):
@@ -107,6 +112,20 @@ class MatchedComparisonTests(unittest.TestCase):
         np.testing.assert_array_equal(
             q[3:9], np.array(geometry["nominal_disk_slopes_mrad"]).ravel()
         )
+
+    def test_sequential_scale_policies_retain_their_own_first_stage_endpoints(self):
+        cases = self.cases()
+        for i, (stage, case) in enumerate(cases.items()):
+            shifts = np.linspace(-1.5, 0.5, 8) + i
+            start = np.r_[np.zeros(9), shifts]
+            case["manifest"].update(initial_parameters=start.tolist(),
+                                    thread_fit=dict(scale_fit_stage=stage, endpoint_shifts_mm=shifts.tolist()))
+            case["result"].update(geometry_mode="seq", thread_positions="fixed", parameters=start.copy())
+            case["result"]["parameters"][0] += 0.2
+        validate_comparison(cases)
+        cases["after_geometry"]["result"]["parameters"][9:] = 0
+        with self.assertRaises(AssertionError):
+            validate_comparison(cases)
 
 
 if __name__ == "__main__":

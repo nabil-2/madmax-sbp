@@ -317,6 +317,8 @@ def run_profile(e, kind, index, start, *, resume=False, bracket_boost=False):
         index = int(index)
         target = targets[index]
         anchor_path = (e.out if start == "fit" else WORK/peer_name)/"local_fit.npz"
+        if e.mode == "seq" and start == "peer":
+            anchor_path = e.out / "local_nominal.npz"
         with np.load(anchor_path) as anchor:
             np.testing.assert_array_equal(anchor["u"], e.fit if start == "fit" else e.peer)
             model = ProfileModel(e, kind == "boost", anchor)

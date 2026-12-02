@@ -155,7 +155,8 @@ def nominal_midpoint_maps(
     """
     parameters = nominal_parameters(geometry)
     problem = EndpointFitProblem(bank, measurement_path, beam_path, thread_positions=thread_positions,
-                                 geometry_mode=geometry_mode, nominal_geometry=geometry)
+                                 geometry_mode=geometry_mode, nominal_geometry=geometry,
+                                 fixed_thread_shifts_mm=parameters[9:] if geometry_mode == "seq" else None)
     if not problem.feasible(parameters):
         raise ValueError("Nominal geometry violates the disk/thread clearance constraints.")
     record, arrays = save_result(

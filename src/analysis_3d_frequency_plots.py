@@ -64,27 +64,39 @@ def selection_diagnostics(profiles):
 
 
 def selection_example_settings(profiles, metrics=None):
-    """Choose valid examples for this dataset; prefer the existing T3 examples."""
+    """Choose illustrative profiles from the saved acceptance and rejection masks."""
     metrics = selection_diagnostics(profiles) if metrics is None else metrics
     frequency = profiles["frequency_hz"] / 1e9
     accepted = np.flatnonzero(metrics["selected"])
     if not len(accepted):
         raise ValueError("No selected frequency is available for an accepted example")
-    ka = accepted[np.argmin(abs(frequency[accepted] - 20.825))]
-    # Prefer a clear q rejection near resonance, with the same thread in both panels.
-    for thread in (3, 2, 1):
+    if metrics["threshold"] == 0.30:
+        # The measured T2 profiles at these pairs have similar levels and excursions.
+        # Gating changes both the profiles and which frequencies fail the q cut.
+        if bool(profiles.get("time_gate_enabled", False)):
+            target_accepted, target_rejected = 20.785, 20.955
+        else:
+            target_accepted, target_rejected = 20.860, 20.940
+        threads = (2, 3, 1)
+        rejection_floor = metrics["threshold"]
+    else:
+        target_accepted, target_rejected = 20.825, 21.010
+        threads = (3, 2, 1)
+        rejection_floor = 1.15 * metrics["threshold"]
+    ka = accepted[np.argmin(abs(frequency[accepted] - target_accepted))]
+    for thread in threads:
         rejected = np.flatnonzero(
             ~metrics["selected"] & ~metrics["accepted"][:, thread]
-            & (metrics["q"][:, thread] >= 1.15 * metrics["threshold"])
+            & (metrics["q"][:, thread] >= rejection_floor)
             & (frequency >= 20.7) & (frequency <= 21.2)
         )
         if len(rejected):
-            kr = rejected[np.argmin(abs(frequency[rejected] - 21.010))]
+            kr = rejected[np.argmin(abs(frequency[rejected] - target_rejected))]
             return thread, float(frequency[ka]), float(frequency[kr])
-    for thread in (3, 2, 1):
+    for thread in threads:
         rejected = np.flatnonzero(~metrics["selected"] & ~metrics["accepted"][:, thread])
         if len(rejected):
-            kr = rejected[np.argmin(abs(frequency[rejected] - 21.010))]
+            kr = rejected[np.argmin(abs(frequency[rejected] - target_rejected))]
             return thread, float(frequency[ka]), float(frequency[kr])
     raise ValueError("No rejected example is available for this selection")
 
@@ -156,8 +168,6 @@ def _draw_magnitude_phase_example(axes, sample):
         magnitude.plot(s, np.abs(values), **style)
         phase.plot(*phase_trace(s, values), **style)
     _label_example(magnitude, sample)
-    magnitude.set_ylabel(r"Magnitude $|\Gamma|$")
-    phase.set_ylabel(r"Phase $\arg(\Gamma)$ [°]")
     phase.set_xlabel(r"$s\,[\mathrm{mm}]$")
     for axis in axes:
         axis.ticklabel_format(axis="y", useOffset=False)
@@ -177,20 +187,29 @@ def _example_handles():
 
 
 def gaussian_fit_examples(
-    profiles, metrics=None, *, thread=3,
-    accepted_frequency_GHz=20.825, rejected_frequency_GHz=21.010,
+    profiles, metrics=None, *, thread=None,
+    accepted_frequency_GHz=None, rejected_frequency_GHz=None,
     title="Gaussian frequency-selection diagnostic: accepted and rejected examples",
     magnitude_phase=False,
 ):
     """Show the same measured and fitted complex profiles in either representation."""
     metrics = selection_diagnostics(profiles) if metrics is None else metrics
+    if thread is None and accepted_frequency_GHz is None and rejected_frequency_GHz is None:
+        thread, accepted_frequency_GHz, rejected_frequency_GHz = selection_example_settings(profiles, metrics)
+    else:
+        # Preserve the original defaults for callers overriding individual settings.
+        thread = 3 if thread is None else thread
+        accepted_frequency_GHz = 20.825 if accepted_frequency_GHz is None else accepted_frequency_GHz
+        rejected_frequency_GHz = 21.010 if rejected_frequency_GHz is None else rejected_frequency_GHz
     accepted = _example(profiles, metrics, thread, accepted_frequency_GHz, True)
     rejected = _example(profiles, metrics, thread, rejected_frequency_GHz, False)
     if magnitude_phase:
-        figure, axes = plt.subplots(2, 2, sharex="col", figsize=(10.4, 7.2))
-        figure.subplots_adjust(top=.82, bottom=.18, left=.10, right=.98, wspace=.28, hspace=.15)
+        figure, axes = plt.subplots(2, 2, sharex="col", sharey="row", figsize=(10.4, 7.2))
+        figure.subplots_adjust(top=.82, bottom=.18, left=.10, right=.98, wspace=.10, hspace=.15)
         for column, sample in zip(axes.T, (accepted, rejected)):
             _draw_magnitude_phase_example(column, sample)
+        axes[0, 0].set_ylabel(r"Magnitude $|\Gamma|$")
+        axes[1, 0].set_ylabel(r"Phase $\arg(\Gamma)$ [°]")
         handles = axes[0, 0].get_legend_handles_labels()[0]
     else:
         figure, axes = plt.subplots(1, 2, figsize=(12, 5.2))
@@ -217,7 +236,8 @@ def gaussian_fit_examples(
             "Magnitude and phase of accepted and rejected Gaussian-profile fits",
             "Points show the measured reflection. Curves show the complete complex Gaussian fit, "
             "including its offset and slope. The upper panels show magnitude and the lower panels "
-            "show phase in degrees. The quality score uses the complex residual.",
+            "show phase in degrees. Each row shares a vertical scale across the two frequencies. "
+            "The quality score uses the complex residual.",
         )
     return entry(
         figure, "gaussian_accepted_rejected", "Accepted and rejected Gaussian-profile fits",

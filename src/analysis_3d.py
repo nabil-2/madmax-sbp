@@ -87,6 +87,7 @@ class EndpointFitProblem:
         thread_positions=None,
         geometry_mode=None,
         nominal_geometry=None,
+        fixed_thread_shifts_mm=None,
     ):
         self.bank = Path(bank)
         data = load_measurement(measurement_path)
@@ -98,9 +99,16 @@ class EndpointFitProblem:
         self.fit_threads = tuple(fit_threads)
         self.tilt_bound = tilt_bound
         self.geometry_mode = resolve_geometry_mode(geometry_mode, thread_positions)
-        self.thread_positions = "fixed" if self.geometry_mode == "tFix" else "variable"
+        self.thread_positions = "fixed" if self.geometry_mode in ("tFix", "seq") else "variable"
         self.free_indices = list(FREE_PARAMETERS[self.geometry_mode])
         self.nominal = nominal_parameters(nominal_geometry)
+        if self.geometry_mode == "seq":
+            shifts = np.asarray(fixed_thread_shifts_mm, dtype=float)
+            if shifts.shape != (8,) or not np.all(np.isfinite(shifts)) or np.any(abs(shifts) > endpoint_bound + 1e-8):
+                raise ValueError("seq requires eight physical thread endpoint shifts from the dFix stage")
+            self.nominal[9:] = shifts
+        elif fixed_thread_shifts_mm is not None:
+            raise ValueError("Only seq takes endpoint shifts from a previous fit")
         self._fixed_disk_solution = None
         self.endpoint_bound = 0.0 if self.thread_positions == "fixed" else endpoint_bound
         self.clearance_margin_mm = float(clearance_margin_mm)
@@ -260,6 +268,8 @@ class EndpointFitProblem:
         )
         if self.geometry_mode == "dFix":
             bounds[:9] = [(value, value) for value in self.nominal[:9]]
+        if self.thread_positions == "fixed":
+            bounds[9:] = [(value, value) for value in self.nominal[9:]]
         return bounds
 
     def feasible(self, q, tol=1e-6):
@@ -284,8 +294,8 @@ class EndpointFitProblem:
     def evaluate(self, q, *, fit_scale=False):
         """Evaluate a geometry with either unit scale or explicit scale profiling."""
         q = np.asarray(q)
-        if self.thread_positions == "fixed" and np.any(q[9:] != 0):
-            raise ValueError("Fixed-thread geometry requires all endpoint shifts to be exactly zero")
+        if self.thread_positions == "fixed" and not np.array_equal(q[9:], self.nominal[9:]):
+            raise ValueError("Fixed-thread geometry requires the prescribed endpoint shifts exactly")
         m = self.model
         if self.geometry_mode == "dFix" and not np.array_equal(q[:9], self.nominal[:9]):
             raise ValueError("Fixed-disk geometry requires nominal disk positions and slopes")
@@ -483,7 +493,7 @@ def summarize(p, q, details):
             for t, line in enumerate(p.lines)
         ],
         endpoint_definition="A=min and B=max retained signed scan coordinate; actual recorded XY endpoints, not measured mechanical supports.",
-        thread_shape=("Straight thread held at its nominal endpoint positions; no endpoint parameters are fitted."
+        thread_shape=("Straight thread with fixed endpoint positions during the disk fit."
                       if p.thread_positions == "fixed" else
                       "Straight linear interpolation between two independently fitted endpoint z positions; no sag or xy motion."),
         thread_endpoint_shift_bound_mm=p.endpoint_bound,

@@ -22,7 +22,7 @@ from .analysis_3d_frequency_plots import selection_diagnostics
 from .geometry_search import (block_starts, continuation_index, continue_feasible_route, refine_search_route,
                               screen_nominal_candidates, DEFAULT_SEARCH_SEED)
 from .julia_physics import backend_info
-from .run_3d import export_analysis, input_fingerprints, nominal_parameters
+from .run_3d import export_analysis, input_fingerprints, sequential_parent
 from .time_gating import TimeGate, preprocessing_metadata
 
 
@@ -90,9 +90,14 @@ def hardware():
 
 def open_problem(case, geometry=None):
     data = Path(case["data_directory"])
+    parent = None
+    if case.get("geometry_mode") == "seq":
+        parent = sequential_parent(data, case["scale_fit_stage"], geometry)
+        if parent != case["thread_fit"]:
+            raise ValueError("The dFix fit changed since this sequential run was planned")
     problem = EndpointFitProblem(data / "bank_fit", data / "measurement_inputs.npz", data / "beam_prior.npz",
                                  geometry_mode=case.get("geometry_mode"), thread_positions=case.get("thread_positions"),
-                                 nominal_geometry=geometry)
+                                 nominal_geometry=geometry, fixed_thread_shifts_mm=parent["endpoint_shifts_mm"] if parent else None)
     assert problem.profile_quality_threshold == case["quality_threshold"]
     assert problem.preprocessing_metadata["time_gate_enabled"] == case["time_gate"]
     if len(problem.f) != int(problem.eligible.sum()):
@@ -103,7 +108,7 @@ def open_problem(case, geometry=None):
 def screen(case, plan):
     problem = open_problem(case, plan["geometry"])
     info = hardware()
-    initial = nominal_parameters(plan["geometry"])
+    initial = problem.nominal.copy()
     began = time.perf_counter()
     if case.get("search_strategy", "legacy") == "blocks":
         starts, design = block_starts(problem, case["scale_fit_stage"])
@@ -122,7 +127,7 @@ def fit(case, plan, index):
     problem = open_problem(case, plan["geometry"])
     info = hardware()
     output = Path(case["output_directory"])
-    initial = nominal_parameters(plan["geometry"])
+    initial = problem.nominal.copy()
     fingerprints = input_fingerprints(case["data_directory"])
     if index:
         screened = json.loads((output / "screen.json").read_text())
@@ -166,6 +171,8 @@ def fit(case, plan, index):
     record["geometry_mode"] = problem.geometry_mode
     record["thread_positions"] = problem.thread_positions
     record["endpoint_adjustment_bound_mm"] = problem.endpoint_bound
+    if "thread_fit" in case:
+        record["thread_fit"] = case["thread_fit"]
     write_json(output / "complete.json", record)
     print(json.dumps(record), flush=True)
 
@@ -223,8 +230,6 @@ def export(case, plan):
     target = Path(case["result_directory"])
     report = export_analysis(runs[best]["parameters"], details, target, output / "export",
                              geometry=plan["geometry"], data_dir=case["data_directory"])
-    for name in ("measurement_inputs.npz", "beam_prior.npz", "incident_beam_profile.npz"):
-        shutil.copy2(Path(case["data_directory"]) / name, target / name)
     write_json(output / "exported.json", dict(result_directory=str(target), selected_start=best, report=report))
 
 

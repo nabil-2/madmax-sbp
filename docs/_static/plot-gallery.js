@@ -109,7 +109,7 @@
     for (const [select, key, names] of [
       [scale, "scale", { during: "During geometry", after: "After geometry", both: "Both policies", null: "—" }],
       [gate, "gate", { true: "On", false: "Off", null: "—" }],
-      [geometry, "geometry", { var: "var | fit disks and threads", tFix: "tFix | fit disks", dFix: "dFix | fit threads", null: "—" }],
+      [geometry, "geometry", { var: "var | fit disks and threads", tFix: "tFix | fit disks", dFix: "dFix | fit threads", seq: "seq | fit threads, then disks", null: "—" }],
     ]) {
       options(select, [...new Set(available.map(c => String(c[key])))].map(value => [value, names[value]]), config[key]);
     }

@@ -1,0 +1,36 @@
+{
+  "data_directory": "data/3d/quality_q0p30/scale_comparison",
+  "quality_threshold": 0.3,
+  "results": {
+    "profiled": {
+      "peak_beta2": 499.65943924146285,
+      "peak_frequency_GHz": 20.825,
+      "beta2_20p825": 499.65943924146285,
+      "relative_rms": {
+        "original_23": 0.30952268755758233,
+        "new_44": 0.40621590029081034,
+        "added_21": 0.4907235169558194
+      },
+      "unscaled_relative_rms": {
+        "original_23": 1.0021534778591008,
+        "new_44": 1.0000311076413873,
+        "added_21": 0.997701426655603
+      }
+    },
+    "after_geometry": {
+      "peak_beta2": 176.7961231166425,
+      "peak_frequency_GHz": 20.825,
+      "beta2_20p825": 176.7961231166425,
+      "relative_rms": {
+        "original_23": 0.48339779197838434,
+        "new_44": 0.5455114659485266,
+        "added_21": 0.6062826873079911
+      },
+      "unscaled_relative_rms": {
+        "original_23": 0.9912493185425815,
+        "new_44": 0.9806496845499348,
+        "added_21": 0.9689075218240331
+      }
+    }
+  }
+}

@@ -15,7 +15,7 @@ Open [sbp_verification.ipynb](sbp_verification.ipynb) and run it from top to bot
 Measurement analysis notebooks:
 
 - [sbp_1d_analysis.ipynb](sbp_1d_analysis.ipynb): original measurement and 1D plot sequence.
-- [3D analysis notebooks](notebooks/3d_analysis/README.md): the twelve default q < 0.30 gate, scale and geometry combinations, with earlier analyses in `historical/`.
+- [3D analysis notebooks](notebooks/3d_analysis/README.md): the sixteen default q < 0.30 gate, scale and geometry combinations, with earlier analyses in `historical/`.
 - [3D scale comparison](notebooks/3d_analysis/sbp_3d_scale_comparison_var.ipynb): compare both scaling policies with matched gate/q inputs.
 - [Browse the plot gallery](https://max-display005.tail6d0c52.ts.net/analysis/plot_gallery.html) to compare saved notebook figures across configurations and download them as PNGs.
 
@@ -335,11 +335,17 @@ in parallel and eight Julia threads per case. Its local run manifest is
 
 ## 3D analysis with disk and thread tilts
 
-The [twelve current 3D notebooks](notebooks/3d_analysis/README.md) use q < 0.30
-and cover time gating on/off, scale during/after and three geometry settings.
-`var` fits disks and threads, `tFix` fits disks with fixed threads, and `dFix` fits threads with fixed disks. The q < 0.20 notebooks
+The [sixteen current 3D notebooks](notebooks/3d_analysis/README.md) use q < 0.30
+and cover time gating on/off, scale during/after and four geometry settings.
+`var` fits disks and threads together, `tFix` fits disks with nominal threads, and `dFix` fits threads with nominal disks.
+`seq` takes the matching `dFix` solution, holds its eight endpoints fixed and fits the disks. The q < 0.20 notebooks
 and original historical analysis are in `notebooks/3d_analysis/historical/`. Each contains
 the same full plot sequence, with labels editable in its plot cells.
+
+To run both sequential scale policies on the prepared ungated data, use
+`python -m src.run_3d --geometry-mode seq --both --data-dir data/3d/quality_q0p30`.
+For gated data use `data/3d/time_gated/quality_q0p30`. Each policy reuses its
+completed `dFix` result or runs that first stage if it is missing.
 
 All notebooks are in `notebooks/3d_analysis/`. They retain 330 samples and use their own
 measurement preprocessing, frequency selection, geometry and field snapshots.

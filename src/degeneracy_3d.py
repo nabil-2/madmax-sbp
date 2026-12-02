@@ -70,6 +70,10 @@ class Experiment:
         pair = comparison_directory(self.gated, 0.30, self.mode)
         stages = ("profiled", "after_geometry") if self.profiled else ("after_geometry", "profiled")
         self.folder, peer = (pair / stage for stage in stages)
+        if self.mode == "seq":
+            # The other scale policy fits different endpoints. The first-stage
+            # geometry is a second, directly replayable start on this disk fit's constraints.
+            peer = comparison_directory(self.gated, 0.30, "dFix") / stages[0]
         self.data = variant_input_directory(self.gated, 0.30)
         self.out = WORK / name
         with np.load(self.folder / "disk_tilts_threads.npz") as a:
@@ -78,6 +82,7 @@ class Experiment:
             self.reference = a["template_S22"][mask]
             self.y = (a["observed_S22"] - a["fitted_background"])[mask]
             self.fit = a["parameters"][self.indices] * self.units
+            endpoints = a["parameters"][9:]
             self.k = int(np.flatnonzero(self.f == BOOST_HZ).item())
             self.fit_boost = float(a["beta2_conditional"][mask][self.k])
             self.fit_rms = float(np.sqrt(np.mean(a["geometry_fit_relative_residual"][mask]**2)))
@@ -87,12 +92,17 @@ class Experiment:
         with np.load(peer / "disk_tilts_threads.npz") as a:
             np.testing.assert_array_equal(a["frequency_hz"][a["eligible"]], self.f)
             np.testing.assert_array_equal((a["observed_S22"]-a["fitted_background"])[a["eligible"]], self.y)
-            assert saved_geometry_mode(a) == self.mode
+            assert saved_geometry_mode(a) == ("dFix" if self.mode == "seq" else self.mode)
+            if self.mode == "seq":
+                np.testing.assert_array_equal(a["parameters"][9:], endpoints)
             self.peer = a["parameters"][self.indices] * self.units
             self.peer_boost = float(a["beta2_conditional"][a["eligible"]][self.k])
         manifest = json.loads((self.folder / "run_manifest.json").read_text())
         self.fixed = np.array(manifest["search"]["nominal_parameters"])
         self.nominal = self.fixed[self.indices] * self.units
+        if self.mode == "seq":
+            np.testing.assert_array_equal(self.fixed[9:], endpoints)
+            np.testing.assert_array_equal(self.peer, self.nominal)
         self.fixed[self.indices] = 0.
         self.geometry = json.loads((self.folder / "disk_tilts_threads.json").read_text())
         self.signature = hashlib.sha256(b"".join(
@@ -102,7 +112,8 @@ class Experiment:
 
     def open(self):
         p = EndpointFitProblem(self.data / "bank_fit", self.data / "measurement_inputs.npz",
-                               self.data / "beam_prior.npz", geometry_mode=self.mode, nominal_geometry=self.geometry)
+                               self.data / "beam_prior.npz", geometry_mode=self.mode, nominal_geometry=self.geometry,
+                               fixed_thread_shifts_mm=self.fixed[9:] if self.mode == "seq" else None)
         np.testing.assert_array_equal(p.f, self.f)
         np.testing.assert_array_equal(np.concatenate([line["yp"] for line in p.lines], axis=1), self.y)
         self.problem = p

@@ -9,6 +9,9 @@ from .plot_text import render_text
 
 
 BEAM_CUT_COLORS = {"horizontal": "#0072B2", "vertical": "#D55E00"}
+# Of the bins accepted with both gate settings, this one minimizes the mean
+# unscaled T0–T3 residual across the q < 0.30 var, tFix and dFix scale-after fits.
+REFLECTION_PROFILE_FREQUENCY_GHZ = 20.800
 
 
 def _indices(result, thread):
@@ -392,7 +395,7 @@ def raw_fit_figure(
 
 def scale_effect_figures(
     result,
-    frequency_GHz=20.825,
+    frequency_GHz=REFLECTION_PROFILE_FREQUENCY_GHZ,
     *,
     thread=3,
     unscaled_title="Unscaled model | T{thread_index} | {frequency_GHz:.3f} GHz",
