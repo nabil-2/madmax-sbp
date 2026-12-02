@@ -1,44 +1,44 @@
 {
   "calibration_file": "config/bead_pull_calibration.json",
   "disk_spacings_mm": [],
-  "comment": "Enter the settings and measured calibration for your setup.",
+  "comment": "",
   "output": {
     "root": "data/spider_bead_pull_runs",
     "directory": null
   },
   "scan": {
-    "step_size_m": 0.01,
-    "settle_s": 0.5,
+    "step_size_m": 0.005,
+    "settle_s": 1,
     "sub_thread_indices": null,
     "length_m": null,
     "include_endpoint": true,
-    "home_first": true
+    "home_first": false
   },
   "stepper": {
-    "port": null,
+    "port": "/dev/ttyACM0",
     "baud": 9600,
     "motor": 1,
     "configure": true,
     "microsteps": 8,
-    "acceleration": 1000,
-    "speed": 500,
+    "acceleration": 200,
+    "speed": 200,
     "driving_voltage": 6.8,
     "holding_voltage": 2.0,
     "unwind_direction": "counterclockwise",
-    "min_position_steps": 0,
-    "max_position_steps": 150000,
+    "min_position_steps": 120000,
+    "max_position_steps": 216300,
     "state_file": null,
     "max_step_magnitude": 500000
   },
   "vna": {
-    "ip_address": "VNA_ADDRESS",
+    "ip_address": "169.254.127.120",
     "channel": 1,
     "port_a": 2,
     "port_b": 2,
-    "start_freq_Hz": 20000000000.0,
+    "start_freq_Hz": 12000000000.0,
     "stop_freq_Hz": 22000000000.0,
-    "points": 401,
-    "averages": 1
+    "points": 2001,
+    "averages": 5
   },
   "interferometers": {
     "disk_ip_addresses": {

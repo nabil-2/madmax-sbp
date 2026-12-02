@@ -28,13 +28,13 @@ DEFAULT_CONFIG = "config/measurement_config.json"
 
 @dataclass
 class StepperConfig:
-    port: str | None = None  # serial port, e.g. "/dev/ttyUSB0" or "COM5"
+    port: str | None = "/dev/ttyACM0"
     baud: int = 9600
     motor: int = 1
     configure: bool = True  # push profile/voltage on connect
     microsteps: int = 8
-    acceleration: int = 1000
-    speed: int = 500
+    acceleration: int = 200
+    speed: int = 200
     driving_voltage: float = 6.8
     holding_voltage: float = 2.0
     # physical rotation that unwinds the thread and advances the bead:
@@ -49,8 +49,8 @@ class StepperConfig:
     # Soft end-stops: the absolute step range the bead may occupy.  Any move that
     # would leave it is refused before the motor is commanded.  null on either
     # side => unbounded there.  Establish them with the calibration notebook.
-    min_position_steps: int | None = None
-    max_position_steps: int | None = None
+    min_position_steps: int | None = 120_000
+    max_position_steps: int | None = 216_300
 
     def __post_init__(self) -> None:
         # fail fast on a bad value rather than at motor-open time
@@ -72,10 +72,10 @@ class VnaConfig:
     channel: int = 1
     port_a: int = 2  # first index of S<port_a><port_b>
     port_b: int = 2  # second index of S<port_a><port_b>
-    start_freq_Hz: float = 18e9
-    stop_freq_Hz: float = 24e9
-    points: int = 1001
-    averages: int = 1
+    start_freq_Hz: float = 12e9
+    stop_freq_Hz: float = 22e9
+    points: int = 2001
+    averages: int = 5
 
     def __post_init__(self) -> None:
         # Catch these at config-load time: every one of them would otherwise
@@ -93,12 +93,12 @@ class VnaConfig:
 
 @dataclass
 class ScanConfig:
-    step_size_m: float = 0.01
-    settle_s: float = 0.5
+    step_size_m: float = 0.005
+    settle_s: float = 1.0
     sub_thread_indices: list[int] | None = None  # None => all calibrated sub-threads
     length_m: float | None = None  # None => calibrated length per sub-thread
     include_endpoint: bool = True
-    home_first: bool = True
+    home_first: bool = False
 
     def __post_init__(self) -> None:
         if self.step_size_m <= 0:
@@ -116,7 +116,7 @@ class MeasurementConfig:
     # verbatim in the run metadata so each run is self-describing.
     disk_spacings_mm: list[float] = field(default_factory=list)
     comment: str = ""
-    output_root: str = "data/bead_pull_runs"
+    output_root: str = "data/spider_bead_pull_runs"
     output_dir: str | None = None  # None => timestamped under output_root
     scan: ScanConfig = field(default_factory=ScanConfig)
     stepper: StepperConfig = field(default_factory=StepperConfig)
@@ -233,7 +233,7 @@ class BeadPullController:
         self,
         motor,
         calibration: Calibration,
-        settle_s: float = 0.0,
+        settle_s: float = ScanConfig.settle_s,
         position_tolerance_steps: int | None = 5,
         logger=print,
     ) -> None:
@@ -295,7 +295,7 @@ def run_scan(
     sub_thread_indices: Sequence[int] | None = None,
     lengths_m: dict[int, float] | None = None,
     include_endpoint: bool = True,
-    home_first: bool = True,
+    home_first: bool = ScanConfig.home_first,
     metadata: dict[str, Any] | None = None,
     progress: bool = True,
     overwrite: bool = False,
@@ -678,7 +678,12 @@ def build_motor(cfg: MeasurementConfig, simulate: bool):
     if simulate:
         # the simulated motor honours the same soft end-stops, so a dry run
         # exercises the limit checks exactly as a real one does
+        start = max(0, st.min_position_steps or 0)
+        if st.max_position_steps is not None:
+            start = min(start, st.max_position_steps)
         return SimulatedMotor(
+            start_position=start,
+            home_position=start,
             verbose=True,
             min_position_steps=st.min_position_steps,
             max_position_steps=st.max_position_steps,

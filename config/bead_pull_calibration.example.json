@@ -1,5 +1,6 @@
 {
   "schema_version": 2,
+  "created_utc": "2026-10-25T12:31:38Z",
   "sub_threads": [
     {
       "index": 0,
@@ -7,35 +8,35 @@
       "margin_start_m": 0.0,
       "margin_end_m": 0.0,
       "start_xyz_m": [
-        -0.1,
-        0.0,
-        0.0
+        0.075,
+        0.19,
+        0.177
       ],
       "end_xyz_m": [
-        0.1,
-        0.0,
-        0.0
+        -0.075,
+        -0.19,
+        0.177
       ],
-      "start_steps": 1000,
-      "end_steps": 21000
+      "start_steps": 122000,
+      "end_steps": 137900
     },
     {
       "index": 1,
       "name": "z1",
-      "margin_start_m": 0.01,
-      "margin_end_m": 0.01,
+      "margin_start_m": 0.0,
+      "margin_end_m": 0.0,
       "start_xyz_m": [
-        -0.1,
-        0.0,
-        0.02
+        0.07,
+        -0.19,
+        0.187
       ],
       "end_xyz_m": [
-        0.1,
-        0.0,
-        0.02
+        -0.07,
+        0.19,
+        0.187
       ],
-      "start_steps": 60000,
-      "end_steps": 40000
+      "start_steps": 149200,
+      "end_steps": 164200
     },
     {
       "index": 2,
@@ -43,35 +44,35 @@
       "margin_start_m": 0.0,
       "margin_end_m": 0.0,
       "start_xyz_m": [
-        -0.1,
-        0.0,
-        0.04
+        0.075,
+        0.19,
+        0.197
       ],
       "end_xyz_m": [
-        0.1,
-        0.0,
-        0.04
+        -0.075,
+        -0.19,
+        0.197
       ],
-      "start_steps": 80000,
-      "end_steps": 100000
+      "start_steps": 175600,
+      "end_steps": 190600
     },
     {
       "index": 3,
       "name": "z3",
-      "margin_start_m": 0.01,
-      "margin_end_m": 0.01,
+      "margin_start_m": 0.0,
+      "margin_end_m": 0.0,
       "start_xyz_m": [
-        -0.1,
-        0,
-        0.06
+        0.07,
+        -0.19,
+        0.207
       ],
       "end_xyz_m": [
-        0.1,
-        0,
-        0.06
+        -0.07,
+        0.19,
+        0.207
       ],
-      "start_steps": 140000,
-      "end_steps": 120000
+      "start_steps": 201600,
+      "end_steps": 216300
     }
   ]
 }

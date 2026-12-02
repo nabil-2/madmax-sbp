@@ -65,23 +65,25 @@ are optional and are only needed when connecting real instruments.
 
 ## Calibration and data acquisition
 
-Run the two notebooks in order: calibration, then acquisition. Their default
-simulation uses four example sub-threads and writes under `outputs/`. The VNA
-test mode stores zero traces and is only a check of scan execution and logging.
+Both notebooks default to simulation with four sub-threads and write under
+`outputs/`. The VNA test mode stores zero traces to exercise scan execution
+and logging.
 
-For a real setup, install the instrument dependencies and make a local config:
+For a real setup, install the instrument dependencies and initialize the local
+configuration and calibration from the recorded setup:
 
 ```bash
 uv sync --extra notebook --extra hardware
-cp config/measurement_config.example.json config/measurement_config.json
+cp -n config/measurement_config.example.json config/measurement_config.json
+cp -n config/bead_pull_calibration.example.json config/bead_pull_calibration.json
 ```
 
-Set the serial port, VNA address and sweep, motor profile/direction, and measured
-travel limits in that file. The example step limits are illustrative. In the
-calibration notebook, replace the example XYZ coordinates with your measured
-endpoints, choose their unit and set `SIMULATE=False`. Capture both motor step
-anchors for every sub-thread and save the resulting calibration. Then use the
-same local configuration in the acquisition notebook.
+The bundled calibration was recorded on 2026-10-25. Check that the four thread
+paths, motor reference and travel limits still match the setup. The saved
+measurement profile uses a 5 mm scan step, 1 s settling time and an S22 sweep
+from 12 to 22 GHz. Preview the scan in the acquisition notebook. To recalibrate,
+review the XYZ endpoints in the calibration notebook (centimetres by default),
+set `SIMULATE=False`, capture both step counts per thread and save.
 
 To record the nine carriage positions with an existing configuration, copy the
 `interferometers` block from the example into `config/measurement_config.json`
