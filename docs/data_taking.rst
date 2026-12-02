@@ -50,6 +50,9 @@ Code: :codefile:`src/acquisition.py`.
 
 1. Set the serial connection, travel limits, VNA address/ports/sweep, scan
    spacing, settling time and calibration path in the local configuration.
+   For carriage monitoring, copy the example's ``interferometers`` section
+   beside ``vna``. Confirm the three disk IPs and the axis 1–3 cabling, then
+   set ``sample_interval_s`` (default 1 s).
 2. Preview the target list without connecting to hardware.
 3. For a real scan, disable both simulation and VNA test mode. Acquisition reads
    back the instrument's actual frequency axis, moves to each target, and stores
@@ -68,6 +71,10 @@ Code: :codefile:`src/acquisition.py`.
        in ``s_parameter[trace, frequency]``
    * - ``scan_log.csv`` / ``scan_log.jsonl``
      - Reached positions, XYZ, trace index and time
+   * - ``interferometer_positions.csv``
+     - When configured, three IDS3010 absolute optical positions per disk
+       (front-panel axes 1–3, pm). Each disk has a host UTC timestamp for its
+       readout. Polling continues during motor moves and VNA sweeps.
    * - ``scan_manifest.json``
      - Settings, calibration, status and counts
    * - ``vna_log.txt``

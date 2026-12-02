@@ -83,6 +83,25 @@ endpoints, choose their unit and set `SIMULATE=False`. Capture both motor step
 anchors for every sub-thread and save the resulting calibration. Then use the
 same local configuration in the acquisition notebook.
 
+To record the nine carriage positions with an existing configuration, copy the
+`interferometers` block from the example into `config/measurement_config.json`
+beside `vna`. Check the disk-to-IP mapping and the cabling of front-panel axes
+1–3 to the three supports on each disk. The example uses the photographed labels
+for disks 1 and 2 and assigns the remaining address (`192.168.3.5`) to disk 3.
+Omitting the block or setting it to `null` disables IDS recording.
+
+Acquisition reads the three absolute optical positions per disk over TCP port
+9090. An idle IDS starts measuring automatically. A device already measuring
+keeps its reference and continues measuring after the scan. During homing,
+travel, settling and VNA sweeps, a background sampler polls the three devices
+in disk order. `sample_interval_s` sets the target interval between rounds
+(default 1 s). Each disk has its own host UTC read-completion timestamp in the
+CSV, on the same clock as the scan log. Axis values are in picometres relative
+to the instrument's optical reference. A device error fails the scan and
+previously flushed samples remain available. Running with both simulation
+flags records zero positions and marks them simulated in the manifest.
+[attocube IDS position API](https://github.com/attocube-systems/IDS-APIs/blob/a073d01490cd9f3b69caee552764533cc3824bcb/python/displacement.py)
+
 Each sub-thread's scale is its step span divided by its XYZ endpoint separation.
 Coordinate fields saved as `*_xyz_m` and scan distances are in metres. The
 calibration keeps the old schema (version 2), including start/end margins.
@@ -111,6 +130,7 @@ Existing scan files are refused unless overwrite is explicitly enabled.
 | --- | --- |
 | `s11_traces.h5` | Complex `s_parameter` with axes `(trace, frequency)` and `frequencies_Hz` |
 | `scan_log.csv`, `scan_log.jsonl` | Reached bead positions, XYZ coordinates, timestamps and trace indices |
+| `interferometer_positions.csv` | One row per polling round with a UTC timestamp and three axis positions in pm for each disk, when configured |
 | `scan_manifest.json` | Configuration, calibration, completion status and measured-point count |
 | `vna_log.txt` | Communication log when a real VNA is connected |
 

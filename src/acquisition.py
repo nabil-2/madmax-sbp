@@ -4,6 +4,7 @@ Run from the repository root: python -m src.acquisition --help
 """
 
 from __future__ import annotations
+from contextlib import ExitStack
 from pathlib import Path
 from typing import Any
 import json
@@ -16,7 +17,10 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Iterator, Sequence
 import numpy as np
-from .calibration import Calibration, SubThreadCalibration, Xyz, _utcnow
+from .calibration import Calibration, SubThreadCalibration, Xyz
+from .interferometers import (
+    POSITION_FILE, InterferometerConfig, InterferometerRecorder, timestamp_utc,
+)
 from .motor import EmergencyStop, SimulatedMotor, Stepper, unwind_direction_sign
 
 DEFAULT_CONFIG = "config/measurement_config.json"
@@ -117,6 +121,7 @@ class MeasurementConfig:
     scan: ScanConfig = field(default_factory=ScanConfig)
     stepper: StepperConfig = field(default_factory=StepperConfig)
     vna: VnaConfig = field(default_factory=VnaConfig)
+    interferometers: InterferometerConfig | None = None
 
     @classmethod
     def from_file(cls, path: str | Path) -> "MeasurementConfig":
@@ -135,6 +140,10 @@ class MeasurementConfig:
             scan=_build(ScanConfig, data.get("scan")),
             stepper=_build(StepperConfig, data.get("stepper")),
             vna=_build(VnaConfig, data.get("vna")),
+            interferometers=(
+                _build(InterferometerConfig, data["interferometers"])
+                if data.get("interferometers") is not None else None
+            ),
         )
 
     def resolve_output_dir(self) -> Path:
@@ -275,7 +284,7 @@ class BeadPullController:
             # same point mapped into the 3-D booster coordinate system
             position_m = self.calibration.position_for_steps(sub.index, actual_steps)
             position_xyz_m = self.calibration.booster_xyz(sub.index, position_m)
-            yield ScanPoint(sub.index, sub.name, i, n, position_m, position_xyz_m, _utcnow())
+            yield ScanPoint(sub.index, sub.name, i, n, position_m, position_xyz_m, timestamp_utc())
 
 
 def run_scan(
@@ -290,13 +299,15 @@ def run_scan(
     metadata: dict[str, Any] | None = None,
     progress: bool = True,
     overwrite: bool = False,
+    interferometers: InterferometerRecorder | None = None,
 ) -> Path:
     "Walk every requested sub-thread in ``step_size_m`` increments, calling ``measurement.measure(point)`` at each parked position. Writes ``scan_log.csv``, ``scan_log.jsonl`` and ``scan_manifest.json`` into ``output_dir`` and returns it."
     output_dir = Path(output_dir)
     csv_path = output_dir / "scan_log.csv"
     jsonl_path = output_dir / "scan_log.jsonl"
+    position_path = output_dir / POSITION_FILE
     if not overwrite:
-        existing = [p.name for p in (csv_path, jsonl_path) if p.exists()]
+        existing = [p.name for p in (csv_path, jsonl_path, position_path) if p.exists()]
         if existing:
             raise FileExistsError(
                 f"{output_dir} already contains a scan ({', '.join(existing)}). "
@@ -312,7 +323,7 @@ def run_scan(
         )
     )
     manifest = {
-        "started_utc": _utcnow(),
+        "started_utc": timestamp_utc(),
         "step_size_m": step_size_m,
         "include_endpoint": include_endpoint,
         "home_first": home_first,
@@ -339,7 +350,8 @@ def run_scan(
         "metadata": metadata or {},
     }
     manifest_path = output_dir / "scan_manifest.json"
-    manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    with manifest_path.open("w" if overwrite else "x", encoding="utf-8") as fh:
+        json.dump(manifest, fh, indent=2)
 
     points = controller.iter_points(step_size_m, sub_thread_indices, lengths_m, include_endpoint)
     if progress:
@@ -356,49 +368,67 @@ def run_scan(
     n_measured = 0
     status = "failed"
     try:
-        # setup() is inside the try so that a failure part-way through it -- a VNA
-        # that connects and then rejects the sweep, say -- still reaches
-        # teardown() and releases the instrument.
-        if callable(setup):
-            setup()
-        if home_first:
-            controller.home()
-        with (
-            csv_path.open("w", newline="", encoding="utf-8") as csv_fh,
-            jsonl_path.open("w", encoding="utf-8") as jsonl_fh,
-        ):
-            writer = csv.DictWriter(csv_fh, fieldnames=_LOG_COLUMNS)
-            writer.writeheader()
-            for point in points:
-                result = measurement.measure(point)
-                record = point.to_dict()
-                # jsonl keeps the xyz triple as a list next to the full result
-                jsonl_fh.write(json.dumps({**record, "measurement": result}) + "\n")
-                jsonl_fh.flush()
-                # csv flattens the xyz triple into three scalar columns
-                x, y, z = record.pop("position_xyz_m") or (None, None, None)
-                writer.writerow(
-                    {
-                        **record,
-                        "position_x_m": x,
-                        "position_y_m": y,
-                        "position_z_m": z,
-                        "measurement_json": json.dumps(result),
-                    }
-                )
-                csv_fh.flush()
-                n_measured += 1
+        with ExitStack() as stack:
+            if interferometers:
+                stack.enter_context(interferometers.record(output_dir, overwrite))
+            elif overwrite:
+                # This run has no IDS data. Remove the previous run's samples.
+                position_path.unlink(missing_ok=True)
+            if callable(teardown):
+                stack.callback(teardown)
+            if callable(setup):
+                setup()
+            if interferometers:
+                interferometers.check()
+            if home_first:
+                controller.home()
+            with (
+                csv_path.open("w", newline="", encoding="utf-8") as csv_fh,
+                jsonl_path.open("w", encoding="utf-8") as jsonl_fh,
+            ):
+                writer = csv.DictWriter(csv_fh, fieldnames=_LOG_COLUMNS)
+                writer.writeheader()
+                for point in points:
+                    if interferometers:
+                        interferometers.check()
+                    result = measurement.measure(point)
+                    record = point.to_dict()
+                    # jsonl keeps the xyz triple as a list next to the full result
+                    jsonl_fh.write(json.dumps({**record, "measurement": result}) + "\n")
+                    jsonl_fh.flush()
+                    # csv flattens the xyz triple into three scalar columns
+                    x, y, z = record.pop("position_xyz_m") or (None, None, None)
+                    writer.writerow(
+                        {
+                            **record,
+                            "position_x_m": x,
+                            "position_y_m": y,
+                            "position_z_m": z,
+                            "measurement_json": json.dumps(result),
+                        }
+                    )
+                    csv_fh.flush()
+                    n_measured += 1
+                    if interferometers:
+                        interferometers.check()
         status = "completed"
     except (KeyboardInterrupt, EmergencyStop):
         status = "aborted"
         raise
+    except Exception as exc:
+        manifest["error"] = str(exc)
+        raise
     finally:
-        if callable(teardown):
-            teardown()
+        if interferometers:
+            manifest["interferometers"] = {
+                "file": POSITION_FILE,
+                "samples": interferometers.samples,
+                "simulated": interferometers.simulated,
+            }
         # Always close the manifest out, so an interrupted run is still a
         # self-describing record of how far it got rather than one that merely
         # looks unfinished.
-        manifest["finished_utc"] = _utcnow()
+        manifest["finished_utc"] = timestamp_utc()
         manifest["status"] = status
         manifest["n_points_measured"] = n_measured
         manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
@@ -721,7 +751,7 @@ def acquire(
     """Run one scan and return its output directory. Motor release is guaranteed.
 
     simulate selects the in-memory motor; vna_testmode selects zero VNA traces.
-    Set both True for a complete acquisition run without instruments.
+    Setting both True also simulates any configured interferometers.
     """
     calibration = load_calibration(config)
     scan = config.scan
@@ -730,6 +760,10 @@ def acquire(
     )
     output = config.resolve_output_dir()
     measurement = build_measurement(config, output, vna_testmode, overwrite)
+    interferometers = (
+        InterferometerRecorder(config.interferometers, simulated=simulate and vna_testmode)
+        if config.interferometers is not None else None
+    )
     motor = build_motor(config, simulate)
     try:
         controller = BeadPullController(motor, calibration, settle_s=scan.settle_s)
@@ -744,6 +778,7 @@ def acquire(
             home_first=scan.home_first,
             overwrite=overwrite,
             progress=progress,
+            interferometers=interferometers,
             metadata={
                 "config_file": str(config_path) if config_path is not None else None,
                 "config": dataclasses.asdict(config),
@@ -766,7 +801,7 @@ def summarize_run(directory):
     with h5py.File(directory / "s11_traces.h5", "r") as handle:
         trace = handle["s_parameter"]
         frequency = handle["frequencies_Hz"][:]
-        return dict(
+        summary = dict(
             status=manifest["status"],
             planned=manifest["n_points_planned"],
             measured=manifest["n_points_measured"],
@@ -774,6 +809,9 @@ def summarize_run(directory):
             s_parameter=trace.attrs["s_param"],
             frequency_range_Hz=(float(frequency[0]), float(frequency[-1])),
         )
+    if "interferometers" in manifest:
+        summary["interferometers"] = manifest["interferometers"]
+    return summary
 
 
 def create_demo_config(directory):
