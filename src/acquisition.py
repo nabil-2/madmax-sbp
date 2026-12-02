@@ -72,8 +72,8 @@ class VnaConfig:
     channel: int = 1
     port_a: int = 2  # first index of S<port_a><port_b>
     port_b: int = 2  # second index of S<port_a><port_b>
-    start_freq_Hz: float = 12e9
-    stop_freq_Hz: float = 22e9
+    start_freq_Hz: float = 18e9
+    stop_freq_Hz: float = 24e9
     points: int = 2001
     averages: int = 5
 

@@ -80,8 +80,8 @@ cp -n config/bead_pull_calibration.example.json config/bead_pull_calibration.jso
 
 The bundled calibration was recorded on 2026-10-25. Check that the four thread
 paths, motor reference and travel limits still match the setup. The saved
-measurement profile uses a 5 mm scan step, 1 s settling time and an S22 sweep
-from 12 to 22 GHz. Preview the scan in the acquisition notebook. To recalibrate,
+measurement profile uses a 5 mm scan step, 1 s settling time and a 2001-point S22 sweep
+from 18 to 24 GHz. Preview the scan in the acquisition notebook. To recalibrate,
 review the XYZ endpoints in the calibration notebook (centimetres by default),
 set `SIMULATE=False`, capture both step counts per thread and save.
 

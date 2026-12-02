@@ -35,8 +35,8 @@
     "channel": 1,
     "port_a": 2,
     "port_b": 2,
-    "start_freq_Hz": 12000000000.0,
-    "stop_freq_Hz": 22000000000.0,
+    "start_freq_Hz": 18000000000.0,
+    "stop_freq_Hz": 24000000000.0,
     "points": 2001,
     "averages": 5
   },
