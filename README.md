@@ -78,7 +78,10 @@ cp -n config/measurement_config.example.json config/measurement_config.json
 cp -n config/bead_pull_calibration.example.json config/bead_pull_calibration.json
 ```
 
-The bundled calibration was recorded on 2026-10-25. Check that the four thread
+The bundled calibration uses the x/y endpoints and motor counts recorded on
+2026-10-25. Both ends of each thread use its nominal 3D height from
+`nominal_thread_z_mm` in `config/full_tilt_geometry.json`, with z increasing
+from the mirror towards the antenna. Check that the four thread
 paths, motor reference and travel limits still match the setup. The saved
 measurement profile uses a 5 mm scan step, 1 s settling time and a 2001-point S22 sweep
 from 18 to 24 GHz. Preview the scan in the acquisition notebook. To recalibrate,
